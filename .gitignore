@@ -15,3 +15,5 @@ todos.json
 .direnv/
 .env.*
 !.env.example
+
+.pgdata/

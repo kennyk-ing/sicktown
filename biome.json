@@ -13,7 +13,8 @@
       "vite.config.ts",
       "!src/routeTree.gen.ts",
       "!src/styles.css",
-      "!!.direnv"
+      "!!.direnv",
+      "drizzle.config.ts"
     ]
   },
   "formatter": {
