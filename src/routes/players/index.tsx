@@ -1,0 +1,30 @@
+import { createFileRoute } from "@tanstack/react-router";
+import * as playersApi from "#/features/players/api";
+
+export const Route = createFileRoute("/players/")({
+  component: PlayersIndex,
+  loader: () => playersApi.listPlayers(),
+});
+
+function PlayersIndex() {
+  const players = Route.useLoaderData();
+
+  return (
+    <>
+      <h1>Players:</h1>
+      <p>Player Count: {players.length}</p>
+      {players.length > 0 ? (
+        <ul>
+          {players.map((player) => (
+            <li key={player.id}>
+              {player.firstName} {player.lastName} -{" "}
+              {player.isActive ? "active" : "inactive"}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>No players found</p>
+      )}
+    </>
+  );
+}
