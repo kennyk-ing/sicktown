@@ -8,3 +8,5 @@ export const players = snakeCase.table("players", {
   isActive: boolean().default(true).notNull(),
   ...timestamps,
 });
+
+export type Player = typeof players.$inferSelect;

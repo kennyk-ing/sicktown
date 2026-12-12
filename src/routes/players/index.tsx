@@ -1,18 +1,19 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import * as playersApi from "#/features/players/api";
 
 export const Route = createFileRoute("/players/")({
-  component: PlayersIndex,
+  component: RouteComponent,
   loader: () => playersApi.listPlayers(),
 });
 
-function PlayersIndex() {
+function RouteComponent() {
   const players = Route.useLoaderData();
 
   return (
     <>
       <h1>Players:</h1>
       <p>Player Count: {players.length}</p>
+      <Link to="/players/new">Add New Player</Link>
       {players.length > 0 ? (
         <ul>
           {players.map((player) => (
