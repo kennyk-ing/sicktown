@@ -1,4 +1,4 @@
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "#/db/index.server";
 import { players } from "#/db/schema";
 import type { CreatePlayerInput } from "./schemas";
@@ -8,6 +8,15 @@ export const listPlayers = async () => {
     .select()
     .from(players)
     .orderBy(asc(players.lastName), asc(players.firstName));
+};
+
+export const findPlayerById = async (playerId: string) => {
+  const [player] = await db
+    .select()
+    .from(players)
+    .where(eq(players.id, playerId));
+
+  return player ?? null;
 };
 
 export const createPlayer = async (data: CreatePlayerInput) => {

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PlayersIndexRouteImport } from './routes/players/index'
 import { Route as PlayersNewRouteImport } from './routes/players/new'
+import { Route as PlayersPlayerIdIndexRouteImport } from './routes/players/$playerId/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +29,44 @@ const PlayersNewRoute = PlayersNewRouteImport.update({
   path: '/players/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlayersPlayerIdIndexRoute = PlayersPlayerIdIndexRouteImport.update({
+  id: '/players/$playerId/',
+  path: '/players/$playerId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/players/new': typeof PlayersNewRoute
   '/players/': typeof PlayersIndexRoute
+  '/players/$playerId/': typeof PlayersPlayerIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/players/new': typeof PlayersNewRoute
   '/players': typeof PlayersIndexRoute
+  '/players/$playerId': typeof PlayersPlayerIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/players/new': typeof PlayersNewRoute
   '/players/': typeof PlayersIndexRoute
+  '/players/$playerId/': typeof PlayersPlayerIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/players/new' | '/players/'
+  fullPaths: '/' | '/players/new' | '/players/' | '/players/$playerId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/players/new' | '/players'
-  id: '__root__' | '/' | '/players/new' | '/players/'
+  to: '/' | '/players/new' | '/players' | '/players/$playerId'
+  id: '__root__' | '/' | '/players/new' | '/players/' | '/players/$playerId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PlayersNewRoute: typeof PlayersNewRoute
   PlayersIndexRoute: typeof PlayersIndexRoute
+  PlayersPlayerIdIndexRoute: typeof PlayersPlayerIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +92,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlayersNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/players/$playerId/': {
+      id: '/players/$playerId/'
+      path: '/players/$playerId'
+      fullPath: '/players/$playerId/'
+      preLoaderRoute: typeof PlayersPlayerIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PlayersNewRoute: PlayersNewRoute,
   PlayersIndexRoute: PlayersIndexRoute,
+  PlayersPlayerIdIndexRoute: PlayersPlayerIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -18,7 +18,10 @@ function RouteComponent() {
         <ul>
           {players.map((player) => (
             <li key={player.id}>
-              {player.firstName} {player.lastName} -{" "}
+              <Link to="/players/$playerId" params={{ playerId: player.id }}>
+                {player.firstName} {player.lastName}
+              </Link>
+              {" - "}
               {player.isActive ? "active" : "inactive"}
             </li>
           ))}

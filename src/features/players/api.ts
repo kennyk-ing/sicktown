@@ -1,10 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
+import { idSchema } from "#/lib/validation";
 import { createPlayerSchema } from "./schemas";
 import * as playerService from "./service.server";
 
-export const listPlayers = createServerFn().handler(() => {
-  return playerService.listPlayers();
-});
+export const listPlayers = createServerFn().handler(() =>
+  playerService.listPlayers(),
+);
+
+export const findPlayerById = createServerFn()
+  .validator(idSchema)
+  .handler(({ data }) => playerService.findPlayerById(data));
 
 export const createPlayer = createServerFn({ method: "POST" })
   .validator(createPlayerSchema)
