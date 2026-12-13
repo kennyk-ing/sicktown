@@ -1,19 +1,33 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Button } from "#/components/ui/button";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { cn } from "cn";
+import { ArrowRightIcon } from "lucide-react";
+import { buttonVariants } from "#/components/ui/button";
 
-export const Route = createFileRoute("/")({ component: Home });
+export const Route = createFileRoute("/")({
+  component: Home,
+});
 
 function Home() {
   return (
-    <div className="p-8">
-      <h1 className="text-4xl font-bold">Welcome to TanStack Start</h1>
-      <p className="mt-4 text-lg">
-        Edit <code>src/routes/index.tsx</code> to get started.
-      </p>
-      <Button>Default</Button>
-      <Button variant="secondary">Secondary</Button>
-      <Button variant="outline">Outline</Button>
-      <Button variant="destructive">Destructive</Button>
+    <div className="flex flex-col items-start gap-6">
+      <header className="space-y-2">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          Sicktown Poker
+        </h1>
+        <p className="text-muted-foreground">Private poker league</p>
+      </header>
+
+      <Link
+        to="/players"
+        className={cn(
+          buttonVariants({
+            className: "min-h-11 px-4",
+          }),
+        )}
+      >
+        View players
+        <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
+      </Link>
     </div>
   );
 }

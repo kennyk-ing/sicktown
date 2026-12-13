@@ -1,4 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { cn } from "cn";
+import { ArrowLeftIcon } from "lucide-react";
+import { buttonVariants } from "#/components/ui/button";
 import * as playersApi from "#/features/players/api";
 import { idSchema } from "#/lib/validation";
 
@@ -21,17 +24,53 @@ export const Route = createFileRoute("/players/$playerId/")({
     return player;
   },
   component: RouteComponent,
+  head: ({ loaderData }) => ({
+    meta: [
+      {
+        title: loaderData
+          ? `${loaderData.firstName} ${loaderData.lastName} | Sicktown Poker`
+          : "Player | Sicktown Poker",
+      },
+    ],
+  }),
 });
 
 function RouteComponent() {
   const player = Route.useLoaderData();
 
   return (
-    <>
-      <h1>Player Details</h1>
-      <p>{`${player.firstName} ${player.lastName}`}</p>
-      <p>Status: {player.isActive ? "Active" : "Inactive"}</p>
-      <Link to="/players">Return to Players list</Link>
-    </>
+    <div className="flex flex-col gap-6">
+      <header className="space-y-4">
+        <Link
+          to="/players"
+          className={cn(
+            buttonVariants({
+              variant: "ghost",
+              className: "-ml-3 min-h-11 text-muted-foreground",
+            }),
+          )}
+        >
+          <ArrowLeftIcon aria-hidden="true" data-icon="inline-start" />
+          Back to players
+        </Link>
+
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {player.firstName} {player.lastName}
+        </h1>
+      </header>
+
+      <section className="space-y-4 rounded-lg border p-4 sm:p-6">
+        <h2 className="text-lg font-semibold">Player information</h2>
+
+        <dl>
+          <div className="space-y-1">
+            <dt className="text-sm text-muted-foreground">Membership status</dt>
+            <dd className="font-medium">
+              {player.isActive ? "Active" : "Inactive"}
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </div>
   );
 }
