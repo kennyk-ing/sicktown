@@ -1,5 +1,5 @@
 import { Popover } from "@base-ui/react/popover";
-import { Link } from "@tanstack/react-router";
+import { Link, useHydrated } from "@tanstack/react-router";
 import { MenuIcon, XIcon } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
@@ -10,6 +10,7 @@ type MobileNavProps = {
 };
 
 export function MobileNav({ anchor }: MobileNavProps) {
+  const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
 
   // Close the mobile navigation when crossing the desktop breakpoint
@@ -37,6 +38,7 @@ export function MobileNav({ anchor }: MobileNavProps) {
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
+        disabled={!hydrated}
         render={
           <Button variant="ghost" size="icon" className="size-11 md:hidden" />
         }

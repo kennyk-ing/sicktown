@@ -1,4 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  stripSearchParams,
+  useHydrated,
+} from "@tanstack/react-router";
 import { cn } from "cn";
 import {
   ChevronRightIcon,
@@ -22,13 +27,24 @@ import {
 } from "#/components/ui/native-select";
 import * as playersApi from "#/features/players/api";
 
+const defaultSearch = {
+  q: "",
+  status: "all",
+} as const;
+
 const rosterSearchSchema = z.object({
-  q: z.string().catch("").default(""),
-  status: z.enum(["all", "active", "inactive"]).catch("all").default("all"),
+  q: z.string().catch(defaultSearch.q).default(defaultSearch.q),
+  status: z
+    .enum(["all", "active", "inactive"])
+    .catch(defaultSearch.status)
+    .default(defaultSearch.status),
 });
 
 export const Route = createFileRoute("/players/")({
   validateSearch: rosterSearchSchema,
+  search: {
+    middlewares: [stripSearchParams(defaultSearch)],
+  },
   component: RouteComponent,
   loader: () => playersApi.listPlayers(),
   head: () => ({
@@ -37,6 +53,7 @@ export const Route = createFileRoute("/players/")({
 });
 
 function RouteComponent() {
+  const hydrated = useHydrated();
   const players = Route.useLoaderData();
   const { q, status } = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -81,6 +98,7 @@ function RouteComponent() {
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <Input
+          disabled={!hydrated}
           type="search"
           className="h-11"
           aria-label="Search players"
@@ -99,6 +117,7 @@ function RouteComponent() {
         />
 
         <NativeSelect
+          disabled={!hydrated}
           aria-label="Membership status"
           className="w-full sm:w-40 [&>select]:h-11"
           value={status}
@@ -168,11 +187,12 @@ function RouteComponent() {
 
           {players.length > 0 && (
             <Button
+              disabled={!hydrated}
               variant="outline"
               className="min-h-11"
               onClick={() => {
                 void navigate({
-                  search: { q: "", status: "all" },
+                  search: defaultSearch,
                   replace: true,
                   resetScroll: false,
                 });

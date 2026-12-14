@@ -2,6 +2,7 @@ import {
   createFileRoute,
   Link,
   notFound,
+  useHydrated,
   useRouter,
 } from "@tanstack/react-router";
 import { cn } from "cn";
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/players/$playerId/edit")({
 });
 
 function RouteComponent() {
+  const hydrated = useHydrated();
   const router = useRouter();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -98,76 +100,87 @@ function RouteComponent() {
       </header>
 
       <form
+        method="post"
         noValidate
-        className="flex flex-col gap-6"
         onSubmit={(e) => {
           e.preventDefault();
           form.handleSubmit();
         }}
       >
-        <FieldGroup>
-          <form.AppField name="firstName">
-            {(field) => (
-              <field.TextField label="First Name" required autoComplete="off" />
-            )}
-          </form.AppField>
-
-          <form.AppField name="lastName">
-            {(field) => (
-              <field.TextField label="Last Name" required autoComplete="off" />
-            )}
-          </form.AppField>
-          <form.Field name="isActive">
-            {(field) => (
-              <Field orientation="horizontal" className="min-h-11">
-                <Checkbox
-                  id={field.name}
-                  name={field.name}
-                  checked={field.state.value}
-                  onCheckedChange={(checked) => field.handleChange(checked)}
-                  onBlur={field.handleBlur}
+        <fieldset disabled={!hydrated} className="flex flex-col gap-6">
+          <FieldGroup>
+            <form.AppField name="firstName">
+              {(field) => (
+                <field.TextField
+                  label="First Name"
+                  required
+                  autoComplete="off"
                 />
-                <FieldLabel htmlFor={field.name}>Active member</FieldLabel>
-              </Field>
-            )}
-          </form.Field>
-        </FieldGroup>
+              )}
+            </form.AppField>
 
-        {submitError && (
-          <p role="alert" className="text-destructive">
-            {submitError}
-          </p>
-        )}
+            <form.AppField name="lastName">
+              {(field) => (
+                <field.TextField
+                  label="Last Name"
+                  required
+                  autoComplete="off"
+                />
+              )}
+            </form.AppField>
+            <form.Field name="isActive">
+              {(field) => (
+                <Field orientation="horizontal" className="min-h-11">
+                  <Checkbox
+                    id={field.name}
+                    name={field.name}
+                    checked={field.state.value}
+                    onCheckedChange={(checked) => field.handleChange(checked)}
+                    onBlur={field.handleBlur}
+                    disabled={!hydrated}
+                  />
+                  <FieldLabel htmlFor={field.name}>Active member</FieldLabel>
+                </Field>
+              )}
+            </form.Field>
+          </FieldGroup>
 
-        <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
-          <Link
-            to="/players/$playerId"
-            params={{ playerId: player.id }}
-            className={cn(
-              buttonVariants({
-                variant: "outline",
-                className: "min-h-11 px-4",
-              }),
-            )}
-          >
-            Cancel
-          </Link>
+          {submitError && (
+            <p role="alert" className="text-destructive">
+              {submitError}
+            </p>
+          )}
 
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {(isSubmitting) => (
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="min-h-11 px-4"
-              >
-                {isSubmitting && (
-                  <Spinner aria-hidden="true" data-icon="inline-start" />
-                )}
-                {isSubmitting ? "Saving..." : "Save changes"}
-              </Button>
-            )}
-          </form.Subscribe>
-        </div>
+          <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+            <Link
+              to="/players/$playerId"
+              params={{ playerId: player.id }}
+              className={cn(
+                buttonVariants({
+                  variant: "outline",
+                  className: "min-h-11 px-4",
+                }),
+              )}
+            >
+              Cancel
+            </Link>
+
+            <form.Subscribe selector={(state) => state.isSubmitting}>
+              {(isSubmitting) => (
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="min-h-11 px-4"
+                >
+                  {isSubmitting && (
+                    <Spinner aria-hidden="true" data-icon="inline-start" />
+                  )}
+                  {isSubmitting ? "Saving..." : "Save changes"}
+                </Button>
+              )}
+            </form.Subscribe>
+          </div>
+        </fieldset>
       </form>
     </div>
   );

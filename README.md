@@ -15,6 +15,8 @@ All monetary transactions are handled offline.
 - **ORM:** Drizzle
 - **Package Manager:** pnpm
 - **Linting and Formatting:** Biome
+- **Unit and Integration Testing:** Vitest
+- **End-to-End Testing:** Playwright
 
 ## Development
 
@@ -112,6 +114,7 @@ pnpm db:stop
 | `pnpm db:generate` | Generate migrations from schema changes |
 | `pnpm db:migrate` | Apply pending migrations |
 | `pnpm db:studio` | Open Drizzle Studio |
+| `pnpm db:test:migrate` | Apply pending migrations to the test database |
 
 Review generated SQL before applying migrations. Commit schema changes and all generated migration files together.
 
@@ -125,13 +128,97 @@ pnpm check
 pnpm check --write
 
 # Check TypeScript types
-pnpm exec tsc --noEmit
+pnpm typecheck
 
 # Build for production
 pnpm build
+
+# Run all checks, tests, and production build
+pnpm verify
 ```
 
 Formatting conventions are defined in `biome.json` and `.editorconfig`.
+
+### Testing
+
+#### Test Database Setup
+
+The integration and end-to-end suites use a dedicated PostgreSQL
+database and role within the local development cluster.
+
+With PostgreSQL running, create the test role and database once:
+
+```sh
+psql -h "$PWD/.pgdata" -d postgres \
+  -c 'CREATE ROLE sicktown_test WITH LOGIN;' \
+  -c '\password sicktown_test' \
+  -c 'CREATE DATABASE sicktown_test OWNER sicktown_test;'
+```
+
+Create the test environment configuration:
+
+```sh
+cp .env.test.example .env.test
+```
+
+Edit `.env.test` with the test database password. URL-encode
+reserved characters in the password.
+
+Apply the migrations:
+
+```sh
+pnpm db:test:migrate
+```
+
+The test suites automatically apply pending migrations and
+remove test records between tests. Never store valuable data
+in the test database.
+
+#### Running Tests
+
+| Command | Description |
+|---|---|
+| `pnpm test` | Run unit tests |
+| `pnpm test:watch` | Run unit tests in watch mode |
+| `pnpm test:integration` | Run PostgreSQL integration tests |
+| `pnpm test:e2e` | Run browser tests |
+| `pnpm test:e2e:ui` | Open Playwright's interactive test runner |
+| `pnpm test:all` | Run all test suites sequentially |
+| `pnpm verify` | Run complete project verification |
+
+Unit tests do not require PostgreSQL.
+
+Integration and E2E tests require PostgreSQL to be running.
+Stop any interactive Vite development server before running E2E
+tests. Playwright manages its own application server.
+
+Do not run database-dependent test suites concurrently.
+
+#### Testing Conventions
+
+- Colocate unit tests using `*.test.ts`.
+- Colocate integration tests using `*.integration.test.ts`.
+- Place E2E tests in `tests/e2e/`.
+- Use real PostgreSQL connections for database integration tests.
+- Seed prerequisites directly rather than through unrelated UI workflows.
+- Prefer accessible, user-facing locators in browser tests.
+- Keep tests independent and deterministic.
+- Use concise comments to identify distinct behaviors within
+  complex tests.
+
+#### Browser Support
+
+Playwright browser binaries are provided by the Nix development
+environment. The installed Playwright package version must match
+the version provided by the pinned Nixpkgs revision.
+
+Do not run `playwright install` when using the Nix development shell.
+
+Automated E2E tests currently target Chromium.
+
+Before production launch, the application must support Chromium,
+Firefox, and Safari on desktop and mobile. Automated Firefox and
+WebKit coverage and real-device iOS testing are required.
 
 ### Synchronizing Development Environments
 

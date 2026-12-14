@@ -15,5 +15,12 @@ todos.json
 .direnv/
 .env.*
 !.env.example
+!.env.test.example
 
 .pgdata/
+
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
+/playwright/.auth/

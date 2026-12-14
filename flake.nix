@@ -17,7 +17,11 @@
           nodejs_26
           pnpm
           postgresql_18
+          playwright-driver.browsers
         ];
+
+        PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers}";
+        PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
       };
     };
 }

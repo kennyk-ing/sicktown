@@ -1,4 +1,9 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  useHydrated,
+  useRouter,
+} from "@tanstack/react-router";
 import { cn } from "cn";
 import { useState } from "react";
 import { Button, buttonVariants } from "#/components/ui/button";
@@ -17,6 +22,7 @@ export const Route = createFileRoute("/players/new")({
 });
 
 function RouteComponent() {
+  const hydrated = useHydrated();
   const router = useRouter();
 
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -58,61 +64,71 @@ function RouteComponent() {
       </header>
 
       <form
+        method="post"
         noValidate
-        className="flex flex-col gap-6"
         onSubmit={(e) => {
           e.preventDefault();
           form.handleSubmit();
         }}
       >
-        <FieldGroup>
-          <form.AppField name="firstName">
-            {(field) => (
-              <field.TextField label="First Name" required autoComplete="off" />
-            )}
-          </form.AppField>
+        <fieldset disabled={!hydrated} className="flex flex-col gap-6">
+          <FieldGroup>
+            <form.AppField name="firstName">
+              {(field) => (
+                <field.TextField
+                  label="First Name"
+                  required
+                  autoComplete="off"
+                />
+              )}
+            </form.AppField>
 
-          <form.AppField name="lastName">
-            {(field) => (
-              <field.TextField label="Last Name" required autoComplete="off" />
-            )}
-          </form.AppField>
-        </FieldGroup>
+            <form.AppField name="lastName">
+              {(field) => (
+                <field.TextField
+                  label="Last Name"
+                  required
+                  autoComplete="off"
+                />
+              )}
+            </form.AppField>
+          </FieldGroup>
 
-        {submitError && (
-          <p role="alert" className="text-destructive">
-            {submitError}
-          </p>
-        )}
+          {submitError && (
+            <p role="alert" className="text-destructive">
+              {submitError}
+            </p>
+          )}
 
-        <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
-          <Link
-            to="/players"
-            className={cn(
-              buttonVariants({
-                variant: "outline",
-                className: "min-h-11 px-4",
-              }),
-            )}
-          >
-            Cancel
-          </Link>
+          <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+            <Link
+              to="/players"
+              className={cn(
+                buttonVariants({
+                  variant: "outline",
+                  className: "min-h-11 px-4",
+                }),
+              )}
+            >
+              Cancel
+            </Link>
 
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {(isSubmitting) => (
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="min-h-11 px-4"
-              >
-                {isSubmitting && (
-                  <Spinner aria-hidden="true" data-icon="inline-start" />
-                )}
-                {isSubmitting ? "Creating..." : "Create player"}
-              </Button>
-            )}
-          </form.Subscribe>
-        </div>
+            <form.Subscribe selector={(state) => state.isSubmitting}>
+              {(isSubmitting) => (
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="min-h-11 px-4"
+                >
+                  {isSubmitting && (
+                    <Spinner aria-hidden="true" data-icon="inline-start" />
+                  )}
+                  {isSubmitting ? "Creating..." : "Create player"}
+                </Button>
+              )}
+            </form.Subscribe>
+          </div>
+        </fieldset>
       </form>
     </div>
   );
