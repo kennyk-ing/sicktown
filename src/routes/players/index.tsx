@@ -1,7 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { ChevronRightIcon, PlusIcon, UsersIcon } from "lucide-react";
-import { buttonVariants } from "#/components/ui/button";
+import {
+  ChevronRightIcon,
+  PlusIcon,
+  SearchIcon,
+  UsersIcon,
+} from "lucide-react";
+import { z } from "zod";
+import { Button, buttonVariants } from "#/components/ui/button";
 import {
   Empty,
   EmptyDescription,
@@ -9,9 +15,20 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "#/components/ui/empty";
+import { Input } from "#/components/ui/input";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "#/components/ui/native-select";
 import * as playersApi from "#/features/players/api";
 
+const rosterSearchSchema = z.object({
+  q: z.string().catch("").default(""),
+  status: z.enum(["all", "active", "inactive"]).catch("all").default("all"),
+});
+
 export const Route = createFileRoute("/players/")({
+  validateSearch: rosterSearchSchema,
   component: RouteComponent,
   loader: () => playersApi.listPlayers(),
   head: () => ({
@@ -21,6 +38,23 @@ export const Route = createFileRoute("/players/")({
 
 function RouteComponent() {
   const players = Route.useLoaderData();
+  const { q, status } = Route.useSearch();
+  const navigate = Route.useNavigate();
+
+  const query = q.trim().toLowerCase();
+
+  const filteredPlayers = players.filter((player) => {
+    const matchesName = `${player.firstName} ${player.lastName}`
+      .toLowerCase()
+      .includes(query);
+
+    const matchesStatus =
+      status === "all" ||
+      (status === "active" && player.isActive) ||
+      (status === "inactive" && !player.isActive);
+
+    return matchesName && matchesStatus;
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -28,8 +62,7 @@ function RouteComponent() {
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">Players</h1>
           <p className="text-sm text-muted-foreground">
-            {players.length} registered{" "}
-            {players.length === 1 ? "player" : "players"}
+            Showing {filteredPlayers.length} of {players.length} players
           </p>
         </div>
 
@@ -46,11 +79,51 @@ function RouteComponent() {
         </Link>
       </header>
 
-      {players.length > 0 ? (
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Input
+          type="search"
+          className="h-11"
+          aria-label="Search players"
+          placeholder="Search players..."
+          value={q}
+          onChange={(e) => {
+            void navigate({
+              search: (prev) => ({
+                ...prev,
+                q: e.target.value,
+              }),
+              replace: true,
+              resetScroll: false,
+            });
+          }}
+        />
+
+        <NativeSelect
+          aria-label="Membership status"
+          className="w-full sm:w-40 [&>select]:h-11"
+          value={status}
+          onChange={(e) => {
+            void navigate({
+              search: (prev) => ({
+                ...prev,
+                status: rosterSearchSchema.shape.status.parse(e.target.value),
+              }),
+              replace: true,
+              resetScroll: false,
+            });
+          }}
+        >
+          <NativeSelectOption value="all">All players</NativeSelectOption>
+          <NativeSelectOption value="active">Active</NativeSelectOption>
+          <NativeSelectOption value="inactive">Inactive</NativeSelectOption>
+        </NativeSelect>
+      </div>
+
+      {filteredPlayers.length > 0 ? (
         // biome-ignore lint/a11y/useSemanticElements: Required for Safari list accessibility.
         // biome-ignore lint/a11y/noRedundantRoles: Tailwind Preflight removes list markers.
         <ul role="list" className="divide-y overflow-hidden rounded-lg border">
-          {players.map((player) => (
+          {filteredPlayers.map((player) => (
             <li key={player.id}>
               <Link
                 to="/players/$playerId"
@@ -77,13 +150,37 @@ function RouteComponent() {
         <Empty className="border border-dashed">
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <UsersIcon aria-hidden="true" />
+              {players.length === 0 ? (
+                <UsersIcon aria-hidden="true" />
+              ) : (
+                <SearchIcon aria-hidden="true" />
+              )}
             </EmptyMedia>
-            <EmptyTitle>No players yet</EmptyTitle>
+            <EmptyTitle>
+              {players.length === 0 ? "No players yet" : "No matching players"}
+            </EmptyTitle>
             <EmptyDescription>
-              Add your first player to get started.
+              {players.length === 0
+                ? "Add your first player to get started."
+                : "Try adjusting your search or filters."}
             </EmptyDescription>
           </EmptyHeader>
+
+          {players.length > 0 && (
+            <Button
+              variant="outline"
+              className="min-h-11"
+              onClick={() => {
+                void navigate({
+                  search: { q: "", status: "all" },
+                  replace: true,
+                  resetScroll: false,
+                });
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
         </Empty>
       )}
     </div>

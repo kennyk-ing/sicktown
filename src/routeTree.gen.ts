@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as PlayersIndexRouteImport } from './routes/players/index'
 import { Route as PlayersNewRouteImport } from './routes/players/new'
 import { Route as PlayersPlayerIdIndexRouteImport } from './routes/players/$playerId/index'
+import { Route as PlayersPlayerIdEditRouteImport } from './routes/players/$playerId/edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,17 +35,24 @@ const PlayersPlayerIdIndexRoute = PlayersPlayerIdIndexRouteImport.update({
   path: '/players/$playerId/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlayersPlayerIdEditRoute = PlayersPlayerIdEditRouteImport.update({
+  id: '/players/$playerId/edit',
+  path: '/players/$playerId/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/players/new': typeof PlayersNewRoute
   '/players/': typeof PlayersIndexRoute
+  '/players/$playerId/edit': typeof PlayersPlayerIdEditRoute
   '/players/$playerId/': typeof PlayersPlayerIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/players/new': typeof PlayersNewRoute
   '/players': typeof PlayersIndexRoute
+  '/players/$playerId/edit': typeof PlayersPlayerIdEditRoute
   '/players/$playerId': typeof PlayersPlayerIdIndexRoute
 }
 export interface FileRoutesById {
@@ -52,20 +60,38 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/players/new': typeof PlayersNewRoute
   '/players/': typeof PlayersIndexRoute
+  '/players/$playerId/edit': typeof PlayersPlayerIdEditRoute
   '/players/$playerId/': typeof PlayersPlayerIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/players/new' | '/players/' | '/players/$playerId/'
+  fullPaths:
+    | '/'
+    | '/players/new'
+    | '/players/'
+    | '/players/$playerId/edit'
+    | '/players/$playerId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/players/new' | '/players' | '/players/$playerId'
-  id: '__root__' | '/' | '/players/new' | '/players/' | '/players/$playerId/'
+  to:
+    | '/'
+    | '/players/new'
+    | '/players'
+    | '/players/$playerId/edit'
+    | '/players/$playerId'
+  id:
+    | '__root__'
+    | '/'
+    | '/players/new'
+    | '/players/'
+    | '/players/$playerId/edit'
+    | '/players/$playerId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PlayersNewRoute: typeof PlayersNewRoute
   PlayersIndexRoute: typeof PlayersIndexRoute
+  PlayersPlayerIdEditRoute: typeof PlayersPlayerIdEditRoute
   PlayersPlayerIdIndexRoute: typeof PlayersPlayerIdIndexRoute
 }
 
@@ -99,6 +125,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlayersPlayerIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/players/$playerId/edit': {
+      id: '/players/$playerId/edit'
+      path: '/players/$playerId/edit'
+      fullPath: '/players/$playerId/edit'
+      preLoaderRoute: typeof PlayersPlayerIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -106,6 +139,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PlayersNewRoute: PlayersNewRoute,
   PlayersIndexRoute: PlayersIndexRoute,
+  PlayersPlayerIdEditRoute: PlayersPlayerIdEditRoute,
   PlayersPlayerIdIndexRoute: PlayersPlayerIdIndexRoute,
 }
 export const routeTree = rootRouteImport

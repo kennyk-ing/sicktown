@@ -54,9 +54,24 @@ function RouteComponent() {
           Back to players
         </Link>
 
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {player.firstName} {player.lastName}
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {player.firstName} {player.lastName}
+          </h1>
+
+          <Link
+            to="/players/$playerId/edit"
+            params={{ playerId: player.id }}
+            className={cn(
+              buttonVariants({
+                variant: "outline",
+                className: "min-h-11 px-4",
+              }),
+            )}
+          >
+            Edit player
+          </Link>
+        </div>
       </header>
 
       <section className="space-y-4 rounded-lg border p-4 sm:p-6">

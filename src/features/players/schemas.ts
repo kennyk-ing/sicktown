@@ -21,3 +21,12 @@ export const createPlayerSchema = playerSchema.pick({
 });
 
 export type CreatePlayerInput = z.infer<typeof createPlayerSchema>;
+
+export const updatePlayerSchema = playerSchema.pick({
+  id: true,
+  firstName: true,
+  lastName: true,
+  isActive: true,
+});
+
+export type UpdatePlayerInput = z.infer<typeof updatePlayerSchema>;

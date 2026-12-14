@@ -1,19 +1,13 @@
-import { useForm } from "@tanstack/react-form";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useState } from "react";
 import { Button, buttonVariants } from "#/components/ui/button";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "#/components/ui/field";
-import { Input } from "#/components/ui/input";
+import { FieldGroup } from "#/components/ui/field";
 import { Spinner } from "#/components/ui/spinner";
 import { toast } from "#/components/ui/toast";
 import * as playersApi from "#/features/players/api";
 import { createPlayerSchema } from "#/features/players/schemas";
+import { useAppForm } from "#/hooks/form";
 
 export const Route = createFileRoute("/players/new")({
   component: RouteComponent,
@@ -27,7 +21,7 @@ function RouteComponent() {
 
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: {
       firstName: "",
       lastName: "",
@@ -72,68 +66,17 @@ function RouteComponent() {
         }}
       >
         <FieldGroup>
-          <form.Field name="firstName">
-            {(field) => {
-              const isInvalid = !field.state.meta.isValid;
+          <form.AppField name="firstName">
+            {(field) => (
+              <field.TextField label="First Name" required autoComplete="off" />
+            )}
+          </form.AppField>
 
-              return (
-                <Field data-invalid={isInvalid}>
-                  <FieldLabel htmlFor={field.name}>First Name</FieldLabel>
-                  <Input
-                    className="h-11"
-                    id={field.name}
-                    name={field.name}
-                    value={field.state.value}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                    onBlur={field.handleBlur}
-                    aria-invalid={isInvalid}
-                    aria-describedby={
-                      isInvalid ? `${field.name}-error` : undefined
-                    }
-                    autoComplete="off"
-                    required
-                  />
-                  {isInvalid && (
-                    <FieldError
-                      id={`${field.name}-error`}
-                      errors={field.state.meta.errors}
-                    />
-                  )}
-                </Field>
-              );
-            }}
-          </form.Field>
-          <form.Field name="lastName">
-            {(field) => {
-              const isInvalid = !field.state.meta.isValid;
-
-              return (
-                <Field data-invalid={isInvalid}>
-                  <FieldLabel htmlFor={field.name}>Last Name</FieldLabel>
-                  <Input
-                    className="h-11"
-                    id={field.name}
-                    name={field.name}
-                    value={field.state.value}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                    onBlur={field.handleBlur}
-                    aria-invalid={isInvalid}
-                    aria-describedby={
-                      isInvalid ? `${field.name}-error` : undefined
-                    }
-                    autoComplete="off"
-                    required
-                  />
-                  {isInvalid && (
-                    <FieldError
-                      id={`${field.name}-error`}
-                      errors={field.state.meta.errors}
-                    />
-                  )}
-                </Field>
-              );
-            }}
-          </form.Field>
+          <form.AppField name="lastName">
+            {(field) => (
+              <field.TextField label="Last Name" required autoComplete="off" />
+            )}
+          </form.AppField>
         </FieldGroup>
 
         {submitError && (
