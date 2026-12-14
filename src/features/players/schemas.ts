@@ -1,11 +1,21 @@
-import { createInsertSchema } from "drizzle-orm/zod";
-import type { z } from "zod";
-import { players } from "#/db/schema";
+import { z } from "zod";
+import type { Player as DbPlayer } from "#/db/schema";
+import { idSchema } from "#/lib/validation";
 
-export const createPlayerSchema = createInsertSchema(players, {
-  firstName: (schema) => schema.trim().min(1, "First name is required"),
-  lastName: (schema) => schema.trim().min(1, "Last name is required"),
-}).pick({
+export const playerSchema = z.toZod<DbPlayer>()(
+  z.object({
+    id: idSchema,
+    firstName: z.string().trim().min(1, "First name is required"),
+    lastName: z.string().trim().min(1, "Last name is required"),
+    isActive: z.boolean(),
+    createdAt: z.date(),
+    updatedAt: z.date(),
+  }),
+);
+
+export type Player = z.infer<typeof playerSchema>;
+
+export const createPlayerSchema = playerSchema.pick({
   firstName: true,
   lastName: true,
 });
