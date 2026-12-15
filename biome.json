@@ -6,15 +6,8 @@
     "useIgnoreFile": true
   },
   "files": {
-    "ignoreUnknown": false,
-    "includes": [
-      "src/**/*",
-      "index.html",
-      "vite.config.ts",
-      "!src/routeTree.gen.ts",
-      "!!.direnv",
-      "drizzle.config.ts"
-    ]
+    "ignoreUnknown": true,
+    "includes": ["**", "!src/routeTree.gen.ts", "!drizzle", "!!.direnv"]
   },
   "formatter": {
     "enabled": true,
