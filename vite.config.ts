@@ -6,6 +6,12 @@ import { defineConfig } from "vite";
 
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
+  build: {
+    rolldownOptions: {
+      devtools:
+        process.env.ANALYZE_BUILD === "1" ? { mode: "report" } : undefined,
+    },
+  },
   plugins: [
     devtools(),
     tailwindcss(),

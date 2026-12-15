@@ -9,6 +9,7 @@
     "dev": "vite dev --port 18743 --strictPort",
     "generate-routes": "vite build",
     "build": "vite build",
+    "build:analyze": "ANALYZE_BUILD=1 vite build",
     "preview": "vite preview",
     "format": "biome format",
     "lint": "biome lint",
