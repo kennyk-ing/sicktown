@@ -1,5 +1,11 @@
+import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { auth } from "#/auth/auth.server";
+import { user } from "#/db/auth-schema";
+import { db } from "#/db/index.server";
+import { players } from "#/db/schema";
+import * as accountService from "./account.server";
 import {
   createPlayer,
   findPlayerById,
@@ -13,10 +19,14 @@ describe("player service", () => {
   });
 
   it("creates a player with database defaults", async () => {
-    const player = await createPlayer({
+    const result = await createPlayer({
       firstName: "John",
       lastName: "Smith",
     });
+
+    assert(result.status === "created");
+
+    const { player } = result;
 
     expect(player).toMatchObject({
       firstName: "John",
@@ -29,10 +39,14 @@ describe("player service", () => {
   });
 
   it("retrieves a previously created player", async () => {
-    const player = await createPlayer({
+    const result = await createPlayer({
       firstName: "John",
       lastName: "Smith",
     });
+
+    assert(result.status === "created");
+
+    const { player } = result;
 
     expect(await findPlayerById(player.id)).toEqual(player);
   });
@@ -65,10 +79,14 @@ describe("player service", () => {
   });
 
   it("updates player information", async () => {
-    const player = await createPlayer({
+    const result = await createPlayer({
       firstName: "John",
       lastName: "Smith",
     });
+
+    assert(result.status === "created");
+
+    const { player } = result;
 
     const updated = await updatePlayer({
       id: player.id,
@@ -83,10 +101,14 @@ describe("player service", () => {
   });
 
   it("deactivates a player without deleting the record", async () => {
-    const player = await createPlayer({
+    const result = await createPlayer({
       firstName: "John",
       lastName: "Smith",
     });
+
+    assert(result.status === "created");
+
+    const { player } = result;
 
     await updatePlayer({
       id: player.id,
@@ -110,5 +132,133 @@ describe("player service", () => {
     });
 
     expect(result).toBeNull();
+  });
+});
+
+describe("player creation with optional account provisioning", () => {
+  it("creates a player without requesting an account", async () => {
+    const result = await createPlayer({
+      firstName: "John",
+      lastName: "Smith",
+      email: "",
+    });
+
+    assert(result.status === "created");
+
+    expect(result.accountStatus).toBe("not-requested");
+    expect(await accountService.findPlayerAccount(result.player.id)).toBeNull();
+    expect(await db.select().from(players)).toHaveLength(1);
+    expect(await db.select().from(user)).toHaveLength(0);
+  });
+
+  it("creates a player with an associated account", async () => {
+    const result = await createPlayer({
+      firstName: "John",
+      lastName: "Smith",
+      email: "john@example.test",
+    });
+
+    assert(result.status === "created");
+
+    expect(result.accountStatus).toBe("created");
+
+    expect(
+      await accountService.findPlayerAccount(result.player.id),
+    ).toMatchObject({
+      email: "john@example.test",
+      role: "user",
+    });
+
+    expect(await db.select().from(players)).toHaveLength(1);
+    expect(await db.select().from(user)).toHaveLength(1);
+  });
+
+  it("rejects an email associated with another player", async () => {
+    const existing = await createPlayer({
+      firstName: "John",
+      lastName: "Smith",
+      email: "john@example.test",
+    });
+
+    assert(existing.status === "created");
+    expect(existing.accountStatus).toBe("created");
+
+    const result = await createPlayer({
+      firstName: "Jane",
+      lastName: "Smith",
+      email: "john@example.test",
+    });
+
+    expect(result).toEqual({
+      status: "email-in-use",
+      existingPlayer: {
+        id: existing.player.id,
+        firstName: "John",
+        lastName: "Smith",
+        isActive: true,
+      },
+    });
+
+    expect(await db.select().from(players)).toHaveLength(1);
+    expect(await db.select().from(user)).toHaveLength(1);
+  });
+
+  it("rejects an email belonging to an unlinked account", async () => {
+    await auth.api.createUser({
+      body: {
+        name: "Existing User",
+        email: "john@example.test",
+        password: "Sicktown-test-password-123!",
+        role: "user",
+      },
+    });
+
+    const result = await createPlayer({
+      firstName: "John",
+      lastName: "Smith",
+      email: "john@example.test",
+    });
+
+    expect(result).toEqual({
+      status: "email-in-use",
+      existingPlayer: null,
+    });
+
+    expect(await db.select().from(players)).toHaveLength(0);
+    expect(await db.select().from(user)).toHaveLength(1);
+  });
+
+  it("preserves the player when account provisioning fails", async () => {
+    const provisioning = vi
+      .spyOn(accountService, "provisionPlayerAccount")
+      .mockRejectedValueOnce(new Error("Simulated provisioning failure"));
+
+    try {
+      const result = await createPlayer({
+        firstName: "John",
+        lastName: "Smith",
+        email: "john@example.test",
+      });
+
+      assert(result.status === "created");
+
+      expect(result.accountStatus).toBe("failed");
+
+      expect(provisioning).toHaveBeenCalledWith({
+        playerId: result.player.id,
+        email: "john@example.test",
+      });
+
+      expect(await findPlayerById(result.player.id)).toEqual(result.player);
+
+      expect(
+        await accountService.findPlayerAccount(result.player.id),
+      ).toBeNull();
+
+      expect(await db.select().from(players)).toHaveLength(1);
+      expect(await db.select().from(user)).toHaveLength(0);
+    } finally {
+      provisioning.mockRestore();
+    }
   });
 });

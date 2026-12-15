@@ -3,7 +3,7 @@ import { cn } from "cn";
 import { ArrowRightIcon } from "lucide-react";
 import { buttonVariants } from "#/components/ui/button";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_app/")({
   component: Home,
 });
 

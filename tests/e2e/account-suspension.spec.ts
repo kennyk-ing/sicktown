@@ -1,0 +1,342 @@
+import assert from "node:assert/strict";
+import { eq } from "drizzle-orm";
+import { session, user } from "#/db/auth-schema";
+import { players } from "#/db/schema";
+import { loadTestEnv } from "../load-env";
+import { expect, signIn, signInRequest, test } from "./fixtures";
+import {
+  replayServerFunction,
+  waitForServerFunction,
+} from "./server-functions";
+
+test("suspends and reinstates an account without restoring revoked sessions", async ({
+  page,
+  browser,
+  database,
+  createAccount,
+}) => {
+  const administrator = await createAccount({ role: "admin" });
+
+  const target = await createAccount({
+    role: "user",
+    linkedPlayer: {
+      firstName: "John",
+      lastName: "Smith",
+    },
+  });
+
+  const baseURL = loadTestEnv().BETTER_AUTH_URL;
+
+  const firstContext = await browser.newContext({ baseURL });
+  const secondContext = await browser.newContext({ baseURL });
+
+  try {
+    await signInRequest(firstContext.request, target);
+    await signInRequest(secondContext.request, target);
+
+    const contexts = [firstContext, secondContext];
+
+    // Establish two independent authenticated sessions.
+    for (const context of contexts) {
+      const response = await context.request.get("/api/auth/get-session");
+
+      await expect(response).toBeOK();
+
+      expect(await response.json()).toMatchObject({
+        user: { id: target.id },
+      });
+    }
+
+    const originalCookies = await Promise.all(
+      contexts.map((context) => context.cookies()),
+    );
+
+    expect(
+      await database
+        .select()
+        .from(session)
+        .where(eq(session.userId, target.id)),
+    ).toHaveLength(2);
+
+    await signIn(page, administrator);
+    await page.goto("/players");
+
+    await page.getByRole("link", { name: /John Smith/ }).click();
+
+    const dialog = page.getByRole("alertdialog");
+
+    // Canceling must not change account state.
+    await page.getByRole("button", { name: "Suspend account" }).click();
+
+    await expect(dialog).toBeVisible();
+
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+
+    await expect(dialog).not.toBeVisible();
+
+    await expect(page.getByText("Enabled", { exact: true })).toBeVisible();
+
+    expect(
+      await database
+        .select()
+        .from(session)
+        .where(eq(session.userId, target.id)),
+    ).toHaveLength(2);
+
+    // Suspend the account.
+    await page.getByRole("button", { name: "Suspend account" }).click();
+
+    await dialog.getByRole("button", { name: "Suspend account" }).click();
+
+    await expect(page.getByText("Suspended", { exact: true })).toBeVisible();
+
+    await expect(page.getByText("Active", { exact: true })).toBeVisible();
+
+    const [suspendedAccount] = await database
+      .select()
+      .from(user)
+      .where(eq(user.id, target.id));
+
+    expect(suspendedAccount).toMatchObject({
+      banned: true,
+      banExpires: null,
+    });
+
+    // Suspension must revoke every existing session.
+    expect(
+      await database
+        .select()
+        .from(session)
+        .where(eq(session.userId, target.id)),
+    ).toHaveLength(0);
+
+    for (const context of contexts) {
+      const response = await context.request.get("/api/auth/get-session");
+
+      await expect(response).toBeOK();
+      expect(await response.json()).toBeNull();
+    }
+
+    // Valid credentials must not grant access while suspended.
+    const blockedLogin = await firstContext.request.post(
+      "/api/auth/sign-in/email",
+      {
+        headers: { origin: baseURL },
+        data: {
+          email: target.email,
+          password: target.password,
+        },
+      },
+    );
+
+    expect(blockedLogin.status()).toBeGreaterThanOrEqual(400);
+    expect(blockedLogin.status()).toBeLessThan(500);
+
+    expect(
+      await database
+        .select()
+        .from(session)
+        .where(eq(session.userId, target.id)),
+    ).toHaveLength(0);
+
+    // Reinstate the account.
+    await page.getByRole("button", { name: "Reinstate account" }).click();
+
+    await dialog.getByRole("button", { name: "Reinstate account" }).click();
+
+    await expect(page.getByText("Enabled", { exact: true })).toBeVisible();
+
+    const [reinstatedAccount] = await database
+      .select()
+      .from(user)
+      .where(eq(user.id, target.id));
+
+    expect(reinstatedAccount).toMatchObject({
+      banned: false,
+      banExpires: null,
+    });
+
+    // Reinstatement must not restore previously revoked sessions.
+    for (const [index, context] of contexts.entries()) {
+      await context.clearCookies();
+      await context.addCookies(originalCookies[index]);
+
+      const response = await context.request.get("/api/auth/get-session");
+
+      await expect(response).toBeOK();
+      expect(await response.json()).toBeNull();
+    }
+
+    await signInRequest(firstContext.request, target);
+
+    const restoredSession = await firstContext.request.get(
+      "/api/auth/get-session",
+    );
+
+    await expect(restoredSession).toBeOK();
+
+    expect(await restoredSession.json()).toMatchObject({
+      user: { id: target.id },
+    });
+
+    const [player] = await database
+      .select()
+      .from(players)
+      .where(eq(players.userId, target.id));
+
+    expect(player).toMatchObject({
+      firstName: "John",
+      lastName: "Smith",
+      isActive: true,
+    });
+  } finally {
+    await firstContext.close();
+    await secondContext.close();
+  }
+});
+
+for (const suspended of [true, false]) {
+  const action = suspended ? "Suspend account" : "Reinstate account";
+
+  test(`restricts ${action.toLowerCase()} to authorized administrators and ordinary user accounts`, async ({
+    page,
+    request,
+    database,
+    createAccount,
+  }) => {
+    const administrator = await createAccount({ role: "admin" });
+
+    const viewer = await createAccount({
+      role: "user",
+      linkedPlayer: {
+        firstName: "Jane",
+        lastName: "Smith",
+      },
+    });
+
+    const target = await createAccount({
+      role: "user",
+      linkedPlayer: {
+        firstName: "John",
+        lastName: "Smith",
+      },
+    });
+
+    const [player] = await database
+      .select()
+      .from(players)
+      .where(eq(players.userId, target.id));
+
+    assert(player);
+
+    // Establish the account state needed for the requested action.
+    await database
+      .update(user)
+      .set({ banned: !suspended })
+      .where(eq(user.id, target.id));
+
+    await signIn(page, administrator);
+    await page.goto("/players");
+
+    await page.getByRole("link", { name: /John Smith/ }).click();
+
+    await page.getByRole("button", { name: action }).click();
+
+    const mutation = waitForServerFunction(
+      page,
+      "POST",
+      (request) => request.postData()?.includes(player.id) === true,
+    );
+
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: action })
+      .click();
+
+    const response = await mutation;
+
+    expect(response.ok()).toBe(true);
+
+    await expect(
+      page.getByText(suspended ? "Suspended" : "Enabled", {
+        exact: true,
+      }),
+    ).toBeVisible();
+
+    // Restore the initial state so rejected mutations would
+    // otherwise produce an observable database change.
+    await database
+      .update(user)
+      .set({ banned: !suspended })
+      .where(eq(user.id, target.id));
+
+    const original = response.request();
+
+    const [before] = await database
+      .select()
+      .from(user)
+      .where(eq(user.id, target.id));
+
+    // Anonymous access.
+    const anonymous = await replayServerFunction(request, original);
+
+    expect(anonymous.status()).toBe(401);
+
+    expect(
+      await database.select().from(user).where(eq(user.id, target.id)),
+    ).toEqual([before]);
+
+    // Ordinary user access.
+    await signInRequest(request, viewer);
+
+    const forbidden = await replayServerFunction(request, original);
+
+    expect(forbidden.status()).toBe(403);
+
+    expect(
+      await database.select().from(user).where(eq(user.id, target.id)),
+    ).toEqual([before]);
+
+    // Simulate an associated administrator account.
+    await database
+      .update(user)
+      .set({ role: "admin" })
+      .where(eq(user.id, target.id));
+
+    const [protectedAccount] = await database
+      .select()
+      .from(user)
+      .where(eq(user.id, target.id));
+
+    const protectedResponse = await replayServerFunction(
+      page.request,
+      original,
+    );
+
+    expect(protectedResponse.ok()).toBe(true);
+
+    expect(await protectedResponse.text()).toContain("protected-account");
+
+    expect(
+      await database.select().from(user).where(eq(user.id, target.id)),
+    ).toEqual([protectedAccount]);
+
+    // Administrator accounts must not expose suspension controls.
+    await page.reload();
+
+    await expect(
+      page.getByRole("heading", {
+        name: "User account",
+        exact: true,
+      }),
+    ).toBeVisible();
+
+    await expect(
+      page.getByRole("button", { name: "Suspend account" }),
+    ).toHaveCount(0);
+
+    await expect(
+      page.getByRole("button", { name: "Reinstate account" }),
+    ).toHaveCount(0);
+  });
+}

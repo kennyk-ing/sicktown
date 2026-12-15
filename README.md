@@ -77,7 +77,17 @@ Create the local environment configuration:
 cp .env.example .env
 ```
 
-Edit `.env` with the database password. URL-encode any reserved characters in the password.
+Edit `.env` with the database password. URL-encode any reserved
+characters in the password.
+
+Generate an authentication secret:
+
+```sh
+node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64"))'
+```
+
+Set `BETTER_AUTH_SECRET` to the generated value and
+`BETTER_AUTH_URL` to `http://localhost:18743`.
 
 Apply the existing migrations:
 
@@ -96,7 +106,7 @@ pnpm db:start
 pnpm dev
 ```
 
-The application is available at http://localhost:3000.
+The application is available at http://localhost:18743.
 
 Stop PostgreSQL when finished:
 
@@ -164,6 +174,17 @@ cp .env.test.example .env.test
 Edit `.env.test` with the test database password. URL-encode
 reserved characters in the password.
 
+Generate a separate authentication secret for testing:
+
+```sh
+node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64"))'
+```
+
+Set `BETTER_AUTH_SECRET` to the generated value and
+`BETTER_AUTH_URL` to `http://localhost:18744`.
+
+Do not reuse the development authentication secret.
+
 Apply the migrations:
 
 ```sh
@@ -203,6 +224,12 @@ Do not run database-dependent test suites concurrently.
 - Seed prerequisites directly rather than through unrelated UI workflows.
 - Prefer accessible, user-facing locators in browser tests.
 - Keep tests independent and deterministic.
+- Use supported Better Auth APIs to create test accounts and
+  establish authenticated sessions.
+- Test authorization at the server-function boundary, not only
+  through route guards and UI restrictions.
+- Capture and replay application-generated server-function requests
+  rather than hardcoding generated RPC identifiers.
 - Use concise comments to identify distinct behaviors within
   complex tests.
 

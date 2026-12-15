@@ -53,6 +53,45 @@ describe("createPlayerSchema", () => {
       lastName: "Smith",
     });
   });
+
+  it("accepts an omitted email address", () => {
+    const result = createPlayerSchema.parse({
+      firstName: "John",
+      lastName: "Smith",
+    });
+
+    expect(result.email).toBeUndefined();
+  });
+
+  it("accepts a blank email address", () => {
+    const result = createPlayerSchema.parse({
+      firstName: "John",
+      lastName: "Smith",
+      email: "   ",
+    });
+
+    expect(result.email).toBe("");
+  });
+
+  it("normalizes an email address", () => {
+    const result = createPlayerSchema.parse({
+      firstName: "John",
+      lastName: "Smith",
+      email: "  John@Example.test  ",
+    });
+
+    expect(result.email).toBe("john@example.test");
+  });
+
+  it("rejects an invalid email address", () => {
+    const result = createPlayerSchema.safeParse({
+      firstName: "John",
+      lastName: "Smith",
+      email: "invalid-email",
+    });
+
+    expect(result.success).toBe(false);
+  });
 });
 
 describe("updatePlayerSchema", () => {

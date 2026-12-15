@@ -1,4 +1,10 @@
-import { expect, test } from "./fixtures";
+import { expect, signIn, test } from "./fixtures";
+
+test.beforeEach(async ({ page, createAccount }) => {
+  const account = await createAccount({ role: "admin" });
+
+  await signIn(page, account);
+});
 
 test("creates a player", async ({ page }) => {
   await page.goto("/players");
@@ -12,9 +18,7 @@ test("creates a player", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/players\/?$/);
 
-  await expect(
-    page.getByRole("link", { name: /John Smith/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("link", { name: /John Smith/ })).toBeVisible();
 });
 
 test("rejects empty player names", async ({ page }) => {
@@ -44,8 +48,7 @@ test("omits default roster search parameters", async ({ page }) => {
 
   await expect(page).toHaveURL(
     (url) =>
-      url.searchParams.get("q") === "John" &&
-      !url.searchParams.has("status"),
+      url.searchParams.get("q") === "John" && !url.searchParams.has("status"),
   );
 
   await search.fill("");
@@ -54,9 +57,7 @@ test("omits default roster search parameters", async ({ page }) => {
 });
 
 test("edits an existing player", async ({ page, seedPlayers }) => {
-  await seedPlayers([
-    { firstName: "John", lastName: "Smith" },
-  ]);
+  await seedPlayers([{ firstName: "John", lastName: "Smith" }]);
 
   await page.goto("/players");
 
@@ -79,9 +80,7 @@ test("edits an existing player", async ({ page, seedPlayers }) => {
 });
 
 test("deactivates an existing player", async ({ page, seedPlayers }) => {
-  await seedPlayers([
-    { firstName: "John", lastName: "Smith" },
-  ]);
+  await seedPlayers([{ firstName: "John", lastName: "Smith" }]);
 
   await page.goto("/players");
 
@@ -97,15 +96,11 @@ test("deactivates an existing player", async ({ page, seedPlayers }) => {
 
   await page.getByRole("button", { name: "Save changes" }).click();
 
-  await expect(
-    page.getByText("Inactive", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Inactive", { exact: true })).toBeVisible();
 
   await page.reload();
 
-  await expect(
-    page.getByText("Inactive", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Inactive", { exact: true })).toBeVisible();
 });
 
 test("filters players by name and membership status", async ({

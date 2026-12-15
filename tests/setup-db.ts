@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, beforeEach } from "vitest";
 import { db } from "#/db/index.server";
-import { players } from "#/db/schema";
-import { verifyTestDatabase } from "./db";
+import { resetTestDatabase, verifyTestDatabase } from "./db";
 
 let databaseVerified = false;
 
@@ -11,17 +10,13 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  if (!databaseVerified) {
-    throw new Error("Test database has not been verified");
-  }
-
-  await db.delete(players);
+  await resetTestDatabase(db);
 });
 
 afterAll(async () => {
   try {
     if (databaseVerified) {
-      await db.delete(players);
+      await resetTestDatabase(db);
     }
   } finally {
     await db.$client.end();

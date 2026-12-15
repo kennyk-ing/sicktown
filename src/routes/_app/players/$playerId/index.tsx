@@ -1,0 +1,150 @@
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { cn } from "cn";
+import { ArrowLeftIcon } from "lucide-react";
+import { buttonVariants } from "#/components/ui/button";
+import { AccountSuspensionControl } from "#/features/players/account-suspension-control";
+import * as playersApi from "#/features/players/api";
+import { ProvisionAccountForm } from "#/features/players/provision-account-form";
+import { idSchema } from "#/lib/validation";
+
+export const Route = createFileRoute("/_app/players/$playerId/")({
+  loader: async ({ params, context }) => {
+    const parsedId = idSchema.safeParse(params.playerId);
+
+    if (!parsedId.success) {
+      throw notFound();
+    }
+
+    const player = await playersApi.findPlayerById({
+      data: parsedId.data,
+    });
+
+    if (!player) {
+      throw notFound();
+    }
+
+    const account =
+      context.user.role === "admin"
+        ? await playersApi.findPlayerAccount({
+            data: player.id,
+          })
+        : null;
+
+    return { player, account };
+  },
+  component: RouteComponent,
+  head: ({ loaderData }) => ({
+    meta: [
+      {
+        title: loaderData
+          ? `${loaderData.player.firstName} ${loaderData.player.lastName} | Sicktown Poker`
+          : "Player | Sicktown Poker",
+      },
+    ],
+  }),
+});
+
+function RouteComponent() {
+  const { user } = Route.useRouteContext();
+  const { player, account } = Route.useLoaderData();
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header className="space-y-4">
+        <Link
+          to="/players"
+          className={cn(
+            buttonVariants({
+              variant: "ghost",
+              className: "-ml-3 min-h-11 text-muted-foreground",
+            }),
+          )}
+        >
+          <ArrowLeftIcon aria-hidden="true" data-icon="inline-start" />
+          Back to players
+        </Link>
+
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {player.firstName} {player.lastName}
+          </h1>
+
+          {user.role === "admin" && (
+            <Link
+              to="/players/$playerId/edit"
+              params={{ playerId: player.id }}
+              className={cn(
+                buttonVariants({
+                  variant: "outline",
+                  className: "min-h-11 px-4",
+                }),
+              )}
+            >
+              Edit player
+            </Link>
+          )}
+        </div>
+      </header>
+
+      <section className="space-y-4 rounded-lg border p-4 sm:p-6">
+        <h2 className="text-lg font-semibold">Player information</h2>
+
+        <dl>
+          <div className="space-y-1">
+            <dt className="text-sm text-muted-foreground">Membership status</dt>
+            <dd className="font-medium">
+              {player.isActive ? "Active" : "Inactive"}
+            </dd>
+          </div>
+        </dl>
+      </section>
+      {user.role === "admin" && (
+        <section className="space-y-4 rounded-lg border p-4 sm:p-6">
+          <h2 className="text-lg font-semibold">User account</h2>
+
+          {account ? (
+            <>
+              <dl className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <dt className="text-sm text-muted-foreground">
+                    Email address
+                  </dt>
+                  <dd className="wrap-break-word font-medium">
+                    {account.email}
+                  </dd>
+                </div>
+
+                <div className="space-y-1">
+                  <dt className="text-sm text-muted-foreground">
+                    Account status
+                  </dt>
+                  <dd className="font-medium">
+                    {account.banned ? "Suspended" : "Enabled"}
+                  </dd>
+                </div>
+              </dl>
+
+              {account.role === "user" && (
+                <div className="flex flex-col border-t pt-4 sm:flex-row sm:justify-end">
+                  <AccountSuspensionControl
+                    key={account.id}
+                    playerId={player.id}
+                    suspended={Boolean(account.banned)}
+                  />
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                This player does not have a user account.
+              </p>
+
+              <ProvisionAccountForm key={player.id} playerId={player.id} />
+            </>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

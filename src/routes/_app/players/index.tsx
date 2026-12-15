@@ -40,7 +40,7 @@ const rosterSearchSchema = z.object({
     .default(defaultSearch.status),
 });
 
-export const Route = createFileRoute("/players/")({
+export const Route = createFileRoute("/_app/players/")({
   validateSearch: rosterSearchSchema,
   search: {
     middlewares: [stripSearchParams(defaultSearch)],
@@ -54,6 +54,7 @@ export const Route = createFileRoute("/players/")({
 
 function RouteComponent() {
   const hydrated = useHydrated();
+  const { user } = Route.useRouteContext();
   const players = Route.useLoaderData();
   const { q, status } = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -83,17 +84,19 @@ function RouteComponent() {
           </p>
         </div>
 
-        <Link
-          to="/players/new"
-          className={cn(
-            buttonVariants({
-              className: "min-h-11 px-4",
-            }),
-          )}
-        >
-          <PlusIcon aria-hidden="true" data-icon="inline-start" />
-          Add player
-        </Link>
+        {user.role === "admin" && (
+          <Link
+            to="/players/new"
+            className={cn(
+              buttonVariants({
+                className: "min-h-11 px-4",
+              }),
+            )}
+          >
+            <PlusIcon aria-hidden="true" data-icon="inline-start" />
+            Add player
+          </Link>
+        )}
       </header>
 
       <div className="flex flex-col gap-3 sm:flex-row">

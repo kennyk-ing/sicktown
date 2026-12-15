@@ -1,4 +1,10 @@
-import { expect, test } from "./fixtures";
+import { expect, signIn, test } from "./fixtures";
+
+test.beforeEach(async ({ page, createAccount }) => {
+  const account = await createAccount({ role: "admin" });
+
+  await signIn(page, account);
+});
 
 test("displays the home page", async ({ page }) => {
   await page.goto("/");

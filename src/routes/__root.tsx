@@ -6,6 +6,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
+import { getCurrentUser } from "#/auth/api";
 import { AppHeader } from "#/components/app-header/app-header";
 import { ThemeProvider } from "#/components/theme/theme-provider";
 import { Toaster } from "#/components/ui/toast";
@@ -35,9 +36,17 @@ export const Route = createRootRoute({
   }),
   component: AppLayout,
   shellComponent: RootDocument,
+  headers: () => ({
+    "Cache-Control": "private, no-store",
+  }),
+  beforeLoad: async () => ({
+    user: await getCurrentUser(),
+  }),
 });
 
 function AppLayout() {
+  const { user } = Route.useRouteContext();
+
   return (
     <div className="min-h-dvh">
       <a
@@ -47,7 +56,7 @@ function AppLayout() {
         Skip to main content
       </a>
 
-      <AppHeader />
+      <AppHeader user={user} />
 
       <main
         id="main-content"

@@ -9,138 +9,227 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as PlayersIndexRouteImport } from './routes/players/index'
-import { Route as PlayersNewRouteImport } from './routes/players/new'
-import { Route as PlayersPlayerIdIndexRouteImport } from './routes/players/$playerId/index'
-import { Route as PlayersPlayerIdEditRouteImport } from './routes/players/$playerId/edit'
+import { Route as AppRouteRouteImport } from './routes/_app/route'
+import { Route as AccessDeniedRouteImport } from './routes/access-denied'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppPlayersIndexRouteImport } from './routes/_app/players/index'
+import { Route as AppPlayersNewRouteImport } from './routes/_app/players/new'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as AppPlayersPlayerIdIndexRouteImport } from './routes/_app/players/$playerId/index'
+import { Route as AppPlayersPlayerIdEditRouteImport } from './routes/_app/players/$playerId/edit'
 
-const IndexRoute = IndexRouteImport.update({
+const AppRouteRoute = AppRouteRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccessDeniedRoute = AccessDeniedRouteImport.update({
+  id: '/access-denied',
+  path: '/access-denied',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const PlayersIndexRoute = PlayersIndexRouteImport.update({
+const AppPlayersIndexRoute = AppPlayersIndexRouteImport.update({
   id: '/players/',
   path: '/players/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const PlayersNewRoute = PlayersNewRouteImport.update({
+const AppPlayersNewRoute = AppPlayersNewRouteImport.update({
   id: '/players/new',
   path: '/players/new',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PlayersPlayerIdIndexRoute = PlayersPlayerIdIndexRouteImport.update({
+const AppPlayersPlayerIdIndexRoute = AppPlayersPlayerIdIndexRouteImport.update({
   id: '/players/$playerId/',
   path: '/players/$playerId/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const PlayersPlayerIdEditRoute = PlayersPlayerIdEditRouteImport.update({
+const AppPlayersPlayerIdEditRoute = AppPlayersPlayerIdEditRouteImport.update({
   id: '/players/$playerId/edit',
   path: '/players/$playerId/edit',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/players/new': typeof PlayersNewRoute
-  '/players/': typeof PlayersIndexRoute
-  '/players/$playerId/edit': typeof PlayersPlayerIdEditRoute
-  '/players/$playerId/': typeof PlayersPlayerIdIndexRoute
+  '/': typeof AppIndexRoute
+  '/access-denied': typeof AccessDeniedRoute
+  '/login': typeof LoginRoute
+  '/players/new': typeof AppPlayersNewRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/players/': typeof AppPlayersIndexRoute
+  '/players/$playerId/edit': typeof AppPlayersPlayerIdEditRoute
+  '/players/$playerId/': typeof AppPlayersPlayerIdIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/players/new': typeof PlayersNewRoute
-  '/players': typeof PlayersIndexRoute
-  '/players/$playerId/edit': typeof PlayersPlayerIdEditRoute
-  '/players/$playerId': typeof PlayersPlayerIdIndexRoute
+  '/access-denied': typeof AccessDeniedRoute
+  '/login': typeof LoginRoute
+  '/': typeof AppIndexRoute
+  '/players/new': typeof AppPlayersNewRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/players': typeof AppPlayersIndexRoute
+  '/players/$playerId/edit': typeof AppPlayersPlayerIdEditRoute
+  '/players/$playerId': typeof AppPlayersPlayerIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/players/new': typeof PlayersNewRoute
-  '/players/': typeof PlayersIndexRoute
-  '/players/$playerId/edit': typeof PlayersPlayerIdEditRoute
-  '/players/$playerId/': typeof PlayersPlayerIdIndexRoute
+  '/_app': typeof AppRouteRouteWithChildren
+  '/access-denied': typeof AccessDeniedRoute
+  '/login': typeof LoginRoute
+  '/_app/': typeof AppIndexRoute
+  '/_app/players/new': typeof AppPlayersNewRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/_app/players/': typeof AppPlayersIndexRoute
+  '/_app/players/$playerId/edit': typeof AppPlayersPlayerIdEditRoute
+  '/_app/players/$playerId/': typeof AppPlayersPlayerIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/access-denied'
+    | '/login'
     | '/players/new'
+    | '/api/auth/$'
     | '/players/'
     | '/players/$playerId/edit'
     | '/players/$playerId/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/access-denied'
+    | '/login'
     | '/'
     | '/players/new'
+    | '/api/auth/$'
     | '/players'
     | '/players/$playerId/edit'
     | '/players/$playerId'
   id:
     | '__root__'
-    | '/'
-    | '/players/new'
-    | '/players/'
-    | '/players/$playerId/edit'
-    | '/players/$playerId/'
+    | '/_app'
+    | '/access-denied'
+    | '/login'
+    | '/_app/'
+    | '/_app/players/new'
+    | '/api/auth/$'
+    | '/_app/players/'
+    | '/_app/players/$playerId/edit'
+    | '/_app/players/$playerId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  PlayersNewRoute: typeof PlayersNewRoute
-  PlayersIndexRoute: typeof PlayersIndexRoute
-  PlayersPlayerIdEditRoute: typeof PlayersPlayerIdEditRoute
-  PlayersPlayerIdIndexRoute: typeof PlayersPlayerIdIndexRoute
+  AppRouteRoute: typeof AppRouteRouteWithChildren
+  AccessDeniedRoute: typeof AccessDeniedRoute
+  LoginRoute: typeof LoginRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/access-denied': {
+      id: '/access-denied'
+      path: '/access-denied'
+      fullPath: '/access-denied'
+      preLoaderRoute: typeof AccessDeniedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/': {
+      id: '/_app/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/players/': {
-      id: '/players/'
+    '/_app/players/': {
+      id: '/_app/players/'
       path: '/players'
       fullPath: '/players/'
-      preLoaderRoute: typeof PlayersIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppPlayersIndexRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/players/new': {
-      id: '/players/new'
+    '/_app/players/new': {
+      id: '/_app/players/new'
       path: '/players/new'
       fullPath: '/players/new'
-      preLoaderRoute: typeof PlayersNewRouteImport
+      preLoaderRoute: typeof AppPlayersNewRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/players/$playerId/': {
-      id: '/players/$playerId/'
+    '/_app/players/$playerId/': {
+      id: '/_app/players/$playerId/'
       path: '/players/$playerId'
       fullPath: '/players/$playerId/'
-      preLoaderRoute: typeof PlayersPlayerIdIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppPlayersPlayerIdIndexRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/players/$playerId/edit': {
-      id: '/players/$playerId/edit'
+    '/_app/players/$playerId/edit': {
+      id: '/_app/players/$playerId/edit'
       path: '/players/$playerId/edit'
       fullPath: '/players/$playerId/edit'
-      preLoaderRoute: typeof PlayersPlayerIdEditRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppPlayersPlayerIdEditRouteImport
+      parentRoute: typeof AppRouteRoute
     }
   }
 }
 
+interface AppRouteRouteChildren {
+  AppIndexRoute: typeof AppIndexRoute
+  AppPlayersNewRoute: typeof AppPlayersNewRoute
+  AppPlayersIndexRoute: typeof AppPlayersIndexRoute
+  AppPlayersPlayerIdEditRoute: typeof AppPlayersPlayerIdEditRoute
+  AppPlayersPlayerIdIndexRoute: typeof AppPlayersPlayerIdIndexRoute
+}
+
+const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppIndexRoute: AppIndexRoute,
+  AppPlayersNewRoute: AppPlayersNewRoute,
+  AppPlayersIndexRoute: AppPlayersIndexRoute,
+  AppPlayersPlayerIdEditRoute: AppPlayersPlayerIdEditRoute,
+  AppPlayersPlayerIdIndexRoute: AppPlayersPlayerIdIndexRoute,
+}
+
+const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
+  AppRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  PlayersNewRoute: PlayersNewRoute,
-  PlayersIndexRoute: PlayersIndexRoute,
-  PlayersPlayerIdEditRoute: PlayersPlayerIdEditRoute,
-  PlayersPlayerIdIndexRoute: PlayersPlayerIdIndexRoute,
+  AppRouteRoute: AppRouteRouteWithChildren,
+  AccessDeniedRoute: AccessDeniedRoute,
+  LoginRoute: LoginRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,0 +1,124 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e21351b9-7ccc-4efa-87d5-2d41e12a8a4d",
+  "prevIds": [
+    "977c1953-d003-44fe-bd90-735c317d1607"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "players",
+        "user_id"
+      ],
+      "writes": [
+        "s|col|public.players.user_id",
+        "n|col|public.players.user_id",
+        "e|col|public.players.user_id"
+      ],
+      "reads": [
+        "n|tbl|public.players",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "players"
+      ],
+      "writes": [
+        "s|uq|public.players.players_user_id_key",
+        "n|uq|public.players.players_user_id_key",
+        "e|uq|public.players.players_user_id_key",
+        "n|con|public.players.players_user_id_key",
+        "n|rel|public.players_user_id_key"
+      ],
+      "reads": [
+        "n|tbl|public.players",
+        "n|sch|public",
+        "n|col|public.players.user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "players"
+      ],
+      "writes": [
+        "s|fk|public.players.players_user_id_user_id_fkey",
+        "n|fk|public.players.players_user_id_user_id_fkey",
+        "e|fk|public.players.players_user_id_user_id_fkey",
+        "n|con|public.players.players_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.players",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.players.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "players",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "players",
+        "name": "players_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "players",
+        "name": "players_user_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

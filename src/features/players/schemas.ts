@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Player as DbPlayer } from "#/db/schema";
 import { idSchema } from "#/lib/validation";
 
-export const playerSchema = z.toZod<DbPlayer>()(
+export const playerSchema = z.toZod<Omit<DbPlayer, "userId">>()(
   z.object({
     id: idSchema,
     firstName: z.string().trim().min(1, "First name is required"),
@@ -15,10 +15,28 @@ export const playerSchema = z.toZod<DbPlayer>()(
 
 export type Player = z.infer<typeof playerSchema>;
 
-export const createPlayerSchema = playerSchema.pick({
-  firstName: true,
-  lastName: true,
-});
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email("Enter a valid email address"));
+
+export const createPlayerSchema = playerSchema
+  .pick({
+    firstName: true,
+    lastName: true,
+  })
+  .extend({
+    email: z
+      .string()
+      .trim()
+      .pipe(
+        z.union([z.literal(""), emailSchema], {
+          error: "Enter a valid email address",
+        }),
+      )
+      .optional(),
+  });
 
 export type CreatePlayerInput = z.infer<typeof createPlayerSchema>;
 
@@ -30,3 +48,21 @@ export const updatePlayerSchema = playerSchema.pick({
 });
 
 export type UpdatePlayerInput = z.infer<typeof updatePlayerSchema>;
+
+export const provisionPlayerAccountSchema = z.object({
+  playerId: idSchema,
+  email: emailSchema,
+});
+
+export type ProvisionPlayerAccountInput = z.infer<
+  typeof provisionPlayerAccountSchema
+>;
+
+export const setPlayerAccountSuspendedSchema = z.object({
+  playerId: idSchema,
+  suspended: z.boolean(),
+});
+
+export type SetPlayerAccountSuspendedInput = z.infer<
+  typeof setPlayerAccountSuspendedSchema
+>;
