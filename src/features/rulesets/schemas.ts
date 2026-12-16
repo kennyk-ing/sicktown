@@ -1,14 +1,14 @@
 import { z } from "zod";
 import type {
-  RulesetAddOnType as DbAddOnType,
-  RulesetChipBonusType as DbChipBonusType,
-  RulesetPayoutTier as DbPayoutTier,
-  RulesetRebuyType as DbRebuyType,
-  TournamentRuleset as DbTournamentRuleset,
+  AddOnOption as DbAddOnOption,
+  ChipBonusOption as DbChipBonusOption,
+  PayoutTier as DbPayoutTier,
+  RebuyOption as DbRebuyOption,
+  Ruleset as DbRuleset,
 } from "#/db/schema";
 import { idSchema } from "#/lib/validation";
 
-export const rulesetSettingsSchema = z
+export const baseRulesetInputSchema = z
   .strictObject({
     name: z.string().trim().min(1, "Ruleset name is required"),
     description: z.string().trim().nullable().default(null),
@@ -28,8 +28,8 @@ export const rulesetSettingsSchema = z
     path: ["buyInVipContribution"],
   });
 
-export const tournamentRulesetSchema = z.toZod<DbTournamentRuleset>()(
-  rulesetSettingsSchema.safeExtend({
+export const baseRulesetSchema = z.toZod<DbRuleset>()(
+  baseRulesetInputSchema.safeExtend({
     id: idSchema,
     lockedAt: z.date().nullable(),
     retiredAt: z.date().nullable(),
@@ -38,7 +38,7 @@ export const tournamentRulesetSchema = z.toZod<DbTournamentRuleset>()(
   }),
 );
 
-export type TournamentRuleset = z.infer<typeof tournamentRulesetSchema>;
+export type BaseRuleset = z.infer<typeof baseRulesetSchema>;
 
 // Rebuys and add-ons share the same pricing and chip requirements.
 const chipPurchaseSchema = z
@@ -55,12 +55,12 @@ const chipPurchaseSchema = z
     path: ["vipContribution"],
   });
 
-export const rebuyTypeSettingsSchema = chipPurchaseSchema.safeExtend({
+export const rebuyOptionInputSchema = chipPurchaseSchema.safeExtend({
   countsTowardTournamentLimit: z.boolean(),
   countsTowardSeasonLimit: z.boolean(),
 });
 
-export const addOnTypeSettingsSchema = chipPurchaseSchema;
+export const addOnOptionInputSchema = chipPurchaseSchema;
 
 // Database fields shared by all ruleset child tables.
 const childFields = {
@@ -70,28 +70,28 @@ const childFields = {
   updatedAt: z.date(),
 };
 
-export const rebuyTypeSchema = z.toZod<DbRebuyType>()(
-  rebuyTypeSettingsSchema.safeExtend(childFields),
+export const rebuyOptionSchema = z.toZod<DbRebuyOption>()(
+  rebuyOptionInputSchema.safeExtend(childFields),
 );
 
-export type RebuyType = z.infer<typeof rebuyTypeSchema>;
+export type RebuyOption = z.infer<typeof rebuyOptionSchema>;
 
-export const addOnTypeSchema = z.toZod<DbAddOnType>()(
-  addOnTypeSettingsSchema.safeExtend(childFields),
+export const addOnOptionSchema = z.toZod<DbAddOnOption>()(
+  addOnOptionInputSchema.safeExtend(childFields),
 );
 
-export type AddOnType = z.infer<typeof addOnTypeSchema>;
+export type AddOnOption = z.infer<typeof addOnOptionSchema>;
 
-export const chipBonusSettingsSchema = z.strictObject({
+export const chipBonusOptionInputSchema = z.strictObject({
   name: z.string().trim().min(1, "Bonus name is required"),
   chips: z.int32().positive(),
 });
 
-export const chipBonusTypeSchema = z.toZod<DbChipBonusType>()(
-  chipBonusSettingsSchema.safeExtend(childFields),
+export const chipBonusOptionSchema = z.toZod<DbChipBonusOption>()(
+  chipBonusOptionInputSchema.safeExtend(childFields),
 );
 
-export type ChipBonusType = z.infer<typeof chipBonusTypeSchema>;
+export type ChipBonusOption = z.infer<typeof chipBonusOptionSchema>;
 
 const fullPayout = 10_000; // 100% in basis points.
 
@@ -103,7 +103,7 @@ const payoutSharesSchema = z
     "Payouts must total 100%",
   );
 
-export const payoutTierSettingsSchema = z
+export const payoutTierInputSchema = z
   .strictObject({
     minimumPlayers: z.int32().min(2, "Require at least two players"),
     payoutBasisPoints: payoutSharesSchema,
@@ -114,7 +114,7 @@ export const payoutTierSettingsSchema = z
   });
 
 export const payoutTierSchema = z.toZod<DbPayoutTier>()(
-  payoutTierSettingsSchema.safeExtend(childFields),
+  payoutTierInputSchema.safeExtend(childFields),
 );
 
 export type PayoutTier = z.infer<typeof payoutTierSchema>;

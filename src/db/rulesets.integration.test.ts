@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "#/db/index.server";
-import { rulesetChipBonusTypes, tournamentRulesets } from "#/db/schema";
+import { chipBonusOptions, rulesets } from "#/db/schema";
 
 async function createRuleset(name = "Test Rules") {
   const [ruleset] = await db
-    .insert(tournamentRulesets)
+    .insert(rulesets)
     .values({
       name,
       playerCapacity: 20,
@@ -15,7 +15,7 @@ async function createRuleset(name = "Test Rules") {
       buyInChips: 10000,
       rebuyLimit: 1,
     })
-    .returning({ id: tournamentRulesets.id });
+    .returning({ id: rulesets.id });
 
   return ruleset;
 }
@@ -24,9 +24,9 @@ async function lockRuleset(id: string) {
   const lockedAt = new Date();
 
   const [locked] = await db
-    .update(tournamentRulesets)
+    .update(rulesets)
     .set({ lockedAt })
-    .where(eq(tournamentRulesets.id, id))
+    .where(eq(rulesets.id, id))
     .returning();
 
   expect(locked.lockedAt).toEqual(lockedAt);
@@ -43,7 +43,7 @@ async function insertTier(shares: number[]) {
   const ruleset = await createRuleset();
 
   return db.$client.query(
-    `INSERT INTO ruleset_payout_tiers
+    `INSERT INTO payout_tiers
        (ruleset_id, minimum_players, payout_basis_points)
      VALUES ($1, 8, $2)
      RETURNING payout_basis_points`,
@@ -65,7 +65,7 @@ describe("payout tier constraints", () => {
   ])("rejects a total of $total basis points", async ({ shares }) => {
     await expect(insertTier(shares)).rejects.toMatchObject({
       code: "23514", // PostgreSQL's error code for a check constraint violation.
-      constraint: "payout_tier_total",
+      constraint: "payout_tiers_total",
     });
   });
 });
@@ -80,19 +80,19 @@ describe("ruleset name uniqueness", () => {
 
     if (state === "retired") {
       await db
-        .update(tournamentRulesets)
+        .update(rulesets)
         .set({ retiredAt: new Date() })
-        .where(eq(tournamentRulesets.id, original.id));
+        .where(eq(rulesets.id, original.id));
     }
 
     await expect(
-      db.$client.query(
-        "UPDATE tournament_rulesets SET name = $1 WHERE id = $2",
-        ["STANDARD", other.id],
-      ),
+      db.$client.query("UPDATE rulesets SET name = $1 WHERE id = $2", [
+        "STANDARD",
+        other.id,
+      ]),
     ).rejects.toMatchObject({
       code: "23505", // PostgreSQL unique_violation
-      constraint: "tournament_rulesets_name_lower_unique",
+      constraint: "rulesets_name_lower_unique",
     });
   });
 });
@@ -100,17 +100,17 @@ describe("ruleset name uniqueness", () => {
 describe("ruleset immutability", () => {
   it("allows edits and deletion before locking", async () => {
     const { id } = await createRuleset();
-    const byId = eq(tournamentRulesets.id, id);
+    const byId = eq(rulesets.id, id);
 
     const [edited] = await db
-      .update(tournamentRulesets)
+      .update(rulesets)
       .set({ playerCapacity: 24 })
       .where(byId)
       .returning();
 
     expect(edited.playerCapacity).toBe(24);
 
-    const deleted = await db.delete(tournamentRulesets).where(byId).returning();
+    const deleted = await db.delete(rulesets).where(byId).returning();
     expect(deleted).toHaveLength(1);
   });
 
@@ -119,9 +119,9 @@ describe("ruleset immutability", () => {
 
     for (const retiredAt of [new Date(), null]) {
       const [row] = await db
-        .update(tournamentRulesets)
+        .update(rulesets)
         .set({ retiredAt })
-        .where(eq(tournamentRulesets.id, id))
+        .where(eq(rulesets.id, id))
         .returning();
 
       expect(row).toMatchObject({ retiredAt, lockedAt });
@@ -131,25 +131,25 @@ describe("ruleset immutability", () => {
   it.each([
     {
       action: "editing the buy-in",
-      query: "UPDATE tournament_rulesets SET buy_in_amount = 60 WHERE id = $1",
+      query: "UPDATE rulesets SET buy_in_amount = 60 WHERE id = $1",
     },
     {
       action: "clearing the lock",
-      query: "UPDATE tournament_rulesets SET locked_at = NULL WHERE id = $1",
+      query: "UPDATE rulesets SET locked_at = NULL WHERE id = $1",
     },
     {
       action: "changing the lock timestamp",
-      query: `UPDATE tournament_rulesets
+      query: `UPDATE rulesets
               SET locked_at = locked_at + interval '1 day' WHERE id = $1`,
     },
     {
       action: "changing rules during retirement",
-      query: `UPDATE tournament_rulesets
+      query: `UPDATE rulesets
               SET retired_at = now(), player_capacity = 24 WHERE id = $1`,
     },
     {
       action: "deleting the ruleset",
-      query: "DELETE FROM tournament_rulesets WHERE id = $1",
+      query: "DELETE FROM rulesets WHERE id = $1",
     },
   ])("rejects $action after locking", async ({ query }) => {
     const { id } = await createLockedRuleset();
@@ -162,29 +162,29 @@ describe("ruleset immutability", () => {
 
 const childTables = [
   {
-    table: "ruleset_rebuy_types",
-    insert: `INSERT INTO ruleset_rebuy_types
+    table: "rebuy_options",
+    insert: `INSERT INTO rebuy_options
       (ruleset_id, name, amount, vip_contribution, chips,
        counts_toward_tournament_limit, counts_toward_season_limit)
       VALUES ($1, 'Standard', 20, 5, 5000, true, true)`,
     change: "amount = 25",
   },
   {
-    table: "ruleset_add_on_types",
-    insert: `INSERT INTO ruleset_add_on_types
+    table: "add_on_options",
+    insert: `INSERT INTO add_on_options
       (ruleset_id, name, amount, vip_contribution, chips)
       VALUES ($1, 'Add-on', 10, 2, 3000)`,
     change: "amount = 15",
   },
   {
-    table: "ruleset_chip_bonus_types",
-    insert: `INSERT INTO ruleset_chip_bonus_types (ruleset_id, name, chips)
+    table: "chip_bonus_options",
+    insert: `INSERT INTO chip_bonus_options (ruleset_id, name, chips)
       VALUES ($1, 'High Hand', 500)`,
     change: "chips = 750",
   },
   {
-    table: "ruleset_payout_tiers",
-    insert: `INSERT INTO ruleset_payout_tiers
+    table: "payout_tiers",
+    insert: `INSERT INTO payout_tiers
       (ruleset_id, minimum_players, payout_basis_points)
       VALUES ($1, 8, ARRAY[6000, 4000])`,
     change: "minimum_players = 10",
@@ -192,7 +192,7 @@ const childTables = [
 ];
 
 const namedChildTables = childTables.filter(
-  ({ table }) => table !== "ruleset_payout_tiers",
+  ({ table }) => table !== "payout_tiers",
 );
 
 describe.each(namedChildTables)("$table name uniqueness", ({
@@ -242,7 +242,7 @@ describe.each(childTables)("$table", ({ table, insert, change }) => {
     const edited = await db.$client.query(update, [id]);
     expect(edited.rowCount).toBe(1);
 
-    await db.delete(tournamentRulesets).where(eq(tournamentRulesets.id, id));
+    await db.delete(rulesets).where(eq(rulesets.id, id));
 
     const remaining = await db.$client.query(
       `SELECT 1 FROM ${table} WHERE ruleset_id = $1`,
@@ -296,7 +296,7 @@ describe("ruleset concurrency", () => {
     const { id } = await createRuleset();
 
     await db.transaction(async (tx) => {
-      await tx.insert(rulesetChipBonusTypes).values({
+      await tx.insert(chipBonusOptions).values({
         rulesetId: id,
         name: "High Hand",
         chips: 500,
@@ -305,7 +305,7 @@ describe("ruleset concurrency", () => {
       // Use a second connection to request the lock needed to set locked_at.
       await expect(
         db.$client.query(
-          `SELECT id FROM tournament_rulesets
+          `SELECT id FROM rulesets
            WHERE id = $1 FOR NO KEY UPDATE NOWAIT`,
           [id],
         ),

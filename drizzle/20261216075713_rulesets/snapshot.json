@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "b3f7e1d3-6150-4d03-a32f-80d19671cec2",
+  "id": "6e42d0c5-f925-48de-bc8a-a1da677ca29c",
   "prevIds": [
     "2a530b71-c3fa-4c01-91b8-f1d51d513d7a"
   ],
@@ -12,16 +12,15 @@
       "statementTarget": [
         "table",
         "public",
-        "ruleset_add_on_types"
+        "add_on_options"
       ],
       "writes": [
-        "s|tbl|public.ruleset_add_on_types",
-        "n|tbl|public.ruleset_add_on_types",
-        "e|tbl|public.ruleset_add_on_types",
-        "n|rel|public.ruleset_add_on_types",
-        "n|type|public.ruleset_add_on_types",
-        "n|rel|public.ruleset_add_on_types_pkey",
-        "n|rel|public.ruleset_add_on_types_ruleset_id_name_unique"
+        "s|tbl|public.add_on_options",
+        "n|tbl|public.add_on_options",
+        "e|tbl|public.add_on_options",
+        "n|rel|public.add_on_options",
+        "n|type|public.add_on_options",
+        "n|rel|public.add_on_options_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -32,16 +31,15 @@
       "statementTarget": [
         "table",
         "public",
-        "ruleset_chip_bonus_types"
+        "chip_bonus_options"
       ],
       "writes": [
-        "s|tbl|public.ruleset_chip_bonus_types",
-        "n|tbl|public.ruleset_chip_bonus_types",
-        "e|tbl|public.ruleset_chip_bonus_types",
-        "n|rel|public.ruleset_chip_bonus_types",
-        "n|type|public.ruleset_chip_bonus_types",
-        "n|rel|public.ruleset_chip_bonus_types_pkey",
-        "n|rel|public.ruleset_chip_bonus_types_ruleset_id_name_unique"
+        "s|tbl|public.chip_bonus_options",
+        "n|tbl|public.chip_bonus_options",
+        "e|tbl|public.chip_bonus_options",
+        "n|rel|public.chip_bonus_options",
+        "n|type|public.chip_bonus_options",
+        "n|rel|public.chip_bonus_options_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -52,16 +50,16 @@
       "statementTarget": [
         "table",
         "public",
-        "ruleset_payout_tiers"
+        "payout_tiers"
       ],
       "writes": [
-        "s|tbl|public.ruleset_payout_tiers",
-        "n|tbl|public.ruleset_payout_tiers",
-        "e|tbl|public.ruleset_payout_tiers",
-        "n|rel|public.ruleset_payout_tiers",
-        "n|type|public.ruleset_payout_tiers",
-        "n|rel|public.ruleset_payout_tiers_pkey",
-        "n|rel|public.ruleset_payout_tiers_ruleset_id_minimum_players_unique"
+        "s|tbl|public.payout_tiers",
+        "n|tbl|public.payout_tiers",
+        "e|tbl|public.payout_tiers",
+        "n|rel|public.payout_tiers",
+        "n|type|public.payout_tiers",
+        "n|rel|public.payout_tiers_pkey",
+        "n|rel|public.payout_tiers_ruleset_id_minimum_players_unique"
       ],
       "reads": [
         "n|sch|public"
@@ -72,16 +70,15 @@
       "statementTarget": [
         "table",
         "public",
-        "ruleset_rebuy_types"
+        "rebuy_options"
       ],
       "writes": [
-        "s|tbl|public.ruleset_rebuy_types",
-        "n|tbl|public.ruleset_rebuy_types",
-        "e|tbl|public.ruleset_rebuy_types",
-        "n|rel|public.ruleset_rebuy_types",
-        "n|type|public.ruleset_rebuy_types",
-        "n|rel|public.ruleset_rebuy_types_pkey",
-        "n|rel|public.ruleset_rebuy_types_ruleset_id_name_unique"
+        "s|tbl|public.rebuy_options",
+        "n|tbl|public.rebuy_options",
+        "e|tbl|public.rebuy_options",
+        "n|rel|public.rebuy_options",
+        "n|type|public.rebuy_options",
+        "n|rel|public.rebuy_options_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -92,18 +89,96 @@
       "statementTarget": [
         "table",
         "public",
-        "tournament_rulesets"
+        "rulesets"
       ],
       "writes": [
-        "s|tbl|public.tournament_rulesets",
-        "n|tbl|public.tournament_rulesets",
-        "e|tbl|public.tournament_rulesets",
-        "n|rel|public.tournament_rulesets",
-        "n|type|public.tournament_rulesets",
-        "n|rel|public.tournament_rulesets_pkey",
-        "n|rel|public.tournament_rulesets_name_version_unique"
+        "s|tbl|public.rulesets",
+        "n|tbl|public.rulesets",
+        "e|tbl|public.rulesets",
+        "n|rel|public.rulesets",
+        "n|type|public.rulesets",
+        "n|rel|public.rulesets_pkey"
       ],
       "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "add_on_options",
+        "add_on_options_ruleset_id_name_lower_unique"
+      ],
+      "writes": [
+        "s|idx|public.add_on_options_ruleset_id_name_lower_unique",
+        "n|idx|public.add_on_options_ruleset_id_name_lower_unique",
+        "e|idx|public.add_on_options_ruleset_id_name_lower_unique",
+        "n|rel|public.add_on_options_ruleset_id_name_lower_unique"
+      ],
+      "reads": [
+        "n|tbl|public.add_on_options",
+        "n|sch|public",
+        "n|col|public.add_on_options.ruleset_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "chip_bonus_options",
+        "chip_bonus_options_ruleset_id_name_lower_unique"
+      ],
+      "writes": [
+        "s|idx|public.chip_bonus_options_ruleset_id_name_lower_unique",
+        "n|idx|public.chip_bonus_options_ruleset_id_name_lower_unique",
+        "e|idx|public.chip_bonus_options_ruleset_id_name_lower_unique",
+        "n|rel|public.chip_bonus_options_ruleset_id_name_lower_unique"
+      ],
+      "reads": [
+        "n|tbl|public.chip_bonus_options",
+        "n|sch|public",
+        "n|col|public.chip_bonus_options.ruleset_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "rebuy_options",
+        "rebuy_options_ruleset_id_name_lower_unique"
+      ],
+      "writes": [
+        "s|idx|public.rebuy_options_ruleset_id_name_lower_unique",
+        "n|idx|public.rebuy_options_ruleset_id_name_lower_unique",
+        "e|idx|public.rebuy_options_ruleset_id_name_lower_unique",
+        "n|rel|public.rebuy_options_ruleset_id_name_lower_unique"
+      ],
+      "reads": [
+        "n|tbl|public.rebuy_options",
+        "n|sch|public",
+        "n|col|public.rebuy_options.ruleset_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "rulesets",
+        "rulesets_name_lower_unique"
+      ],
+      "writes": [
+        "s|idx|public.rulesets_name_lower_unique",
+        "n|idx|public.rulesets_name_lower_unique",
+        "e|idx|public.rulesets_name_lower_unique",
+        "n|rel|public.rulesets_name_lower_unique"
+      ],
+      "reads": [
+        "n|tbl|public.rulesets",
         "n|sch|public"
       ]
     },
@@ -112,22 +187,22 @@
       "statementTarget": [
         "table",
         "public",
-        "ruleset_add_on_types"
+        "add_on_options"
       ],
       "writes": [
-        "s|fk|public.ruleset_add_on_types.ruleset_add_on_types_ruleset_id_tournament_rulesets_id_fkey",
-        "n|fk|public.ruleset_add_on_types.ruleset_add_on_types_ruleset_id_tournament_rulesets_id_fkey",
-        "e|fk|public.ruleset_add_on_types.ruleset_add_on_types_ruleset_id_tournament_rulesets_id_fkey",
-        "n|con|public.ruleset_add_on_types.ruleset_add_on_types_ruleset_id_tournament_rulesets_id_fkey"
+        "s|fk|public.add_on_options.add_on_options_ruleset_id_rulesets_id_fkey",
+        "n|fk|public.add_on_options.add_on_options_ruleset_id_rulesets_id_fkey",
+        "e|fk|public.add_on_options.add_on_options_ruleset_id_rulesets_id_fkey",
+        "n|con|public.add_on_options.add_on_options_ruleset_id_rulesets_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.ruleset_add_on_types",
+        "n|tbl|public.add_on_options",
         "n|sch|public",
-        "n|tbl|public.tournament_rulesets",
+        "n|tbl|public.rulesets",
         "n|sch|public",
-        "n|col|public.ruleset_add_on_types.ruleset_id",
-        "n|col|public.tournament_rulesets.id",
-        "e|uniqueness|public.tournament_rulesets.id"
+        "n|col|public.add_on_options.ruleset_id",
+        "n|col|public.rulesets.id",
+        "e|uniqueness|public.rulesets.id"
       ]
     },
     {
@@ -135,22 +210,22 @@
       "statementTarget": [
         "table",
         "public",
-        "ruleset_chip_bonus_types"
+        "chip_bonus_options"
       ],
       "writes": [
-        "s|fk|public.ruleset_chip_bonus_types.ruleset_chip_bonus_types_ruleset_id_tournament_rulesets_id_fkey",
-        "n|fk|public.ruleset_chip_bonus_types.ruleset_chip_bonus_types_ruleset_id_tournament_rulesets_id_fkey",
-        "e|fk|public.ruleset_chip_bonus_types.ruleset_chip_bonus_types_ruleset_id_tournament_rulesets_id_fkey",
-        "n|con|public.ruleset_chip_bonus_types.ruleset_chip_bonus_types_ruleset_id_tournament_rulesets_id_fkey"
+        "s|fk|public.chip_bonus_options.chip_bonus_options_ruleset_id_rulesets_id_fkey",
+        "n|fk|public.chip_bonus_options.chip_bonus_options_ruleset_id_rulesets_id_fkey",
+        "e|fk|public.chip_bonus_options.chip_bonus_options_ruleset_id_rulesets_id_fkey",
+        "n|con|public.chip_bonus_options.chip_bonus_options_ruleset_id_rulesets_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.ruleset_chip_bonus_types",
+        "n|tbl|public.chip_bonus_options",
         "n|sch|public",
-        "n|tbl|public.tournament_rulesets",
+        "n|tbl|public.rulesets",
         "n|sch|public",
-        "n|col|public.ruleset_chip_bonus_types.ruleset_id",
-        "n|col|public.tournament_rulesets.id",
-        "e|uniqueness|public.tournament_rulesets.id"
+        "n|col|public.chip_bonus_options.ruleset_id",
+        "n|col|public.rulesets.id",
+        "e|uniqueness|public.rulesets.id"
       ]
     },
     {
@@ -158,22 +233,22 @@
       "statementTarget": [
         "table",
         "public",
-        "ruleset_payout_tiers"
+        "payout_tiers"
       ],
       "writes": [
-        "s|fk|public.ruleset_payout_tiers.ruleset_payout_tiers_ruleset_id_tournament_rulesets_id_fkey",
-        "n|fk|public.ruleset_payout_tiers.ruleset_payout_tiers_ruleset_id_tournament_rulesets_id_fkey",
-        "e|fk|public.ruleset_payout_tiers.ruleset_payout_tiers_ruleset_id_tournament_rulesets_id_fkey",
-        "n|con|public.ruleset_payout_tiers.ruleset_payout_tiers_ruleset_id_tournament_rulesets_id_fkey"
+        "s|fk|public.payout_tiers.payout_tiers_ruleset_id_rulesets_id_fkey",
+        "n|fk|public.payout_tiers.payout_tiers_ruleset_id_rulesets_id_fkey",
+        "e|fk|public.payout_tiers.payout_tiers_ruleset_id_rulesets_id_fkey",
+        "n|con|public.payout_tiers.payout_tiers_ruleset_id_rulesets_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.ruleset_payout_tiers",
+        "n|tbl|public.payout_tiers",
         "n|sch|public",
-        "n|tbl|public.tournament_rulesets",
+        "n|tbl|public.rulesets",
         "n|sch|public",
-        "n|col|public.ruleset_payout_tiers.ruleset_id",
-        "n|col|public.tournament_rulesets.id",
-        "e|uniqueness|public.tournament_rulesets.id"
+        "n|col|public.payout_tiers.ruleset_id",
+        "n|col|public.rulesets.id",
+        "e|uniqueness|public.rulesets.id"
       ]
     },
     {
@@ -181,22 +256,22 @@
       "statementTarget": [
         "table",
         "public",
-        "ruleset_rebuy_types"
+        "rebuy_options"
       ],
       "writes": [
-        "s|fk|public.ruleset_rebuy_types.ruleset_rebuy_types_ruleset_id_tournament_rulesets_id_fkey",
-        "n|fk|public.ruleset_rebuy_types.ruleset_rebuy_types_ruleset_id_tournament_rulesets_id_fkey",
-        "e|fk|public.ruleset_rebuy_types.ruleset_rebuy_types_ruleset_id_tournament_rulesets_id_fkey",
-        "n|con|public.ruleset_rebuy_types.ruleset_rebuy_types_ruleset_id_tournament_rulesets_id_fkey"
+        "s|fk|public.rebuy_options.rebuy_options_ruleset_id_rulesets_id_fkey",
+        "n|fk|public.rebuy_options.rebuy_options_ruleset_id_rulesets_id_fkey",
+        "e|fk|public.rebuy_options.rebuy_options_ruleset_id_rulesets_id_fkey",
+        "n|con|public.rebuy_options.rebuy_options_ruleset_id_rulesets_id_fkey"
       ],
       "reads": [
-        "n|tbl|public.ruleset_rebuy_types",
+        "n|tbl|public.rebuy_options",
         "n|sch|public",
-        "n|tbl|public.tournament_rulesets",
+        "n|tbl|public.rulesets",
         "n|sch|public",
-        "n|col|public.ruleset_rebuy_types.ruleset_id",
-        "n|col|public.tournament_rulesets.id",
-        "e|uniqueness|public.tournament_rulesets.id"
+        "n|col|public.rebuy_options.ruleset_id",
+        "n|col|public.rulesets.id",
+        "e|uniqueness|public.rulesets.id"
       ]
     }
   ],
@@ -205,7 +280,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "name": "ruleset_add_on_types",
+        "name": "add_on_options",
         "isRlsEnabled": false,
         "entityType": "tables"
       }
@@ -214,7 +289,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "name": "ruleset_chip_bonus_types",
+        "name": "chip_bonus_options",
         "isRlsEnabled": false,
         "entityType": "tables"
       }
@@ -223,7 +298,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "name": "ruleset_payout_tiers",
+        "name": "payout_tiers",
         "isRlsEnabled": false,
         "entityType": "tables"
       }
@@ -232,7 +307,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "name": "ruleset_rebuy_types",
+        "name": "rebuy_options",
         "isRlsEnabled": false,
         "entityType": "tables"
       }
@@ -241,7 +316,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "name": "tournament_rulesets",
+        "name": "rulesets",
         "isRlsEnabled": false,
         "entityType": "tables"
       }
@@ -250,7 +325,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
+        "table": "add_on_options",
         "name": "id",
         "type": "uuid",
         "typeSchema": null,
@@ -266,7 +341,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
+        "table": "add_on_options",
         "name": "ruleset_id",
         "type": "uuid",
         "typeSchema": null,
@@ -282,7 +357,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
+        "table": "add_on_options",
         "name": "name",
         "type": "text",
         "typeSchema": null,
@@ -298,7 +373,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
+        "table": "add_on_options",
         "name": "description",
         "type": "text",
         "typeSchema": null,
@@ -314,7 +389,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
+        "table": "add_on_options",
         "name": "amount",
         "type": "integer",
         "typeSchema": null,
@@ -330,7 +405,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
+        "table": "add_on_options",
         "name": "vip_contribution",
         "type": "integer",
         "typeSchema": null,
@@ -346,7 +421,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
+        "table": "add_on_options",
         "name": "chips",
         "type": "integer",
         "typeSchema": null,
@@ -362,7 +437,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
+        "table": "add_on_options",
         "name": "created_at",
         "type": "timestamp with time zone",
         "typeSchema": null,
@@ -378,7 +453,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
+        "table": "add_on_options",
         "name": "updated_at",
         "type": "timestamp with time zone",
         "typeSchema": null,
@@ -394,7 +469,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_chip_bonus_types",
+        "table": "chip_bonus_options",
         "name": "id",
         "type": "uuid",
         "typeSchema": null,
@@ -410,7 +485,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_chip_bonus_types",
+        "table": "chip_bonus_options",
         "name": "ruleset_id",
         "type": "uuid",
         "typeSchema": null,
@@ -426,7 +501,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_chip_bonus_types",
+        "table": "chip_bonus_options",
         "name": "name",
         "type": "text",
         "typeSchema": null,
@@ -442,7 +517,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_chip_bonus_types",
+        "table": "chip_bonus_options",
         "name": "chips",
         "type": "integer",
         "typeSchema": null,
@@ -458,7 +533,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_chip_bonus_types",
+        "table": "chip_bonus_options",
         "name": "created_at",
         "type": "timestamp with time zone",
         "typeSchema": null,
@@ -474,7 +549,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_chip_bonus_types",
+        "table": "chip_bonus_options",
         "name": "updated_at",
         "type": "timestamp with time zone",
         "typeSchema": null,
@@ -490,7 +565,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_payout_tiers",
+        "table": "payout_tiers",
         "name": "id",
         "type": "uuid",
         "typeSchema": null,
@@ -506,7 +581,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_payout_tiers",
+        "table": "payout_tiers",
         "name": "ruleset_id",
         "type": "uuid",
         "typeSchema": null,
@@ -522,7 +597,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_payout_tiers",
+        "table": "payout_tiers",
         "name": "minimum_players",
         "type": "integer",
         "typeSchema": null,
@@ -538,7 +613,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_payout_tiers",
+        "table": "payout_tiers",
         "name": "payout_basis_points",
         "type": "integer",
         "typeSchema": null,
@@ -554,7 +629,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_payout_tiers",
+        "table": "payout_tiers",
         "name": "created_at",
         "type": "timestamp with time zone",
         "typeSchema": null,
@@ -570,7 +645,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_payout_tiers",
+        "table": "payout_tiers",
         "name": "updated_at",
         "type": "timestamp with time zone",
         "typeSchema": null,
@@ -586,7 +661,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
+        "table": "rebuy_options",
         "name": "id",
         "type": "uuid",
         "typeSchema": null,
@@ -602,7 +677,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
+        "table": "rebuy_options",
         "name": "ruleset_id",
         "type": "uuid",
         "typeSchema": null,
@@ -618,7 +693,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
+        "table": "rebuy_options",
         "name": "name",
         "type": "text",
         "typeSchema": null,
@@ -634,7 +709,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
+        "table": "rebuy_options",
         "name": "description",
         "type": "text",
         "typeSchema": null,
@@ -650,7 +725,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
+        "table": "rebuy_options",
         "name": "amount",
         "type": "integer",
         "typeSchema": null,
@@ -666,7 +741,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
+        "table": "rebuy_options",
         "name": "vip_contribution",
         "type": "integer",
         "typeSchema": null,
@@ -682,7 +757,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
+        "table": "rebuy_options",
         "name": "chips",
         "type": "integer",
         "typeSchema": null,
@@ -698,7 +773,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
+        "table": "rebuy_options",
         "name": "counts_toward_tournament_limit",
         "type": "boolean",
         "typeSchema": null,
@@ -714,7 +789,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
+        "table": "rebuy_options",
         "name": "counts_toward_season_limit",
         "type": "boolean",
         "typeSchema": null,
@@ -730,7 +805,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
+        "table": "rebuy_options",
         "name": "created_at",
         "type": "timestamp with time zone",
         "typeSchema": null,
@@ -746,7 +821,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
+        "table": "rebuy_options",
         "name": "updated_at",
         "type": "timestamp with time zone",
         "typeSchema": null,
@@ -762,7 +837,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
+        "table": "rulesets",
         "name": "id",
         "type": "uuid",
         "typeSchema": null,
@@ -778,7 +853,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
+        "table": "rulesets",
         "name": "name",
         "type": "text",
         "typeSchema": null,
@@ -794,7 +869,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
+        "table": "rulesets",
         "name": "description",
         "type": "text",
         "typeSchema": null,
@@ -810,23 +885,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
-        "name": "version",
-        "type": "integer",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "tournament_rulesets",
+        "table": "rulesets",
         "name": "player_capacity",
         "type": "integer",
         "typeSchema": null,
@@ -842,7 +901,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
+        "table": "rulesets",
         "name": "waitlist_capacity",
         "type": "integer",
         "typeSchema": null,
@@ -858,7 +917,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
+        "table": "rulesets",
         "name": "buy_in_amount",
         "type": "integer",
         "typeSchema": null,
@@ -874,7 +933,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
+        "table": "rulesets",
         "name": "buy_in_vip_contribution",
         "type": "integer",
         "typeSchema": null,
@@ -890,7 +949,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
+        "table": "rulesets",
         "name": "buy_in_chips",
         "type": "integer",
         "typeSchema": null,
@@ -906,7 +965,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
+        "table": "rulesets",
         "name": "rebuy_limit",
         "type": "integer",
         "typeSchema": null,
@@ -922,7 +981,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
+        "table": "rulesets",
         "name": "locked_at",
         "type": "timestamp with time zone",
         "typeSchema": null,
@@ -938,7 +997,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
+        "table": "rulesets",
         "name": "retired_at",
         "type": "timestamp with time zone",
         "typeSchema": null,
@@ -954,7 +1013,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
+        "table": "rulesets",
         "name": "created_at",
         "type": "timestamp with time zone",
         "typeSchema": null,
@@ -970,7 +1029,7 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
+        "table": "rulesets",
         "name": "updated_at",
         "type": "timestamp with time zone",
         "typeSchema": null,
@@ -986,14 +1045,127 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
-        "name": "ruleset_add_on_types_ruleset_id_tournament_rulesets_id_fkey",
+        "table": "add_on_options",
+        "name": "add_on_options_ruleset_id_name_lower_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "ruleset_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "lower(\"name\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chip_bonus_options",
+        "name": "chip_bonus_options_ruleset_id_name_lower_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "ruleset_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "lower(\"name\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rebuy_options",
+        "name": "rebuy_options_ruleset_id_name_lower_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "ruleset_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "lower(\"name\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rulesets",
+        "name": "rulesets_name_lower_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lower(\"name\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "add_on_options",
+        "name": "add_on_options_ruleset_id_rulesets_id_fkey",
         "nameExplicit": false,
         "columns": [
           "ruleset_id"
         ],
         "schemaTo": "public",
-        "tableTo": "tournament_rulesets",
+        "tableTo": "rulesets",
         "columnsTo": [
           "id"
         ],
@@ -1006,14 +1178,14 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_chip_bonus_types",
-        "name": "ruleset_chip_bonus_types_ruleset_id_tournament_rulesets_id_fkey",
+        "table": "chip_bonus_options",
+        "name": "chip_bonus_options_ruleset_id_rulesets_id_fkey",
         "nameExplicit": false,
         "columns": [
           "ruleset_id"
         ],
         "schemaTo": "public",
-        "tableTo": "tournament_rulesets",
+        "tableTo": "rulesets",
         "columnsTo": [
           "id"
         ],
@@ -1026,14 +1198,14 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_payout_tiers",
-        "name": "ruleset_payout_tiers_ruleset_id_tournament_rulesets_id_fkey",
+        "table": "payout_tiers",
+        "name": "payout_tiers_ruleset_id_rulesets_id_fkey",
         "nameExplicit": false,
         "columns": [
           "ruleset_id"
         ],
         "schemaTo": "public",
-        "tableTo": "tournament_rulesets",
+        "tableTo": "rulesets",
         "columnsTo": [
           "id"
         ],
@@ -1046,14 +1218,14 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
-        "name": "ruleset_rebuy_types_ruleset_id_tournament_rulesets_id_fkey",
+        "table": "rebuy_options",
+        "name": "rebuy_options_ruleset_id_rulesets_id_fkey",
         "nameExplicit": false,
         "columns": [
           "ruleset_id"
         ],
         "schemaTo": "public",
-        "tableTo": "tournament_rulesets",
+        "tableTo": "rulesets",
         "columnsTo": [
           "id"
         ],
@@ -1066,8 +1238,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
-        "name": "ruleset_add_on_types_pkey",
+        "table": "add_on_options",
+        "name": "add_on_options_pkey",
         "columns": [
           "id"
         ],
@@ -1079,8 +1251,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_chip_bonus_types",
-        "name": "ruleset_chip_bonus_types_pkey",
+        "table": "chip_bonus_options",
+        "name": "chip_bonus_options_pkey",
         "columns": [
           "id"
         ],
@@ -1092,8 +1264,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_payout_tiers",
-        "name": "ruleset_payout_tiers_pkey",
+        "table": "payout_tiers",
+        "name": "payout_tiers_pkey",
         "columns": [
           "id"
         ],
@@ -1105,8 +1277,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
-        "name": "ruleset_rebuy_types_pkey",
+        "table": "rebuy_options",
+        "name": "rebuy_options_pkey",
         "columns": [
           "id"
         ],
@@ -1118,8 +1290,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
-        "name": "tournament_rulesets_pkey",
+        "table": "rulesets",
+        "name": "rulesets_pkey",
         "columns": [
           "id"
         ],
@@ -1131,38 +1303,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
-        "name": "ruleset_add_on_types_ruleset_id_name_unique",
-        "nameExplicit": false,
-        "columns": [
-          "ruleset_id",
-          "name"
-        ],
-        "nullsNotDistinct": false,
-        "entityType": "uniques"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ruleset_chip_bonus_types",
-        "name": "ruleset_chip_bonus_types_ruleset_id_name_unique",
-        "nameExplicit": false,
-        "columns": [
-          "ruleset_id",
-          "name"
-        ],
-        "nullsNotDistinct": false,
-        "entityType": "uniques"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ruleset_payout_tiers",
-        "name": "ruleset_payout_tiers_ruleset_id_minimum_players_unique",
+        "table": "payout_tiers",
+        "name": "payout_tiers_ruleset_id_minimum_players_unique",
         "nameExplicit": false,
         "columns": [
           "ruleset_id",
@@ -1176,38 +1318,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
-        "name": "ruleset_rebuy_types_ruleset_id_name_unique",
-        "nameExplicit": false,
-        "columns": [
-          "ruleset_id",
-          "name"
-        ],
-        "nullsNotDistinct": false,
-        "entityType": "uniques"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "tournament_rulesets",
-        "name": "tournament_rulesets_name_version_unique",
-        "nameExplicit": false,
-        "columns": [
-          "name",
-          "version"
-        ],
-        "nullsNotDistinct": false,
-        "entityType": "uniques"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ruleset_add_on_types",
-        "name": "add_on_type_name",
+        "table": "add_on_options",
+        "name": "add_on_options_name",
         "value": "btrim(\"name\") <> ''",
         "entityType": "checks"
       }
@@ -1216,8 +1328,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
-        "name": "add_on_type_amount",
+        "table": "add_on_options",
+        "name": "add_on_options_amount",
         "value": "\"amount\" >= 0",
         "entityType": "checks"
       }
@@ -1226,8 +1338,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
-        "name": "add_on_type_vip_contribution",
+        "table": "add_on_options",
+        "name": "add_on_options_vip_contribution",
         "value": "\"vip_contribution\" between 0 and \"amount\"",
         "entityType": "checks"
       }
@@ -1236,8 +1348,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_add_on_types",
-        "name": "add_on_type_chips",
+        "table": "add_on_options",
+        "name": "add_on_options_chips",
         "value": "\"chips\" > 0",
         "entityType": "checks"
       }
@@ -1246,8 +1358,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_chip_bonus_types",
-        "name": "chip_bonus_type_name",
+        "table": "chip_bonus_options",
+        "name": "chip_bonus_options_name",
         "value": "btrim(\"name\") <> ''",
         "entityType": "checks"
       }
@@ -1256,8 +1368,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_chip_bonus_types",
-        "name": "chip_bonus_type_chips",
+        "table": "chip_bonus_options",
+        "name": "chip_bonus_options_chips",
         "value": "\"chips\" > 0",
         "entityType": "checks"
       }
@@ -1266,8 +1378,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_payout_tiers",
-        "name": "payout_tier_minimum_players",
+        "table": "payout_tiers",
+        "name": "payout_tiers_minimum_players",
         "value": "\"minimum_players\" >= 2",
         "entityType": "checks"
       }
@@ -1276,8 +1388,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_payout_tiers",
-        "name": "payout_tier_dimensions",
+        "table": "payout_tiers",
+        "name": "payout_tiers_dimensions",
         "value": "array_ndims(\"payout_basis_points\") = 1",
         "entityType": "checks"
       }
@@ -1286,8 +1398,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_payout_tiers",
-        "name": "payout_tier_places",
+        "table": "payout_tiers",
+        "name": "payout_tiers_places",
         "value": "cardinality(\"payout_basis_points\") between 1 and \"minimum_players\"",
         "entityType": "checks"
       }
@@ -1296,8 +1408,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_payout_tiers",
-        "name": "payout_tier_shares",
+        "table": "payout_tiers",
+        "name": "payout_tiers_shares",
         "value": "(0 < all(\"payout_basis_points\") and 10000 >= all(\"payout_basis_points\")) is true",
         "entityType": "checks"
       }
@@ -1306,8 +1418,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_payout_tiers",
-        "name": "payout_tier_total",
+        "table": "payout_tiers",
+        "name": "payout_tiers_total",
         "value": "public.payout_total_bps(\"payout_basis_points\") = 10000",
         "entityType": "checks"
       }
@@ -1316,8 +1428,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
-        "name": "rebuy_type_name",
+        "table": "rebuy_options",
+        "name": "rebuy_options_name",
         "value": "btrim(\"name\") <> ''",
         "entityType": "checks"
       }
@@ -1326,8 +1438,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
-        "name": "rebuy_type_amount",
+        "table": "rebuy_options",
+        "name": "rebuy_options_amount",
         "value": "\"amount\" >= 0",
         "entityType": "checks"
       }
@@ -1336,8 +1448,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
-        "name": "rebuy_type_vip_contribution",
+        "table": "rebuy_options",
+        "name": "rebuy_options_vip_contribution",
         "value": "\"vip_contribution\" between 0 and \"amount\"",
         "entityType": "checks"
       }
@@ -1346,8 +1458,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ruleset_rebuy_types",
-        "name": "rebuy_type_chips",
+        "table": "rebuy_options",
+        "name": "rebuy_options_chips",
         "value": "\"chips\" > 0",
         "entityType": "checks"
       }
@@ -1356,8 +1468,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
-        "name": "ruleset_name",
+        "table": "rulesets",
+        "name": "rulesets_name",
         "value": "btrim(\"name\") <> ''",
         "entityType": "checks"
       }
@@ -1366,18 +1478,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
-        "name": "ruleset_version",
-        "value": "\"version\" >= 1",
-        "entityType": "checks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "tournament_rulesets",
-        "name": "ruleset_capacity",
+        "table": "rulesets",
+        "name": "rulesets_capacity",
         "value": "\"player_capacity\" >= 2",
         "entityType": "checks"
       }
@@ -1386,8 +1488,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
-        "name": "ruleset_waitlist",
+        "table": "rulesets",
+        "name": "rulesets_waitlist",
         "value": "\"waitlist_capacity\" >= 0",
         "entityType": "checks"
       }
@@ -1396,8 +1498,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
-        "name": "ruleset_buy_in",
+        "table": "rulesets",
+        "name": "rulesets_buy_in",
         "value": "\"buy_in_amount\" >= 0",
         "entityType": "checks"
       }
@@ -1406,8 +1508,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
-        "name": "ruleset_vip_contribution",
+        "table": "rulesets",
+        "name": "rulesets_vip_contribution",
         "value": "\"buy_in_vip_contribution\" between 0 and \"buy_in_amount\"",
         "entityType": "checks"
       }
@@ -1416,8 +1518,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
-        "name": "ruleset_chips",
+        "table": "rulesets",
+        "name": "rulesets_chips",
         "value": "\"buy_in_chips\" > 0",
         "entityType": "checks"
       }
@@ -1426,8 +1528,8 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "tournament_rulesets",
-        "name": "ruleset_rebuy_limit",
+        "table": "rulesets",
+        "name": "rulesets_rebuy_limit",
         "value": "\"rebuy_limit\" >= 0",
         "entityType": "checks"
       }

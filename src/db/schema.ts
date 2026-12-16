@@ -26,8 +26,8 @@ export const players = snakeCase.table("players", {
 
 export type Player = typeof players.$inferSelect;
 
-export const tournamentRulesets = snakeCase.table(
-  "tournament_rulesets",
+export const rulesets = snakeCase.table(
+  "rulesets",
   {
     id: primaryKey(),
     name: text().notNull(),
@@ -49,49 +49,47 @@ export const tournamentRulesets = snakeCase.table(
   (t) => [
     // Ruleset names must be unique regardless of capitalization,
     // including retired rulesets. Preserve the original capitalization.
-    uniqueIndex("tournament_rulesets_name_lower_unique").on(
-      sql`lower(${t.name})`,
-    ),
+    uniqueIndex("rulesets_name_lower_unique").on(sql`lower(${t.name})`),
 
     // Prevent empty or space-only ruleset names.
-    check("ruleset_name", sql`btrim(${t.name}) <> ''`),
+    check("rulesets_name", sql`btrim(${t.name}) <> ''`),
 
     // A tournament requires at least two available seats.
-    check("ruleset_capacity", sql`${t.playerCapacity} >= 2`),
+    check("rulesets_capacity", sql`${t.playerCapacity} >= 2`),
 
     // A capacity of zero disables the waitlist.
-    check("ruleset_waitlist", sql`${t.waitlistCapacity} >= 0`),
+    check("rulesets_waitlist", sql`${t.waitlistCapacity} >= 0`),
 
     // Monetary amounts are stored in whole dollars. Free tournaments are allowed.
-    check("ruleset_buy_in", sql`${t.buyInAmount} >= 0`),
+    check("rulesets_buy_in", sql`${t.buyInAmount} >= 0`),
 
     // The VIP contribution cannot exceed the buy-in.
     // The remaining amount funds the tournament prize pool.
     check(
-      "ruleset_vip_contribution",
+      "rulesets_vip_contribution",
       sql`${t.buyInVipContribution} between 0 and ${t.buyInAmount}`,
     ),
 
     // Every player must receive a positive starting chip stack.
-    check("ruleset_chips", sql`${t.buyInChips} > 0`),
+    check("rulesets_chips", sql`${t.buyInChips} > 0`),
 
     // NULL allows unlimited rebuys. Zero prohibits counted rebuys.
-    // Exempt rebuy types do not count toward this limit.
-    check("ruleset_rebuy_limit", sql`${t.rebuyLimit} >= 0`),
+    // Exempt rebuy options do not count toward this limit.
+    check("rulesets_rebuy_limit", sql`${t.rebuyLimit} >= 0`),
   ],
 );
 
-export type TournamentRuleset = typeof tournamentRulesets.$inferSelect;
+export type Ruleset = typeof rulesets.$inferSelect;
 
-export const rulesetRebuyTypes = snakeCase.table(
-  "ruleset_rebuy_types",
+export const rebuyOptions = snakeCase.table(
+  "rebuy_options",
   {
     id: primaryKey(),
 
-    // Each rebuy type belongs to one specific ruleset.
+    // Each rebuy option belongs to one specific ruleset.
     rulesetId: uuid()
       .notNull()
-      .references(() => tournamentRulesets.id, { onDelete: "cascade" }),
+      .references(() => rulesets.id, { onDelete: "cascade" }),
 
     name: text().notNull(),
     description: text(),
@@ -107,40 +105,40 @@ export const rulesetRebuyTypes = snakeCase.table(
   },
   (t) => [
     // Rebuy names must be unique within each ruleset, regardless of capitalization.
-    uniqueIndex("ruleset_rebuy_types_ruleset_id_name_lower_unique").on(
+    uniqueIndex("rebuy_options_ruleset_id_name_lower_unique").on(
       t.rulesetId,
       sql`lower(${t.name})`,
     ),
 
     // Prevent empty or space-only rebuy names.
-    check("rebuy_type_name", sql`btrim(${t.name}) <> ''`),
+    check("rebuy_options_name", sql`btrim(${t.name}) <> ''`),
 
     // Prices are in whole dollars. Zero allows a free rebuy.
-    check("rebuy_type_amount", sql`${t.amount} >= 0`),
+    check("rebuy_options_amount", sql`${t.amount} >= 0`),
 
     // The VIP contribution cannot exceed the rebuy amount.
     // The remainder goes to the tournament prize pool.
     check(
-      "rebuy_type_vip_contribution",
+      "rebuy_options_vip_contribution",
       sql`${t.vipContribution} between 0 and ${t.amount}`,
     ),
 
     // A rebuy must put chips back into play.
-    check("rebuy_type_chips", sql`${t.chips} > 0`),
+    check("rebuy_options_chips", sql`${t.chips} > 0`),
   ],
 );
 
-export type RulesetRebuyType = typeof rulesetRebuyTypes.$inferSelect;
+export type RebuyOption = typeof rebuyOptions.$inferSelect;
 
-export const rulesetAddOnTypes = snakeCase.table(
-  "ruleset_add_on_types",
+export const addOnOptions = snakeCase.table(
+  "add_on_options",
   {
     id: primaryKey(),
 
-    // Each add-on type belongs to one specific ruleset.
+    // Each add-on option belongs to one specific ruleset.
     rulesetId: uuid()
       .notNull()
-      .references(() => tournamentRulesets.id, { onDelete: "cascade" }),
+      .references(() => rulesets.id, { onDelete: "cascade" }),
 
     name: text().notNull(),
     description: text(),
@@ -153,40 +151,40 @@ export const rulesetAddOnTypes = snakeCase.table(
   },
   (t) => [
     // Add-on names must be unique within each ruleset, regardless of capitalization.
-    uniqueIndex("ruleset_add_on_types_ruleset_id_name_lower_unique").on(
+    uniqueIndex("add_on_options_ruleset_id_name_lower_unique").on(
       t.rulesetId,
       sql`lower(${t.name})`,
     ),
 
     // Prevent empty or space-only add-on names.
-    check("add_on_type_name", sql`btrim(${t.name}) <> ''`),
+    check("add_on_options_name", sql`btrim(${t.name}) <> ''`),
 
     // Prices are in whole dollars. Zero allows a free add-on.
-    check("add_on_type_amount", sql`${t.amount} >= 0`),
+    check("add_on_options_amount", sql`${t.amount} >= 0`),
 
     // The VIP contribution cannot exceed the add-on price.
     // The remainder goes to the tournament prize pool.
     check(
-      "add_on_type_vip_contribution",
+      "add_on_options_vip_contribution",
       sql`${t.vipContribution} between 0 and ${t.amount}`,
     ),
 
     // An add-on must increase the player's chip stack.
-    check("add_on_type_chips", sql`${t.chips} > 0`),
+    check("add_on_options_chips", sql`${t.chips} > 0`),
   ],
 );
 
-export type RulesetAddOnType = typeof rulesetAddOnTypes.$inferSelect;
+export type AddOnOption = typeof addOnOptions.$inferSelect;
 
-export const rulesetChipBonusTypes = snakeCase.table(
-  "ruleset_chip_bonus_types",
+export const chipBonusOptions = snakeCase.table(
+  "chip_bonus_options",
   {
     id: primaryKey(),
 
-    // Each bonus type belongs to one specific ruleset.
+    // Each bonus option belongs to one specific ruleset.
     rulesetId: uuid()
       .notNull()
-      .references(() => tournamentRulesets.id, { onDelete: "cascade" }),
+      .references(() => rulesets.id, { onDelete: "cascade" }),
 
     name: text().notNull(),
     chips: integer().notNull(),
@@ -195,30 +193,30 @@ export const rulesetChipBonusTypes = snakeCase.table(
   },
   (t) => [
     // Bonus names must be unique within each ruleset, regardless of capitalization.
-    uniqueIndex("ruleset_chip_bonus_types_ruleset_id_name_lower_unique").on(
+    uniqueIndex("chip_bonus_options_ruleset_id_name_lower_unique").on(
       t.rulesetId,
       sql`lower(${t.name})`,
     ),
 
     // Prevent empty or space-only bonus names.
-    check("chip_bonus_type_name", sql`btrim(${t.name}) <> ''`),
+    check("chip_bonus_options_name", sql`btrim(${t.name}) <> ''`),
 
     // Each award must add chips to the player's stack.
-    check("chip_bonus_type_chips", sql`${t.chips} > 0`),
+    check("chip_bonus_options_chips", sql`${t.chips} > 0`),
   ],
 );
 
-export type RulesetChipBonusType = typeof rulesetChipBonusTypes.$inferSelect;
+export type ChipBonusOption = typeof chipBonusOptions.$inferSelect;
 
-export const rulesetPayoutTiers = snakeCase.table(
-  "ruleset_payout_tiers",
+export const payoutTiers = snakeCase.table(
+  "payout_tiers",
   {
     id: primaryKey(),
 
     // Each payout tier belongs to one specific ruleset.
     rulesetId: uuid()
       .notNull()
-      .references(() => tournamentRulesets.id, { onDelete: "cascade" }),
+      .references(() => rulesets.id, { onDelete: "cascade" }),
 
     minimumPlayers: integer().notNull(),
 
@@ -232,32 +230,32 @@ export const rulesetPayoutTiers = snakeCase.table(
     unique().on(t.rulesetId, t.minimumPlayers),
 
     // A tournament requires at least two players.
-    check("payout_tier_minimum_players", sql`${t.minimumPlayers} >= 2`),
+    check("payout_tiers_minimum_players", sql`${t.minimumPlayers} >= 2`),
 
     // Payouts must be a single list of finishing places.
     check(
-      "payout_tier_dimensions",
+      "payout_tiers_dimensions",
       sql`array_ndims(${t.payoutBasisPoints}) = 1`,
     ),
 
     // Pay at least one place and no more than the tier's minimum attendance.
     check(
-      "payout_tier_places",
+      "payout_tiers_places",
       sql`cardinality(${t.payoutBasisPoints}) between 1 and ${t.minimumPlayers}`,
     ),
 
     // Each paid place needs a positive share up to 100%. Reject NULL entries.
     check(
-      "payout_tier_shares",
+      "payout_tiers_shares",
       sql`(0 < all(${t.payoutBasisPoints}) and 10000 >= all(${t.payoutBasisPoints})) is true`,
     ),
 
     // Allocate exactly 100% of the prize pool across all paid places.
     check(
-      "payout_tier_total",
+      "payout_tiers_total",
       sql`public.payout_total_bps(${t.payoutBasisPoints}) = 10000`,
     ),
   ],
 );
 
-export type RulesetPayoutTier = typeof rulesetPayoutTiers.$inferSelect;
+export type PayoutTier = typeof payoutTiers.$inferSelect;
