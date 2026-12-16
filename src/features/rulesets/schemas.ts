@@ -159,13 +159,35 @@ function validateUniqueThresholds(
   });
 }
 
-function validateRebuyLimit(
-  ruleset: {
-    rebuyLimit: number | null;
-    rebuyOptions: { countsTowardTournamentLimit: boolean }[];
-  },
-  ctx: z.RefinementCtx,
-) {
+const rulesetInputObject = baseRulesetInputSchema.safeExtend({
+  rebuyOptions: z
+    .array(rebuyOptionInputSchema)
+    .superRefine(validateUniqueNames),
+  addOnOptions: z
+    .array(addOnOptionInputSchema)
+    .superRefine(validateUniqueNames),
+  chipBonusOptions: z
+    .array(chipBonusOptionInputSchema)
+    .superRefine(validateUniqueNames),
+  payoutTiers: z
+    .array(payoutTierInputSchema)
+    .superRefine(validateUniqueThresholds),
+});
+
+export type RulesetInput = z.infer<typeof rulesetInputObject>;
+
+const rulesetObject = baseRulesetSchema.safeExtend({
+  rebuyOptions: z.array(rebuyOptionSchema).superRefine(validateUniqueNames),
+  addOnOptions: z.array(addOnOptionSchema).superRefine(validateUniqueNames),
+  chipBonusOptions: z
+    .array(chipBonusOptionSchema)
+    .superRefine(validateUniqueNames),
+  payoutTiers: z.array(payoutTierSchema).superRefine(validateUniqueThresholds),
+});
+
+export type Ruleset = z.infer<typeof rulesetObject>;
+
+function validateRebuyLimit(ruleset: RulesetInput, ctx: z.RefinementCtx) {
   const hasCountedRebuys = ruleset.rebuyOptions.some(
     (option) => option.countsTowardTournamentLimit,
   );
@@ -188,34 +210,68 @@ function validateRebuyLimit(
   }
 }
 
-export const rulesetInputSchema = baseRulesetInputSchema
-  .safeExtend({
-    rebuyOptions: z
-      .array(rebuyOptionInputSchema)
-      .superRefine(validateUniqueNames),
-    addOnOptions: z
-      .array(addOnOptionInputSchema)
-      .superRefine(validateUniqueNames),
-    chipBonusOptions: z
-      .array(chipBonusOptionInputSchema)
-      .superRefine(validateUniqueNames),
-    payoutTiers: z
-      .array(payoutTierInputSchema)
-      .superRefine(validateUniqueThresholds),
-  })
-  .superRefine(validateRebuyLimit);
+function validatePayoutCapacity(ruleset: RulesetInput, ctx: z.RefinementCtx) {
+  ruleset.payoutTiers.forEach(({ minimumPlayers }, index) => {
+    if (minimumPlayers > ruleset.playerCapacity) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Minimum players cannot exceed tournament capacity",
+        path: ["payoutTiers", index, "minimumPlayers"],
+      });
+    }
+  });
+}
 
-export const rulesetSchema = baseRulesetSchema
-  .safeExtend({
-    rebuyOptions: z.array(rebuyOptionSchema).superRefine(validateUniqueNames),
-    addOnOptions: z.array(addOnOptionSchema).superRefine(validateUniqueNames),
-    chipBonusOptions: z
-      .array(chipBonusOptionSchema)
-      .superRefine(validateUniqueNames),
-    payoutTiers: z
-      .array(payoutTierSchema)
-      .superRefine(validateUniqueThresholds),
-  })
-  .superRefine(validateRebuyLimit);
+function validatePayoutFunding(ruleset: RulesetInput, ctx: z.RefinementCtx) {
+  if (ruleset.payoutTiers.length > 0) return;
 
-export type Ruleset = z.infer<typeof rulesetSchema>;
+  const buyInFundsPrizePool =
+    ruleset.buyInAmount > ruleset.buyInVipContribution;
+
+  const optionsFundPrizePool = [
+    ...ruleset.rebuyOptions,
+    ...ruleset.addOnOptions,
+  ].some((option) => option.amount > option.vipContribution);
+
+  if (buyInFundsPrizePool || optionsFundPrizePool) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Payout tiers are required when purchases fund the prize pool",
+      path: ["payoutTiers"],
+    });
+  }
+}
+
+function validateRulesetOwnership(ruleset: Ruleset, ctx: z.RefinementCtx) {
+  const collections = [
+    "rebuyOptions",
+    "addOnOptions",
+    "chipBonusOptions",
+    "payoutTiers",
+  ] as const;
+
+  for (const collection of collections) {
+    ruleset[collection].forEach((child, index) => {
+      if (child.rulesetId !== ruleset.id) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Record belongs to a different ruleset",
+          path: [collection, index, "rulesetId"],
+        });
+      }
+    });
+  }
+}
+
+function validateRuleset(ruleset: RulesetInput, ctx: z.RefinementCtx) {
+  validateRebuyLimit(ruleset, ctx);
+  validatePayoutCapacity(ruleset, ctx);
+  validatePayoutFunding(ruleset, ctx);
+}
+
+export const rulesetInputSchema =
+  rulesetInputObject.superRefine(validateRuleset);
+
+export const rulesetSchema = rulesetObject
+  .superRefine(validateRuleset)
+  .superRefine(validateRulesetOwnership);
