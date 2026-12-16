@@ -3,12 +3,11 @@ import { describe, expect, it } from "vitest";
 import { db } from "#/db/index.server";
 import { rulesetChipBonusTypes, tournamentRulesets } from "#/db/schema";
 
-async function createRuleset(version = 1) {
+async function createRuleset(name = "Test Rules") {
   const [ruleset] = await db
     .insert(tournamentRulesets)
     .values({
-      name: "Test Rules",
-      version,
+      name,
       playerCapacity: 20,
       waitlistCapacity: 0,
       buyInAmount: 50,
@@ -67,6 +66,33 @@ describe("payout tier constraints", () => {
     await expect(insertTier(shares)).rejects.toMatchObject({
       code: "23514", // PostgreSQL's error code for a check constraint violation.
       constraint: "payout_tier_total",
+    });
+  });
+});
+
+describe("ruleset name uniqueness", () => {
+  it.each([
+    "active",
+    "retired",
+  ])("rejects case-insensitive duplicates of %s rulesets", async (state) => {
+    const original = await createRuleset("Standard");
+    const other = await createRuleset("Other Rules");
+
+    if (state === "retired") {
+      await db
+        .update(tournamentRulesets)
+        .set({ retiredAt: new Date() })
+        .where(eq(tournamentRulesets.id, original.id));
+    }
+
+    await expect(
+      db.$client.query(
+        "UPDATE tournament_rulesets SET name = $1 WHERE id = $2",
+        ["STANDARD", other.id],
+      ),
+    ).rejects.toMatchObject({
+      code: "23505", // PostgreSQL unique_violation
+      constraint: "tournament_rulesets_name_lower_unique",
     });
   });
 });
@@ -165,6 +191,45 @@ const childTables = [
   },
 ];
 
+const namedChildTables = childTables.filter(
+  ({ table }) => table !== "ruleset_payout_tiers",
+);
+
+describe.each(namedChildTables)("$table name uniqueness", ({
+  table,
+  insert,
+}) => {
+  it("allows identical names in different rulesets", async () => {
+    const first = await createRuleset();
+    const second = await createRuleset("Other Rules");
+
+    await db.$client.query(insert, [first.id]);
+    const result = await db.$client.query(insert, [second.id]);
+
+    expect(result.rowCount).toBe(1);
+  });
+
+  it("rejects case-insensitive duplicates within a ruleset", async () => {
+    const { id } = await createRuleset();
+
+    await db.$client.query(insert, [id]);
+
+    // Change the capitalization before inserting the original name again.
+    const changed = await db.$client.query(
+      `UPDATE ${table} SET name = upper(name)
+       WHERE ruleset_id = $1 AND name <> upper(name)`,
+      [id],
+    );
+
+    expect(changed.rowCount).toBe(1);
+
+    await expect(db.$client.query(insert, [id])).rejects.toMatchObject({
+      code: "23505",
+      constraint: `${table}_ruleset_id_name_lower_unique`,
+    });
+  });
+});
+
 describe.each(childTables)("$table", ({ table, insert, change }) => {
   // Only fixed test fixtures supply SQL fragments. IDs stay parameterized.
   const update = `UPDATE ${table} SET ${change} WHERE ruleset_id = $1`;
@@ -212,7 +277,7 @@ describe.each(childTables)("$table", ({ table, insert, change }) => {
     "out of",
   ])("rejects moving a row %s a locked ruleset", async (direction) => {
     const source = await createRuleset();
-    const target = await createRuleset(2);
+    const target = await createRuleset("Other Rules");
 
     await db.$client.query(insert, [source.id]);
     await lockRuleset(direction === "into" ? target.id : source.id);

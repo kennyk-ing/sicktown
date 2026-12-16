@@ -1,0 +1,120 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "602b6cb3-2bda-43ed-a144-585c2fc8b11f",
+  "prevIds": [
+    "67876021-1df7-4fec-ba44-d60227e2a22c"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "tournament_rulesets"
+      ],
+      "writes": [
+        "s|uq|public.tournament_rulesets.tournament_rulesets_name_version_unique",
+        "n|uq|public.tournament_rulesets.tournament_rulesets_name_version_unique",
+        "e|uq|public.tournament_rulesets.tournament_rulesets_name_version_unique",
+        "n|con|public.tournament_rulesets.tournament_rulesets_name_version_unique",
+        "n|rel|public.tournament_rulesets_name_version_unique"
+      ],
+      "reads": [
+        "n|tbl|public.tournament_rulesets",
+        "n|sch|public",
+        "e|col|public.tournament_rulesets.name",
+        "e|col|public.tournament_rulesets.version"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.tournament_rulesets.name.version"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "tournament_rulesets"
+      ],
+      "writes": [
+        "s|ck|public.tournament_rulesets.ruleset_version",
+        "n|ck|public.tournament_rulesets.ruleset_version",
+        "e|ck|public.tournament_rulesets.ruleset_version",
+        "n|con|public.tournament_rulesets.ruleset_version"
+      ],
+      "reads": [
+        "n|tbl|public.tournament_rulesets",
+        "n|sch|public",
+        "e|col|public.tournament_rulesets.version"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tournament_rulesets",
+        "version"
+      ],
+      "writes": [
+        "s|col|public.tournament_rulesets.version",
+        "n|col|public.tournament_rulesets.version",
+        "e|col|public.tournament_rulesets.version"
+      ],
+      "reads": [
+        "n|tbl|public.tournament_rulesets",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "tournament_rulesets"
+      ],
+      "writes": [
+        "s|uq|public.tournament_rulesets.tournament_rulesets_name_unique",
+        "n|uq|public.tournament_rulesets.tournament_rulesets_name_unique",
+        "e|uq|public.tournament_rulesets.tournament_rulesets_name_unique",
+        "n|con|public.tournament_rulesets.tournament_rulesets_name_unique",
+        "n|rel|public.tournament_rulesets_name_unique"
+      ],
+      "reads": [
+        "n|tbl|public.tournament_rulesets",
+        "n|sch|public",
+        "n|col|public.tournament_rulesets.name"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_rulesets",
+        "name": "tournament_rulesets_name_unique",
+        "nameExplicit": false,
+        "columns": [
+          "name"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"tournament_rulesets\",\"version\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"tournament_rulesets\",\"tournament_rulesets_name_version_unique\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"tournament_rulesets\",\"ruleset_version\"]"
+    }
+  ]
+}

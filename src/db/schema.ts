@@ -7,6 +7,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema";
@@ -31,7 +32,6 @@ export const tournamentRulesets = snakeCase.table(
     id: primaryKey(),
     name: text().notNull(),
     description: text(),
-    version: integer().notNull(),
 
     playerCapacity: integer().notNull(),
     waitlistCapacity: integer().notNull(),
@@ -47,14 +47,14 @@ export const tournamentRulesets = snakeCase.table(
     ...timestamps,
   },
   (t) => [
-    // Each ruleset name can have multiple distinct versions.
-    unique().on(t.name, t.version),
+    // Ruleset names must be unique regardless of capitalization,
+    // including retired rulesets. Preserve the original capitalization.
+    uniqueIndex("tournament_rulesets_name_lower_unique").on(
+      sql`lower(${t.name})`,
+    ),
 
     // Prevent empty or space-only ruleset names.
     check("ruleset_name", sql`btrim(${t.name}) <> ''`),
-
-    // Ruleset version numbering starts at 1.
-    check("ruleset_version", sql`${t.version} >= 1`),
 
     // A tournament requires at least two available seats.
     check("ruleset_capacity", sql`${t.playerCapacity} >= 2`),
@@ -88,7 +88,7 @@ export const rulesetRebuyTypes = snakeCase.table(
   {
     id: primaryKey(),
 
-    // Each rebuy type belongs to one specific ruleset version.
+    // Each rebuy type belongs to one specific ruleset.
     rulesetId: uuid()
       .notNull()
       .references(() => tournamentRulesets.id, { onDelete: "cascade" }),
@@ -106,8 +106,11 @@ export const rulesetRebuyTypes = snakeCase.table(
     ...timestamps,
   },
   (t) => [
-    // Rebuy names must be unique within each ruleset.
-    unique().on(t.rulesetId, t.name),
+    // Rebuy names must be unique within each ruleset, regardless of capitalization.
+    uniqueIndex("ruleset_rebuy_types_ruleset_id_name_lower_unique").on(
+      t.rulesetId,
+      sql`lower(${t.name})`,
+    ),
 
     // Prevent empty or space-only rebuy names.
     check("rebuy_type_name", sql`btrim(${t.name}) <> ''`),
@@ -134,7 +137,7 @@ export const rulesetAddOnTypes = snakeCase.table(
   {
     id: primaryKey(),
 
-    // Each add-on type belongs to one specific ruleset version.
+    // Each add-on type belongs to one specific ruleset.
     rulesetId: uuid()
       .notNull()
       .references(() => tournamentRulesets.id, { onDelete: "cascade" }),
@@ -149,8 +152,11 @@ export const rulesetAddOnTypes = snakeCase.table(
     ...timestamps,
   },
   (t) => [
-    // Add-on names must be unique within each ruleset.
-    unique().on(t.rulesetId, t.name),
+    // Add-on names must be unique within each ruleset, regardless of capitalization.
+    uniqueIndex("ruleset_add_on_types_ruleset_id_name_lower_unique").on(
+      t.rulesetId,
+      sql`lower(${t.name})`,
+    ),
 
     // Prevent empty or space-only add-on names.
     check("add_on_type_name", sql`btrim(${t.name}) <> ''`),
@@ -177,7 +183,7 @@ export const rulesetChipBonusTypes = snakeCase.table(
   {
     id: primaryKey(),
 
-    // Each bonus type belongs to one specific ruleset version.
+    // Each bonus type belongs to one specific ruleset.
     rulesetId: uuid()
       .notNull()
       .references(() => tournamentRulesets.id, { onDelete: "cascade" }),
@@ -188,8 +194,11 @@ export const rulesetChipBonusTypes = snakeCase.table(
     ...timestamps,
   },
   (t) => [
-    // Bonus names must be unique within each ruleset.
-    unique().on(t.rulesetId, t.name),
+    // Bonus names must be unique within each ruleset, regardless of capitalization.
+    uniqueIndex("ruleset_chip_bonus_types_ruleset_id_name_lower_unique").on(
+      t.rulesetId,
+      sql`lower(${t.name})`,
+    ),
 
     // Prevent empty or space-only bonus names.
     check("chip_bonus_type_name", sql`btrim(${t.name}) <> ''`),
@@ -206,7 +215,7 @@ export const rulesetPayoutTiers = snakeCase.table(
   {
     id: primaryKey(),
 
-    // Each payout tier belongs to one specific ruleset version.
+    // Each payout tier belongs to one specific ruleset.
     rulesetId: uuid()
       .notNull()
       .references(() => tournamentRulesets.id, { onDelete: "cascade" }),
