@@ -1,7 +1,7 @@
 import type { Pool } from "pg";
 import { user, verification } from "#/db/auth-schema";
 import type { db } from "#/db/index.server";
-import { players } from "#/db/schema";
+import { players, tournamentRulesets } from "#/db/schema";
 
 export async function verifyTestDatabase(client: Pool) {
   const result = await client.query(
@@ -20,6 +20,9 @@ export async function verifyTestDatabase(client: Pool) {
 
 export async function resetTestDatabase(database: typeof db) {
   await verifyTestDatabase(database.$client);
+
+  // Deleting rulesets cascades to all associated configuration.
+  await database.delete(tournamentRulesets);
 
   // Remove player associations before deleting users.
   await database.delete(players);
