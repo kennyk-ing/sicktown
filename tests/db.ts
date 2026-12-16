@@ -1,7 +1,15 @@
+import { sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import { user, verification } from "#/db/auth-schema";
 import type { db } from "#/db/index.server";
-import { players, tournamentRulesets } from "#/db/schema";
+import {
+  players,
+  rulesetAddOnTypes,
+  rulesetChipBonusTypes,
+  rulesetPayoutTiers,
+  rulesetRebuyTypes,
+  tournamentRulesets,
+} from "#/db/schema";
 
 export async function verifyTestDatabase(client: Pool) {
   const result = await client.query(
@@ -21,8 +29,17 @@ export async function verifyTestDatabase(client: Pool) {
 export async function resetTestDatabase(database: typeof db) {
   await verifyTestDatabase(database.$client);
 
-  // Deleting rulesets cascades to all associated configuration.
-  await database.delete(tournamentRulesets);
+  // Clear locked test rulesets without firing row-level DELETE triggers.
+  // List every related table so new dependencies require an explicit update.
+  await database.execute(sql`
+    TRUNCATE TABLE
+      ${tournamentRulesets},
+      ${rulesetRebuyTypes},
+      ${rulesetAddOnTypes},
+      ${rulesetChipBonusTypes},
+      ${rulesetPayoutTiers}
+    RESTRICT
+  `);
 
   // Remove player associations before deleting users.
   await database.delete(players);
