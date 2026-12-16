@@ -4,6 +4,7 @@ import {
   baseRulesetInputSchema,
   payoutTierInputSchema,
   rebuyOptionInputSchema,
+  rulesetInputSchema,
 } from "./schemas";
 
 describe("baseRulesetInputSchema", () => {
@@ -190,5 +191,210 @@ describe("payoutTierInputSchema", () => {
     });
 
     expect(result.success).toBe(false);
+  });
+});
+
+describe("rulesetInputSchema", () => {
+  const ruleset = {
+    name: "Standard",
+    playerCapacity: 20,
+    waitlistCapacity: 0,
+    buyInAmount: 50,
+    buyInVipContribution: 5,
+    buyInChips: 10000,
+    rebuyLimit: 1,
+    rebuyOptions: [
+      {
+        name: "Standard",
+        amount: 20,
+        vipContribution: 5,
+        chips: 5000,
+        countsTowardTournamentLimit: true,
+        countsTowardSeasonLimit: true,
+      },
+    ],
+    addOnOptions: [],
+    chipBonusOptions: [{ name: "High Hand", chips: 500 }],
+    payoutTiers: [
+      { minimumPlayers: 12, payoutBasisPoints: [6000, 4000] },
+      { minimumPlayers: 16, payoutBasisPoints: [5000, 3000, 2000] },
+    ],
+  };
+
+  it("accepts a valid ruleset", () => {
+    const result = rulesetInputSchema.safeParse(ruleset);
+
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects case-insensitive duplicate rebuy option names", () => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      rebuyOptions: [
+        ...ruleset.rebuyOptions,
+        { ...ruleset.rebuyOptions[0], name: "STANDARD" },
+      ],
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ["rebuyOptions", 1, "name"],
+      }),
+    );
+  });
+
+  it("rejects case-insensitive duplicate add-on option names", () => {
+    const addOn = {
+      name: "Double Stack",
+      amount: 10,
+      vipContribution: 2,
+      chips: 3000,
+    };
+
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      addOnOptions: [addOn, { ...addOn, name: "DOUBLE STACK" }],
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ["addOnOptions", 1, "name"],
+      }),
+    );
+  });
+
+  it("rejects case-insensitive duplicate chip bonus option names", () => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      chipBonusOptions: [
+        ...ruleset.chipBonusOptions,
+        { name: "HIGH HAND", chips: 1000 },
+      ],
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ["chipBonusOptions", 1, "name"],
+      }),
+    );
+  });
+
+  it("allows identical names across different option collections", () => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      addOnOptions: [
+        { name: "Standard", amount: 10, vipContribution: 2, chips: 3000 },
+      ],
+      chipBonusOptions: [{ name: "Standard", chips: 500 }],
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects duplicate payout tier thresholds", () => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      payoutTiers: [
+        { minimumPlayers: 12, payoutBasisPoints: [6000, 4000] },
+        { minimumPlayers: 12, payoutBasisPoints: [5000, 3000, 2000] },
+      ],
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ["payoutTiers", 1, "minimumPlayers"],
+      }),
+    );
+  });
+
+  it.each([
+    1,
+    null,
+  ])("accepts a rebuy limit of %j with counted rebuys", (rebuyLimit) => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      rebuyLimit,
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects a zero limit with counted rebuys", () => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      rebuyLimit: 0,
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["rebuyLimit"] }),
+    );
+  });
+
+  it("accepts a zero limit without rebuy options", () => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      rebuyLimit: 0,
+      rebuyOptions: [],
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it.each([
+    1,
+    null,
+  ])("rejects a rebuy limit of %j without rebuy options", (rebuyLimit) => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      rebuyLimit,
+      rebuyOptions: [],
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["rebuyLimit"] }),
+    );
+  });
+
+  const royaltyRebuy = {
+    name: "Royalty Rebuy",
+    amount: 20,
+    vipContribution: 5,
+    chips: 5000,
+    countsTowardTournamentLimit: false,
+    countsTowardSeasonLimit: false,
+  };
+
+  it("accepts a zero limit with only exempt rebuys", () => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      rebuyLimit: 0,
+      rebuyOptions: [royaltyRebuy],
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it.each([
+    1,
+    null,
+  ])("rejects a rebuy limit of %j with only exempt rebuys", (rebuyLimit) => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      rebuyLimit,
+      rebuyOptions: [royaltyRebuy],
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["rebuyLimit"] }),
+    );
+  });
+
+  it("accepts a mix of counted and exempt rebuys", () => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      rebuyOptions: [...ruleset.rebuyOptions, royaltyRebuy],
+    });
+
+    expect(result.success).toBe(true);
   });
 });

@@ -118,3 +118,104 @@ export const payoutTierSchema = z.toZod<DbPayoutTier>()(
 );
 
 export type PayoutTier = z.infer<typeof payoutTierSchema>;
+
+function validateUniqueNames(
+  options: { name: string }[],
+  ctx: z.RefinementCtx,
+) {
+  const names = new Set<string>();
+
+  options.forEach(({ name }, index) => {
+    const normalized = name.toLowerCase();
+
+    if (names.has(normalized)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Option names must be unique",
+        path: [index, "name"],
+      });
+    }
+
+    names.add(normalized);
+  });
+}
+
+function validateUniqueThresholds(
+  tiers: { minimumPlayers: number }[],
+  ctx: z.RefinementCtx,
+) {
+  const thresholds = new Set<number>();
+
+  tiers.forEach(({ minimumPlayers }, index) => {
+    if (thresholds.has(minimumPlayers)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Each payout tier must have a unique minimum player count",
+        path: [index, "minimumPlayers"],
+      });
+    }
+
+    thresholds.add(minimumPlayers);
+  });
+}
+
+function validateRebuyLimit(
+  ruleset: {
+    rebuyLimit: number | null;
+    rebuyOptions: { countsTowardTournamentLimit: boolean }[];
+  },
+  ctx: z.RefinementCtx,
+) {
+  const hasCountedRebuys = ruleset.rebuyOptions.some(
+    (option) => option.countsTowardTournamentLimit,
+  );
+
+  if (hasCountedRebuys && ruleset.rebuyLimit === 0) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Allow at least one rebuy or remove counted rebuy options",
+      path: ["rebuyLimit"],
+    });
+  }
+
+  if (!hasCountedRebuys && ruleset.rebuyLimit !== 0) {
+    ctx.addIssue({
+      code: "custom",
+      message:
+        "Set the rebuy limit to zero when no rebuy options count toward it",
+      path: ["rebuyLimit"],
+    });
+  }
+}
+
+export const rulesetInputSchema = baseRulesetInputSchema
+  .safeExtend({
+    rebuyOptions: z
+      .array(rebuyOptionInputSchema)
+      .superRefine(validateUniqueNames),
+    addOnOptions: z
+      .array(addOnOptionInputSchema)
+      .superRefine(validateUniqueNames),
+    chipBonusOptions: z
+      .array(chipBonusOptionInputSchema)
+      .superRefine(validateUniqueNames),
+    payoutTiers: z
+      .array(payoutTierInputSchema)
+      .superRefine(validateUniqueThresholds),
+  })
+  .superRefine(validateRebuyLimit);
+
+export const rulesetSchema = baseRulesetSchema
+  .safeExtend({
+    rebuyOptions: z.array(rebuyOptionSchema).superRefine(validateUniqueNames),
+    addOnOptions: z.array(addOnOptionSchema).superRefine(validateUniqueNames),
+    chipBonusOptions: z
+      .array(chipBonusOptionSchema)
+      .superRefine(validateUniqueNames),
+    payoutTiers: z
+      .array(payoutTierSchema)
+      .superRefine(validateUniqueThresholds),
+  })
+  .superRefine(validateRebuyLimit);
+
+export type Ruleset = z.infer<typeof rulesetSchema>;
