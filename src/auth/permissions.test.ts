@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { roles } from "./permissions";
+import { roleSchema } from "./roles";
+
+describe("role permissions", () => {
+  it.each([
+    ["user", false, false],
+    ["scorekeeper", false, false],
+    ["tournamentDirector", true, false],
+    ["leagueAdmin", true, true],
+    ["admin", true, true],
+  ] as const)("checks permissions for %s", (role, director, admin) => {
+    const { authorize } = roles[role];
+
+    expect(authorize({ player: ["create"] }).success).toBe(director);
+    expect(authorize({ player: ["update"] }).success).toBe(admin);
+    expect(authorize({ account: ["viewStatus"] }).success).toBe(director);
+    expect(authorize({ account: ["viewEmail"] }).success).toBe(admin);
+    expect(authorize({ user: ["create"] }).success).toBe(director);
+    expect(authorize({ user: ["ban"] }).success).toBe(admin);
+  });
+});
+
+describe("restricted permissions", () => {
+  it.each(
+    roleSchema.options,
+  )("restricts administrative permissions for %s", (role) => {
+    const { authorize } = roles[role];
+
+    expect(authorize({ user: ["set-role"] }).success).toBe(false);
+    expect(authorize({ user: ["delete"] }).success).toBe(false);
+    expect(authorize({ user: ["impersonate"] }).success).toBe(false);
+    expect(authorize({ user: ["set-password"] }).success).toBe(false);
+    expect(authorize({ user: ["set-email"] }).success).toBe(false);
+    expect(authorize({ user: ["update"] }).success).toBe(false);
+    expect(authorize({ user: ["list"] }).success).toBe(false);
+    expect(authorize({ user: ["get"] }).success).toBe(false);
+    expect(authorize({ session: ["list"] }).success).toBe(false);
+    expect(authorize({ session: ["revoke"] }).success).toBe(false);
+    expect(authorize({ session: ["delete"] }).success).toBe(false);
+    expect(authorize({ user: ["impersonate-admins"] }).success).toBe(false);
+    expect(authorize({ user: ["set-phone"] }).success).toBe(false);
+  });
+});
