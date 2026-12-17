@@ -63,16 +63,17 @@ test("suspends and reinstates an account without restoring revoked sessions", as
 
     await page.getByRole("link", { name: /John Smith/ }).click();
 
+    const main = page.getByRole("main");
     const dialog = page.getByRole("alertdialog");
 
     // Canceling must not change account state.
-    await page.getByRole("button", { name: "Suspend account" }).click();
+    await main.getByRole("button", { name: "Suspend account" }).click();
 
     await expect(dialog).toBeVisible();
 
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
-    await expect(dialog).not.toBeVisible();
+    await expect(dialog).toBeHidden();
 
     await expect(page.getByText("Enabled", { exact: true })).toBeVisible();
 
@@ -84,9 +85,11 @@ test("suspends and reinstates an account without restoring revoked sessions", as
     ).toHaveLength(2);
 
     // Suspend the account.
-    await page.getByRole("button", { name: "Suspend account" }).click();
+    await main.getByRole("button", { name: "Suspend account" }).click();
 
     await dialog.getByRole("button", { name: "Suspend account" }).click();
+
+    await expect(dialog).toBeHidden();
 
     await expect(page.getByText("Suspended", { exact: true })).toBeVisible();
 
@@ -140,9 +143,11 @@ test("suspends and reinstates an account without restoring revoked sessions", as
     ).toHaveLength(0);
 
     // Reinstate the account.
-    await page.getByRole("button", { name: "Reinstate account" }).click();
+    await main.getByRole("button", { name: "Reinstate account" }).click();
 
     await dialog.getByRole("button", { name: "Reinstate account" }).click();
+
+    await expect(dialog).toBeHidden();
 
     await expect(page.getByText("Enabled", { exact: true })).toBeVisible();
 
