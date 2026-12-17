@@ -1,0 +1,23 @@
+import { hasPermission } from "./permissions";
+import type { Roles } from "./roles";
+
+type Account = {
+  id: string;
+  roles: Roles;
+};
+
+export function canSuspendAccount(actor: Account, target: Account): boolean {
+  if (actor.id === target.id) {
+    return false;
+  }
+
+  if (!hasPermission(actor.roles, { user: ["ban"] })) {
+    return false;
+  }
+
+  if (target.roles.siteAdmin || target.roles.leagueRole === "leagueAdmin") {
+    return actor.roles.siteAdmin;
+  }
+
+  return true;
+}
