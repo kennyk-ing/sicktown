@@ -1,6 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
-import { requireAdmin, requireLeagueAccess } from "#/auth/middleware";
+import {
+  requireAdmin,
+  requireLeagueAccess,
+  requirePermission,
+} from "#/auth/middleware";
 import { idSchema } from "#/lib/validation";
 import * as playerAccountService from "./account.server";
 import {
@@ -26,7 +30,7 @@ export const createPlayer = createServerFn({ method: "POST" })
   .handler(({ data }) => playerService.createPlayer(data));
 
 export const updatePlayer = createServerFn({ method: "POST" })
-  .middleware([requireAdmin])
+  .middleware([requirePermission({ player: ["update"] })])
   .validator(updatePlayerSchema)
   .handler(({ data }) => playerService.updatePlayer(data));
 

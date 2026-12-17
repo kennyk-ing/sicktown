@@ -5,6 +5,7 @@ import {
   expect,
   type Page,
 } from "@playwright/test";
+import type { Role } from "#/auth/roles";
 import type { db } from "#/db/index.server";
 import { players } from "#/db/schema";
 import { resetTestDatabase, verifyTestDatabase } from "../db";
@@ -22,7 +23,7 @@ type AccountFixture = {
 };
 
 type AccountOptions = {
-  role: "admin" | "user";
+  role: Role;
   linkedPlayer?: PlayerFixture;
 };
 

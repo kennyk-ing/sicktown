@@ -119,6 +119,67 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
   });
 }
 
+for (const [role, allowed] of [
+  ["leagueAdmin", true],
+  ["tournamentDirector", false],
+  ["scorekeeper", false],
+] as const) {
+  test(`enforces player update permissions for ${role}`, async ({
+    page,
+    request,
+    database,
+    createAccount,
+  }) => {
+    const administrator = await createAccount({ role: "admin" });
+
+    const account = await createAccount({
+      role,
+      linkedPlayer: { firstName: "Test", lastName: "Player" },
+    });
+
+    const [player] = await database
+      .insert(players)
+      .values({ firstName: "John", lastName: "Smith" })
+      .returning();
+
+    await signIn(page, administrator);
+    await page.goto(`/players/${player.id}/edit`);
+
+    await page.getByLabel("First Name").fill("Jonathan");
+
+    const update = waitForServerFunction(
+      page,
+      "POST",
+      (request) => request.postData()?.includes("Jonathan") === true,
+    );
+
+    await page.getByRole("button", { name: "Save changes" }).click();
+
+    const original = await update;
+
+    expect(original.ok()).toBe(true);
+
+    // Restore the original name before replaying the request.
+    await database
+      .update(players)
+      .set({ firstName: "John" })
+      .where(eq(players.id, player.id));
+
+    await signInRequest(request, account);
+
+    const response = await replayServerFunction(request, original.request());
+
+    expect(response.status()).toBe(allowed ? 200 : 403);
+
+    const [storedPlayer] = await database
+      .select()
+      .from(players)
+      .where(eq(players.id, player.id));
+
+    expect(storedPlayer.firstName).toBe(allowed ? "Jonathan" : "John");
+  });
+}
+
 test("enforces league access on player reads", async ({
   page,
   request,
