@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roles } from "./permissions";
+import { hasPermission, roles } from "./permissions";
 import { roleSchema } from "./roles";
 
 describe("role permissions", () => {
@@ -40,5 +40,39 @@ describe("restricted permissions", () => {
     expect(authorize({ session: ["delete"] }).success).toBe(false);
     expect(authorize({ user: ["impersonate-admins"] }).success).toBe(false);
     expect(authorize({ user: ["set-phone"] }).success).toBe(false);
+  });
+});
+
+describe("hasPermission", () => {
+  it("denies ordinary users administrative permissions", () => {
+    const roles = { siteAdmin: false, leagueRole: null };
+
+    expect(hasPermission(roles, { player: ["create"] })).toBe(false);
+  });
+
+  it("grants site admin permissions", () => {
+    const roles = { siteAdmin: true, leagueRole: null };
+
+    expect(hasPermission(roles, { user: ["ban"] })).toBe(true);
+  });
+
+  it("grants league role permissions", () => {
+    const roles = {
+      siteAdmin: false,
+      leagueRole: "tournamentDirector",
+    } as const;
+
+    expect(hasPermission(roles, { player: ["create"] })).toBe(true);
+    expect(hasPermission(roles, { player: ["update"] })).toBe(false);
+  });
+
+  it("evaluates accounts with multiple roles", () => {
+    const roles = {
+      siteAdmin: true,
+      leagueRole: "scorekeeper",
+    } as const;
+
+    expect(hasPermission(roles, { user: ["ban"] })).toBe(true);
+    expect(hasPermission(roles, { user: ["delete"] })).toBe(false);
   });
 });

@@ -1,5 +1,9 @@
-import { createAccessControl } from "better-auth/plugins/access";
+import {
+  createAccessControl,
+  type RoleAuthorizeRequest,
+} from "better-auth/plugins/access";
 import { defaultStatements } from "better-auth/plugins/admin/access";
+import { type Roles, toBetterAuthRoles } from "./roles";
 
 const statements = {
   ...defaultStatements,
@@ -28,3 +32,14 @@ export const roles = {
   leagueAdmin: ac.newRole(adminPermissions),
   admin: ac.newRole(adminPermissions),
 };
+
+export type Permission = RoleAuthorizeRequest<typeof statements>;
+
+export function hasPermission(
+  assignedRoles: Roles,
+  permission: Permission,
+): boolean {
+  return toBetterAuthRoles(assignedRoles).some(
+    (role) => roles[role].authorize(permission).success,
+  );
+}
