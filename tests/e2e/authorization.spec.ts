@@ -1,6 +1,6 @@
 import { expect, signIn, test } from "./fixtures";
 
-test("allows linked users to view but not manage players", async ({
+test("allows ordinary users to view but not manage players", async ({
   page,
   createAccount,
 }) => {
@@ -21,7 +21,7 @@ test("allows linked users to view but not manage players", async ({
 
   await expect(player).toBeVisible();
 
-  // Administrator-only creation controls are unavailable.
+  // Player creation controls are unavailable.
   await expect(page.getByRole("link", { name: "Add player" })).toHaveCount(0);
 
   // Read access to individual player records.
@@ -38,7 +38,7 @@ test("allows linked users to view but not manage players", async ({
 
   const playerPath = new URL(page.url()).pathname.replace(/\/$/, "");
 
-  // Direct navigation cannot bypass administrator route guards.
+  // Direct navigation cannot bypass permission checks.
   await page.goto(`${playerPath}/edit`);
 
   await expect(page).toHaveURL(/\/access-denied$/);
@@ -48,31 +48,41 @@ test("allows linked users to view but not manage players", async ({
   await expect(page).toHaveURL(/\/access-denied$/);
 });
 
-test("denies league access to unlinked users", async ({
+test("allows tournament directors to create but not edit players", async ({
   page,
   createAccount,
 }) => {
-  const account = await createAccount({ role: "user" });
+  const account = await createAccount({
+    role: "tournamentDirector",
+    linkedPlayer: {
+      firstName: "John",
+      lastName: "Smith",
+    },
+  });
 
   await signIn(page, account);
-  await page.goto("/");
+  await page.goto("/players");
 
-  await expect(page).toHaveURL(/\/access-denied$/);
+  await page.getByRole("link", { name: "Add player" }).click();
+
+  await page.getByLabel("First Name").fill("Jane");
+  await page.getByLabel("Last Name").fill("Smith");
+
+  await page.getByRole("button", { name: "Create player" }).click();
+
+  await expect(page).toHaveURL(/\/players\/?$/);
+
+  await page.getByRole("link", { name: /Jane Smith/ }).click();
 
   await expect(
-    page.getByText(
-      "Your account does not currently have league access. Contact an administrator for assistance.",
-      { exact: true },
-    ),
+    page.getByRole("heading", { name: "Jane Smith", exact: true }),
   ).toBeVisible();
 
-  // League navigation is unavailable.
-  await expect(
-    page.getByRole("navigation", { name: "Main navigation" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Edit player" })).toHaveCount(0);
 
-  // Direct navigation cannot bypass the league access guard.
-  await page.goto("/players");
+  const playerPath = new URL(page.url()).pathname.replace(/\/$/, "");
+
+  await page.goto(`${playerPath}/edit`);
 
   await expect(page).toHaveURL(/\/access-denied$/);
 });

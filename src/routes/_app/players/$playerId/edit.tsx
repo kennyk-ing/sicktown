@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useState } from "react";
+import { hasPermission } from "#/auth/permissions";
 import { Button, buttonVariants } from "#/components/ui/button";
 import { Checkbox } from "#/components/ui/checkbox";
 import { Field, FieldGroup, FieldLabel } from "#/components/ui/field";
@@ -20,7 +21,7 @@ import { idSchema } from "#/lib/validation";
 
 export const Route = createFileRoute("/_app/players/$playerId/edit")({
   beforeLoad: ({ context }) => {
-    if (context.user.role !== "admin") {
+    if (!hasPermission(context.user.roles, { player: ["update"] })) {
       throw redirect({
         to: "/access-denied",
         replace: true,

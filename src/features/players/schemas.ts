@@ -12,32 +12,12 @@ export const playerSchema = z.toZod<Omit<DbPlayer, "userId">>()(
     updatedAt: z.date(),
   }),
 );
-
 export type Player = z.infer<typeof playerSchema>;
 
-const emailSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .pipe(z.email("Enter a valid email address"));
-
-export const createPlayerSchema = playerSchema
-  .pick({
-    firstName: true,
-    lastName: true,
-  })
-  .extend({
-    email: z
-      .string()
-      .trim()
-      .pipe(
-        z.union([z.literal(""), emailSchema], {
-          error: "Enter a valid email address",
-        }),
-      )
-      .optional(),
-  });
-
+export const createPlayerSchema = playerSchema.pick({
+  firstName: true,
+  lastName: true,
+});
 export type CreatePlayerInput = z.infer<typeof createPlayerSchema>;
 
 export const updatePlayerSchema = playerSchema.pick({
@@ -46,23 +26,12 @@ export const updatePlayerSchema = playerSchema.pick({
   lastName: true,
   isActive: true,
 });
-
 export type UpdatePlayerInput = z.infer<typeof updatePlayerSchema>;
-
-export const provisionPlayerAccountSchema = z.object({
-  playerId: idSchema,
-  email: emailSchema,
-});
-
-export type ProvisionPlayerAccountInput = z.infer<
-  typeof provisionPlayerAccountSchema
->;
 
 export const setPlayerAccountSuspendedSchema = z.object({
   playerId: idSchema,
   suspended: z.boolean(),
 });
-
 export type SetPlayerAccountSuspendedInput = z.infer<
   typeof setPlayerAccountSuspendedSchema
 >;

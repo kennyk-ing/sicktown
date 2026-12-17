@@ -3,7 +3,6 @@ import {
   getRequestHeaders,
   setResponseStatus,
 } from "@tanstack/react-start/server";
-import { findPlayerIdByUserId } from "#/features/players/service.server";
 import { auth } from "./auth.server";
 import { hasPermission, type Permission } from "./permissions";
 import { parseRoles } from "./roles";
@@ -47,23 +46,6 @@ export function requirePermission(permission: Permission) {
       return next();
     });
 }
-
-export const requireLeagueAccess = createMiddleware({
-  type: "function",
-})
-  .middleware([requireAuth])
-  .server(async ({ next, context }) => {
-    const playerId = await findPlayerIdByUserId(context.user.id);
-
-    if (context.user.role !== "admin" && !playerId) {
-      setResponseStatus(403);
-      throw new Error("Forbidden");
-    }
-
-    return next({
-      context: { playerId },
-    });
-  });
 
 export const requireAdmin = createMiddleware({
   type: "function",

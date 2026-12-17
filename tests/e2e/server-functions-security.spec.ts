@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { user } from "#/db/auth-schema";
 import { players } from "#/db/schema";
 import { expect, signIn, signInRequest, test } from "./fixtures";
 import {
@@ -21,11 +20,8 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
     // Capture an authorized creation request.
     await page.goto("/players/new");
 
-    const email = "john@example.test";
-
     await page.getByLabel("First Name").fill("John");
     await page.getByLabel("Last Name").fill("Smith");
-    await page.getByLabel("Email address").fill(email);
 
     const creation = waitForServerFunction(
       page,
@@ -62,23 +58,11 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
       page.getByRole("heading", { name: "Jonathan Smith" }),
     ).toBeVisible();
 
-    // Remove the provisioned account so an email conflict
-    // cannot conceal a missing authorization check.
-    const [createdAccount] = await database
-      .select()
-      .from(user)
-      .where(eq(user.email, email));
-
-    if (!createdAccount) {
-      throw new Error("Expected provisioned account to exist");
-    }
-
+    // Restore the original name so an unauthorized update is detectable.
     await database
       .update(players)
-      .set({ firstName: "John", userId: null })
-      .where(eq(players.userId, createdAccount.id));
-
-    await database.delete(user).where(eq(user.id, createdAccount.id));
+      .set({ firstName: "John" })
+      .where(eq(players.firstName, "Jonathan"));
 
     // Establish an independent requester identity.
     if (identity !== "anonymous") {
@@ -97,8 +81,6 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
 
     const before = await database.select().from(players).orderBy(players.id);
 
-    const usersBefore = await database.select().from(user).orderBy(user.id);
-
     // Replay the mutations without administrator privileges.
     for (const original of [
       createResponse.request(),
@@ -111,10 +93,6 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
 
     expect(await database.select().from(players).orderBy(players.id)).toEqual(
       before,
-    );
-
-    expect(await database.select().from(user).orderBy(user.id)).toEqual(
-      usersBefore,
     );
   });
 }
@@ -180,10 +158,9 @@ for (const [role, allowed] of [
   });
 }
 
-test("enforces league access on player reads", async ({
+test("requires authentication for player reads", async ({
   page,
   request,
-  database,
   createAccount,
   seedPlayers,
 }) => {
@@ -246,43 +223,6 @@ test("enforces league access on player reads", async ({
     expect(response.status()).toBe(401);
     expect(await response.text()).not.toContain("RosterTarget");
   }
-
-  // Authenticated requests without a player association.
-  const unlinkedAccount = await createAccount({ role: "user" });
-
-  await signInRequest(request, unlinkedAccount);
-
-  for (const original of reads) {
-    const response = await replayServerFunction(request, original);
-
-    expect(response.status()).toBe(403);
-    expect(await response.text()).not.toContain("RosterTarget");
-  }
-
-  // Revoke league access without terminating the existing session.
-  await database
-    .update(players)
-    .set({ userId: null })
-    .where(eq(players.userId, account.id));
-
-  const session = await page.request.get("/api/auth/get-session");
-
-  await expect(session).toBeOK();
-
-  expect(await session.json()).toMatchObject({
-    user: { id: account.id },
-  });
-
-  for (const original of reads) {
-    const response = await replayServerFunction(page.request, original);
-
-    expect(response.status()).toBe(403);
-    expect(await response.text()).not.toContain("RosterTarget");
-  }
-
-  await page.reload();
-
-  await expect(page).toHaveURL(/\/access-denied$/);
 });
 
 test("rejects cross-origin player mutations", async ({

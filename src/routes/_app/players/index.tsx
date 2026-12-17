@@ -12,6 +12,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { z } from "zod";
+import { hasPermission } from "#/auth/permissions";
 import { Button, buttonVariants } from "#/components/ui/button";
 import {
   Empty,
@@ -84,7 +85,7 @@ function RouteComponent() {
           </p>
         </div>
 
-        {user.role === "admin" && (
+        {hasPermission(user.roles, { player: ["create"] }) && (
           <Link
             to="/players/new"
             className={cn(

@@ -1,10 +1,10 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowLeftIcon } from "lucide-react";
+import { hasPermission } from "#/auth/permissions";
 import { buttonVariants } from "#/components/ui/button";
 import { AccountSuspensionControl } from "#/features/players/account-suspension-control";
 import * as playersApi from "#/features/players/api";
-import { ProvisionAccountForm } from "#/features/players/provision-account-form";
 import { idSchema } from "#/lib/validation";
 
 export const Route = createFileRoute("/_app/players/$playerId/")({
@@ -23,12 +23,11 @@ export const Route = createFileRoute("/_app/players/$playerId/")({
       throw notFound();
     }
 
-    const account =
-      context.user.role === "admin"
-        ? await playersApi.findPlayerAccount({
-            data: player.id,
-          })
-        : null;
+    const account = hasPermission(context.user.roles, { account: ["view"] })
+      ? await playersApi.findPlayerAccount({
+          data: player.id,
+        })
+      : null;
 
     return { player, account };
   },
@@ -69,7 +68,7 @@ function RouteComponent() {
             {player.firstName} {player.lastName}
           </h1>
 
-          {user.role === "admin" && (
+          {hasPermission(user.roles, { player: ["update"] }) && (
             <Link
               to="/players/$playerId/edit"
               params={{ playerId: player.id }}
@@ -98,7 +97,8 @@ function RouteComponent() {
           </div>
         </dl>
       </section>
-      {user.role === "admin" && (
+
+      {hasPermission(user.roles, { account: ["view"] }) && (
         <section className="space-y-4 rounded-lg border p-4 sm:p-6">
           <h2 className="text-lg font-semibold">User account</h2>
 
@@ -124,24 +124,21 @@ function RouteComponent() {
                 </div>
               </dl>
 
-              {account.role === "user" && (
-                <div className="flex flex-col border-t pt-4 sm:flex-row sm:justify-end">
-                  <AccountSuspensionControl
-                    key={account.id}
-                    playerId={player.id}
-                    suspended={Boolean(account.banned)}
-                  />
-                </div>
-              )}
+              {hasPermission(user.roles, { user: ["ban"] }) &&
+                account.role === "user" && (
+                  <div className="flex flex-col border-t pt-4 sm:flex-row sm:justify-end">
+                    <AccountSuspensionControl
+                      key={account.id}
+                      playerId={player.id}
+                      suspended={Boolean(account.banned)}
+                    />
+                  </div>
+                )}
             </>
           ) : (
-            <>
-              <p className="text-sm text-muted-foreground">
-                This player does not have a user account.
-              </p>
-
-              <ProvisionAccountForm key={player.id} playerId={player.id} />
-            </>
+            <p className="text-sm text-muted-foreground">
+              This player does not have a user account.
+            </p>
           )}
         </section>
       )}

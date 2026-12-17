@@ -8,21 +8,19 @@ import { type Roles, toBetterAuthRoles } from "./roles";
 const statements = {
   ...defaultStatements,
   player: ["create", "update"],
-  account: ["viewStatus", "viewEmail"],
+  account: ["view"],
 } as const;
 
 export const ac = createAccessControl(statements);
 
 const directorPermissions = {
   player: ["create"],
-  account: ["viewStatus"],
-  user: ["create"],
 } as const;
 
 const adminPermissions = {
   player: ["create", "update"],
-  account: ["viewStatus", "viewEmail"],
-  user: ["create", "ban"],
+  account: ["view"],
+  user: ["ban"],
 } as const;
 
 export const roles = {

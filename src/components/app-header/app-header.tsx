@@ -11,7 +11,6 @@ type AppHeaderProps = {
   user: {
     name: string;
     email: string;
-    canAccessLeague: boolean;
   } | null;
 };
 
@@ -45,7 +44,7 @@ export function AppHeader({ user }: AppHeaderProps) {
     <header ref={headerRef} className="relative z-50 border-b bg-background">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link
-          to={user ? (user.canAccessLeague ? "/" : "/access-denied") : "/login"}
+          to={user ? "/" : "/login"}
           className="text-lg font-semibold tracking-tight"
         >
           Sicktown Poker
@@ -54,7 +53,7 @@ export function AppHeader({ user }: AppHeaderProps) {
         <div className="flex items-center gap-2">
           {user ? (
             <>
-              {user.canAccessLeague && <DesktopNav />}
+              <DesktopNav />
 
               <div className="hidden items-center gap-2 md:flex">
                 <ThemeToggle />

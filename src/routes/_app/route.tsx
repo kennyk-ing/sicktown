@@ -9,13 +9,6 @@ export const Route = createFileRoute("/_app")({
       });
     }
 
-    if (!context.user.canAccessLeague) {
-      throw redirect({
-        to: "/access-denied",
-        replace: true,
-      });
-    }
-
     return { user: context.user };
   },
   component: Outlet,

@@ -12,7 +12,6 @@ type MobileNavProps = {
   user: {
     name: string;
     email: string;
-    canAccessLeague: boolean;
   };
   isSigningOut: boolean;
   onSignOut: () => void;
@@ -80,23 +79,21 @@ export function MobileNav({
             aria-label="Navigation"
             className="w-(--anchor-width) border-b bg-background text-foreground shadow-lg transition-[translate,opacity] duration-200 ease-out data-starting-style:opacity-0 data-ending-style:opacity-0 motion-safe:data-starting-style:-translate-y-8 motion-safe:data-ending-style:-translate-y-8 motion-reduce:transition-none max-h-(--available-height) overflow-y-auto overscroll-contain"
           >
-            {user.canAccessLeague && (
-              <nav
-                aria-label="Main navigation"
-                className="flex flex-col gap-1 px-4 py-3 sm:px-6"
-              >
-                {navItems.map(({ label, ...options }) => (
-                  <Link
-                    key={options.to}
-                    {...options}
-                    onClick={() => setOpen(false)}
-                    className="flex min-h-11 items-center rounded-md px-3 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring data-[status=active]:bg-accent data-[status=active]:text-accent-foreground"
-                  >
-                    {label}
-                  </Link>
-                ))}
-              </nav>
-            )}
+            <nav
+              aria-label="Main navigation"
+              className="flex flex-col gap-1 px-4 py-3 sm:px-6"
+            >
+              {navItems.map(({ label, ...options }) => (
+                <Link
+                  key={options.to}
+                  {...options}
+                  onClick={() => setOpen(false)}
+                  className="flex min-h-11 items-center rounded-md px-3 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring data-[status=active]:bg-accent data-[status=active]:text-accent-foreground"
+                >
+                  {label}
+                </Link>
+              ))}
+            </nav>
 
             <div className="flex flex-col gap-1 border-t px-4 py-3 sm:px-6">
               <div className="min-w-0 px-3 py-2">
