@@ -17,19 +17,23 @@ const directorPermissions = {
   player: ["create"],
 } as const;
 
-const adminPermissions = {
-  player: ["create", "update"],
+const accountPermissions = {
   account: ["view"],
   user: ["ban"],
   session: ["revoke"],
+} as const;
+
+const leagueAdminPermissions = {
+  ...accountPermissions,
+  player: ["create", "update"],
 } as const;
 
 export const roles = {
   user: ac.newRole({}),
   scorekeeper: ac.newRole({}),
   tournamentDirector: ac.newRole(directorPermissions),
-  leagueAdmin: ac.newRole(adminPermissions),
-  admin: ac.newRole(adminPermissions),
+  leagueAdmin: ac.newRole(leagueAdminPermissions),
+  admin: ac.newRole(accountPermissions),
 };
 
 export type Permission = RoleAuthorizeRequest<typeof statements>;

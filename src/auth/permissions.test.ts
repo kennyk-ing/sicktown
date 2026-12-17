@@ -4,19 +4,19 @@ import { roleSchema } from "./roles";
 
 describe("role permissions", () => {
   it.each([
-    ["user", false, false],
-    ["scorekeeper", false, false],
-    ["tournamentDirector", true, false],
-    ["leagueAdmin", true, true],
-    ["admin", true, true],
-  ] as const)("checks permissions for %s", (role, director, admin) => {
+    ["user", false, false, false],
+    ["scorekeeper", false, false, false],
+    ["tournamentDirector", true, false, false],
+    ["leagueAdmin", true, true, true],
+    ["admin", false, false, true],
+  ] as const)("checks permissions for %s", (role, createPlayer, updatePlayer, manageAccounts) => {
     const { authorize } = roles[role];
 
-    expect(authorize({ player: ["create"] }).success).toBe(director);
-    expect(authorize({ player: ["update"] }).success).toBe(admin);
-    expect(authorize({ account: ["view"] }).success).toBe(admin);
-    expect(authorize({ user: ["ban"] }).success).toBe(admin);
-    expect(authorize({ session: ["revoke"] }).success).toBe(admin);
+    expect(authorize({ player: ["create"] }).success).toBe(createPlayer);
+    expect(authorize({ player: ["update"] }).success).toBe(updatePlayer);
+    expect(authorize({ account: ["view"] }).success).toBe(manageAccounts);
+    expect(authorize({ user: ["ban"] }).success).toBe(manageAccounts);
+    expect(authorize({ session: ["revoke"] }).success).toBe(manageAccounts);
   });
 });
 
@@ -65,13 +65,15 @@ describe("hasPermission", () => {
     expect(hasPermission(roles, { player: ["update"] })).toBe(false);
   });
 
-  it("evaluates accounts with multiple roles", () => {
+  it("combines site admin and tournament director permissions", () => {
     const roles = {
       siteAdmin: true,
-      leagueRole: "scorekeeper",
+      leagueRole: "tournamentDirector",
     } as const;
 
     expect(hasPermission(roles, { user: ["ban"] })).toBe(true);
+    expect(hasPermission(roles, { player: ["create"] })).toBe(true);
+    expect(hasPermission(roles, { player: ["update"] })).toBe(false);
     expect(hasPermission(roles, { user: ["delete"] })).toBe(false);
   });
 });
