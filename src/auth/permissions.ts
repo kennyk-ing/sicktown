@@ -21,6 +21,7 @@ const adminPermissions = {
   player: ["create", "update"],
   account: ["view"],
   user: ["ban"],
+  session: ["revoke"],
 } as const;
 
 export const roles = {

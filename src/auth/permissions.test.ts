@@ -16,6 +16,7 @@ describe("role permissions", () => {
     expect(authorize({ player: ["update"] }).success).toBe(admin);
     expect(authorize({ account: ["view"] }).success).toBe(admin);
     expect(authorize({ user: ["ban"] }).success).toBe(admin);
+    expect(authorize({ session: ["revoke"] }).success).toBe(admin);
   });
 });
 
@@ -34,7 +35,6 @@ describe("restricted permissions", () => {
     expect(authorize({ user: ["list"] }).success).toBe(false);
     expect(authorize({ user: ["get"] }).success).toBe(false);
     expect(authorize({ session: ["list"] }).success).toBe(false);
-    expect(authorize({ session: ["revoke"] }).success).toBe(false);
     expect(authorize({ session: ["delete"] }).success).toBe(false);
     expect(authorize({ user: ["impersonate-admins"] }).success).toBe(false);
     expect(authorize({ user: ["set-phone"] }).success).toBe(false);

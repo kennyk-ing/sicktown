@@ -47,3 +47,17 @@ export const setPlayerAccountSuspended = createServerFn({ method: "POST" })
       getRequestHeaders(),
     ),
   );
+
+export const revokePlayerSessions = createServerFn({ method: "POST" })
+  .middleware([requirePermission({ session: ["revoke"] })])
+  .validator(idSchema)
+  .handler(({ data, context }) =>
+    playerAccountService.revokePlayerSessions(
+      data,
+      {
+        id: context.user.id,
+        roles: context.roles,
+      },
+      getRequestHeaders(),
+    ),
+  );

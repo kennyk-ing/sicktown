@@ -1,7 +1,11 @@
 import { DrizzleQueryError, eq } from "drizzle-orm";
 import { DatabaseError } from "pg";
 import { auth } from "#/auth/auth.server";
-import { type Account, canSuspendAccount } from "#/auth/policies";
+import {
+  type Account,
+  canRevokeSessions,
+  canSuspendAccount,
+} from "#/auth/policies";
 import { parseRoles } from "#/auth/roles";
 import { user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
@@ -71,4 +75,31 @@ export async function setPlayerAccountSuspended(
   }
 
   return { status: "updated" } as const;
+}
+
+export async function revokePlayerSessions(
+  playerId: string,
+  actor: Account,
+  headers: Headers,
+) {
+  const account = await findPlayerAccount(playerId);
+
+  if (!account) {
+    return { status: "account-not-found" } as const;
+  }
+
+  const roles = parseRoles(account.role);
+
+  if (!roles || !canRevokeSessions(actor, { id: account.id, roles })) {
+    return { status: "protected-account" } as const;
+  }
+
+  await auth.api.revokeUserSessions({
+    body: {
+      userId: account.id,
+    },
+    headers,
+  });
+
+  return { status: "revoked" } as const;
 }

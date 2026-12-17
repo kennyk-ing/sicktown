@@ -6,12 +6,8 @@ export type Account = {
   roles: Roles;
 };
 
-export function canSuspendAccount(actor: Account, target: Account): boolean {
+function canManageAccount(actor: Account, target: Account): boolean {
   if (actor.id === target.id) {
-    return false;
-  }
-
-  if (!hasPermission(actor.roles, { user: ["ban"] })) {
     return false;
   }
 
@@ -20,4 +16,18 @@ export function canSuspendAccount(actor: Account, target: Account): boolean {
   }
 
   return true;
+}
+
+export function canSuspendAccount(actor: Account, target: Account): boolean {
+  return (
+    hasPermission(actor.roles, { user: ["ban"] }) &&
+    canManageAccount(actor, target)
+  );
+}
+
+export function canRevokeSessions(actor: Account, target: Account): boolean {
+  return (
+    hasPermission(actor.roles, { session: ["revoke"] }) &&
+    canManageAccount(actor, target)
+  );
 }

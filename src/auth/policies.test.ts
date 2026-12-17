@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSuspendAccount } from "./policies";
+import { canRevokeSessions, canSuspendAccount } from "./policies";
 
 const siteAdmin = {
   id: "site-admin",
@@ -26,58 +26,61 @@ const user = {
   roles: { siteAdmin: false, leagueRole: null },
 } as const;
 
-describe("canSuspendAccount", () => {
+describe.each([
+  { name: "canSuspendAccount", policy: canSuspendAccount },
+  { name: "canRevokeSessions", policy: canRevokeSessions },
+])("$name", ({ policy }) => {
   it.each([
     siteAdmin,
     leagueAdmin,
-  ])("prevents $id from suspending themselves", (actor) => {
-    expect(canSuspendAccount(actor, actor)).toBe(false);
+  ])("prevents $id from managing themselves", (actor) => {
+    expect(policy(actor, actor)).toBe(false);
   });
 
   it.each([
     user,
     scorekeeper,
     director,
-  ])("prevents $id from suspending accounts", (actor) => {
+  ])("prevents $id from managing accounts", (actor) => {
     const target = { ...user, id: "another-user" };
 
-    expect(canSuspendAccount(actor, target)).toBe(false);
+    expect(policy(actor, target)).toBe(false);
   });
 
   it.each([
     user,
     scorekeeper,
     director,
-  ])("allows a site admin to suspend a $id", (target) => {
-    expect(canSuspendAccount(siteAdmin, target)).toBe(true);
+  ])("allows a site admin to manage a $id", (target) => {
+    expect(policy(siteAdmin, target)).toBe(true);
   });
 
   it.each([
     user,
     scorekeeper,
     director,
-  ])("allows a league admin to suspend a $id", (target) => {
-    expect(canSuspendAccount(leagueAdmin, target)).toBe(true);
+  ])("allows a league admin to manage a $id", (target) => {
+    expect(policy(leagueAdmin, target)).toBe(true);
   });
 
-  it("allows a site admin to suspend another site admin", () => {
+  it("allows a site admin to manage another site admin", () => {
     const target = { ...siteAdmin, id: "another-site-admin" };
 
-    expect(canSuspendAccount(siteAdmin, target)).toBe(true);
+    expect(policy(siteAdmin, target)).toBe(true);
   });
 
-  it("allows a site admin to suspend a league admin", () => {
-    expect(canSuspendAccount(siteAdmin, leagueAdmin)).toBe(true);
+  it("allows a site admin to manage a league admin", () => {
+    expect(policy(siteAdmin, leagueAdmin)).toBe(true);
   });
 
-  it("prevents a league admin from suspending a site admin", () => {
-    expect(canSuspendAccount(leagueAdmin, siteAdmin)).toBe(false);
+  it("prevents a league admin from managing a site admin", () => {
+    expect(policy(leagueAdmin, siteAdmin)).toBe(false);
   });
 
-  it("prevents a league admin from suspending another league admin", () => {
+  it("prevents a league admin from managing another league admin", () => {
     const target = { ...leagueAdmin, id: "another-league-admin" };
 
-    expect(canSuspendAccount(leagueAdmin, target)).toBe(false);
+    expect(policy(leagueAdmin, target)).toBe(false);
   });
 
   it("protects site admins who also hold a league role", () => {
@@ -86,6 +89,6 @@ describe("canSuspendAccount", () => {
       roles: { siteAdmin: true, leagueRole: "scorekeeper" },
     } as const;
 
-    expect(canSuspendAccount(leagueAdmin, target)).toBe(false);
+    expect(policy(leagueAdmin, target)).toBe(false);
   });
 });
