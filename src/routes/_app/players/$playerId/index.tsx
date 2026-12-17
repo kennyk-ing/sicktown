@@ -2,6 +2,8 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowLeftIcon } from "lucide-react";
 import { hasPermission } from "#/auth/permissions";
+import { canSuspendAccount } from "#/auth/policies";
+import { parseRoles } from "#/auth/roles";
 import { buttonVariants } from "#/components/ui/button";
 import { AccountSuspensionControl } from "#/features/players/account-suspension-control";
 import * as playersApi from "#/features/players/api";
@@ -46,6 +48,15 @@ export const Route = createFileRoute("/_app/players/$playerId/")({
 function RouteComponent() {
   const { user } = Route.useRouteContext();
   const { player, account } = Route.useLoaderData();
+  const accountRoles = parseRoles(account?.role);
+
+  const canManageSuspension =
+    account !== null &&
+    accountRoles !== null &&
+    canSuspendAccount(user, {
+      id: account.id,
+      roles: accountRoles,
+    });
 
   return (
     <div className="flex flex-col gap-6">
@@ -123,17 +134,15 @@ function RouteComponent() {
                   </dd>
                 </div>
               </dl>
-
-              {hasPermission(user.roles, { user: ["ban"] }) &&
-                account.role === "user" && (
-                  <div className="flex flex-col border-t pt-4 sm:flex-row sm:justify-end">
-                    <AccountSuspensionControl
-                      key={account.id}
-                      playerId={player.id}
-                      suspended={Boolean(account.banned)}
-                    />
-                  </div>
-                )}
+              {canManageSuspension && (
+                <div className="flex flex-col border-t pt-4 sm:flex-row sm:justify-end">
+                  <AccountSuspensionControl
+                    key={account.id}
+                    playerId={player.id}
+                    suspended={Boolean(account.banned)}
+                  />
+                </div>
+              )}
             </>
           ) : (
             <p className="text-sm text-muted-foreground">

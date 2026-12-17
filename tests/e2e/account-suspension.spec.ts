@@ -203,13 +203,19 @@ test("suspends and reinstates an account without restoring revoked sessions", as
 for (const suspended of [true, false]) {
   const action = suspended ? "Suspend account" : "Reinstate account";
 
-  test(`restricts ${action.toLowerCase()} to authorized administrators and ordinary user accounts`, async ({
+  test(`enforces league admin permissions for ${action.toLowerCase()}`, async ({
     page,
     request,
     database,
     createAccount,
   }) => {
-    const administrator = await createAccount({ role: "admin" });
+    const administrator = await createAccount({
+      role: "leagueAdmin",
+      linkedPlayer: {
+        firstName: "League",
+        lastName: "Administrator",
+      },
+    });
 
     const viewer = await createAccount({
       role: "user",
@@ -302,7 +308,7 @@ for (const suspended of [true, false]) {
       await database.select().from(user).where(eq(user.id, target.id)),
     ).toEqual([before]);
 
-    // Simulate an associated administrator account.
+    // Simulate an associated Site Admin account.
     await database
       .update(user)
       .set({ role: "admin" })
@@ -326,7 +332,7 @@ for (const suspended of [true, false]) {
       await database.select().from(user).where(eq(user.id, target.id)),
     ).toEqual([protectedAccount]);
 
-    // Administrator accounts must not expose suspension controls.
+    // League Admins canont suspend or reinstate Site Admins.
     await page.reload();
 
     await expect(
@@ -345,3 +351,42 @@ for (const suspended of [true, false]) {
     ).toHaveCount(0);
   });
 }
+
+test("prevents suspension of the last active league admin", async ({
+  page,
+  database,
+  createAccount,
+}) => {
+  const administrator = await createAccount({ role: "admin" });
+
+  const target = await createAccount({
+    role: "leagueAdmin",
+    linkedPlayer: {
+      firstName: "John",
+      lastName: "Smith",
+    },
+  });
+
+  await signIn(page, administrator);
+  await page.goto("/players");
+
+  await page.getByRole("link", { name: /John Smith/ }).click();
+
+  const main = page.getByRole("main");
+  const dialog = page.getByRole("alertdialog");
+
+  await main.getByRole("button", { name: "Suspend account" }).click();
+
+  await dialog.getByRole("button", { name: "Suspend account" }).click();
+
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "This account is the last active administrator for one of its roles. Assign another administrator before suspending it.",
+  );
+
+  const [account] = await database
+    .select()
+    .from(user)
+    .where(eq(user.id, target.id));
+
+  expect(account.banned).toBe(false);
+});

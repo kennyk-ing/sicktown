@@ -1,7 +1,7 @@
 import { hasPermission } from "./permissions";
 import type { Roles } from "./roles";
 
-type Account = {
+export type Account = {
   id: string;
   roles: Roles;
 };

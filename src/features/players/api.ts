@@ -1,10 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
-import {
-  requireAdmin,
-  requireAuth,
-  requirePermission,
-} from "#/auth/middleware";
+import { requireAuth, requirePermission } from "#/auth/middleware";
 import { idSchema } from "#/lib/validation";
 import * as playerAccountService from "./account.server";
 import {
@@ -39,8 +35,15 @@ export const findPlayerAccount = createServerFn()
   .handler(({ data }) => playerAccountService.findPlayerAccount(data));
 
 export const setPlayerAccountSuspended = createServerFn({ method: "POST" })
-  .middleware([requireAdmin])
+  .middleware([requirePermission({ user: ["ban"] })])
   .validator(setPlayerAccountSuspendedSchema)
-  .handler(({ data }) =>
-    playerAccountService.setPlayerAccountSuspended(data, getRequestHeaders()),
+  .handler(({ data, context }) =>
+    playerAccountService.setPlayerAccountSuspended(
+      data,
+      {
+        id: context.user.id,
+        roles: context.roles,
+      },
+      getRequestHeaders(),
+    ),
   );

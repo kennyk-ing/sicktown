@@ -1,5 +1,8 @@
-import { eq } from "drizzle-orm";
+import { DrizzleQueryError, eq } from "drizzle-orm";
+import { DatabaseError } from "pg";
 import { auth } from "#/auth/auth.server";
+import { type Account, canSuspendAccount } from "#/auth/policies";
+import { parseRoles } from "#/auth/roles";
 import { user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
 import { players } from "#/db/schema";
@@ -22,6 +25,7 @@ export async function findPlayerAccount(playerId: string) {
 
 export async function setPlayerAccountSuspended(
   { playerId, suspended }: SetPlayerAccountSuspendedInput,
+  actor: Account,
   headers: Headers,
 ) {
   const account = await findPlayerAccount(playerId);
@@ -30,17 +34,33 @@ export async function setPlayerAccountSuspended(
     return { status: "account-not-found" } as const;
   }
 
-  if (account.role !== "user") {
+  const roles = parseRoles(account.role);
+
+  if (!roles || !canSuspendAccount(actor, { id: account.id, roles })) {
     return { status: "protected-account" } as const;
   }
 
   if (suspended) {
-    await auth.api.banUser({
-      body: {
-        userId: account.id,
-      },
-      headers,
-    });
+    try {
+      await auth.api.banUser({
+        body: {
+          userId: account.id,
+        },
+        headers,
+      });
+    } catch (error) {
+      const cause = error instanceof DrizzleQueryError ? error.cause : error;
+
+      if (
+        cause instanceof DatabaseError &&
+        cause.code === "23001" &&
+        cause.constraint === "last_active_admin"
+      ) {
+        return { status: "last-active-admin" } as const;
+      }
+
+      throw error;
+    }
   } else {
     await auth.api.unbanUser({
       body: {

@@ -54,6 +54,12 @@ export function AccountSuspensionControl({
           setSubmitError("This account cannot be managed here.");
           return;
 
+        case "last-active-admin":
+          setSubmitError(
+            "This account is the last active administrator for one of its roles. Assign another administrator before suspending it.",
+          );
+          return;
+
         case "updated":
           break;
       }

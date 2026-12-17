@@ -46,16 +46,3 @@ export function requirePermission(permission: Permission) {
       return next();
     });
 }
-
-export const requireAdmin = createMiddleware({
-  type: "function",
-})
-  .middleware([requireAuth])
-  .server(async ({ next, context }) => {
-    if (context.user.role !== "admin") {
-      setResponseStatus(403);
-      throw new Error("Forbidden");
-    }
-
-    return next();
-  });
