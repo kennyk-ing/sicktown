@@ -11,6 +11,7 @@ import {
 describe("baseRulesetInputSchema", () => {
   const rules = {
     name: "Standard",
+    minimumPlayers: 2,
     playerCapacity: 20,
     waitlistCapacity: 0,
     buyInAmount: 50,
@@ -74,6 +75,39 @@ describe("baseRulesetInputSchema", () => {
     });
 
     expect(result.success).toBe(valid);
+  });
+
+  it("rejects minimum attendance below two players", () => {
+    const result = baseRulesetInputSchema.safeParse({
+      ...rules,
+      minimumPlayers: 1,
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["minimumPlayers"] }),
+    );
+  });
+
+  it("rejects capacity below minimum attendance", () => {
+    const result = baseRulesetInputSchema.safeParse({
+      ...rules,
+      minimumPlayers: 12,
+      playerCapacity: 11,
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["playerCapacity"] }),
+    );
+  });
+
+  it("allows fixed attendance", () => {
+    const result = baseRulesetInputSchema.safeParse({
+      ...rules,
+      minimumPlayers: 10,
+      playerCapacity: 10,
+    });
+
+    expect(result.success).toBe(true);
   });
 
   it.each([null, 0])("preserves a rebuy limit of %j", (rebuyLimit) => {
@@ -197,6 +231,7 @@ describe("payoutTierInputSchema", () => {
 
 const ruleset = {
   name: "Standard",
+  minimumPlayers: 12,
   playerCapacity: 20,
   waitlistCapacity: 0,
   buyInAmount: 50,
@@ -419,6 +454,28 @@ describe("rulesetInputSchema", () => {
         path: ["payoutTiers", 1, "minimumPlayers"],
       }),
     );
+  });
+
+  it.each([
+    11, 13,
+  ])("rejects minimum attendance of %i when the lowest payout threshold is 12", (minimumPlayers) => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      minimumPlayers,
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["payoutTiers"] }),
+    );
+  });
+
+  it("allows payout tiers in any order", () => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      payoutTiers: [...ruleset.payoutTiers].reverse(),
+    });
+
+    expect(result.success).toBe(true);
   });
 
   it("requires payout tiers when the buy-in funds the prize pool", () => {

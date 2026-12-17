@@ -8,6 +8,7 @@ async function createRuleset(name = "Test Rules") {
     .insert(rulesets)
     .values({
       name,
+      minimumPlayers: 8,
       playerCapacity: 20,
       waitlistCapacity: 0,
       buyInAmount: 50,

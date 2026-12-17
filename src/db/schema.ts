@@ -33,6 +33,7 @@ export const rulesets = snakeCase.table(
     name: text().notNull(),
     description: text(),
 
+    minimumPlayers: integer().notNull(),
     playerCapacity: integer().notNull(),
     waitlistCapacity: integer().notNull(),
 
@@ -54,8 +55,11 @@ export const rulesets = snakeCase.table(
     // Prevent empty or space-only ruleset names.
     check("rulesets_name", sql`btrim(${t.name}) <> ''`),
 
-    // A tournament requires at least two available seats.
-    check("rulesets_capacity", sql`${t.playerCapacity} >= 2`),
+    // A tournament requires at least two players.
+    check("rulesets_minimum_players", sql`${t.minimumPlayers} >= 2`),
+
+    // Capacity must accommodate the minimum attendance.
+    check("rulesets_capacity", sql`${t.playerCapacity} >= ${t.minimumPlayers}`),
 
     // A capacity of zero disables the waitlist.
     check("rulesets_waitlist", sql`${t.waitlistCapacity} >= 0`),

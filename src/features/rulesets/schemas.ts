@@ -13,6 +13,7 @@ export const baseRulesetInputSchema = z
     name: z.string().trim().min(1, "Ruleset name is required"),
     description: z.string().trim().nullable().default(null),
 
+    minimumPlayers: z.int32().min(2, "Require at least two players"),
     playerCapacity: z.int32().min(2, "Allow at least two players"),
     waitlistCapacity: z.int32().nonnegative(),
 
@@ -26,6 +27,10 @@ export const baseRulesetInputSchema = z
   .refine((rules) => rules.buyInVipContribution <= rules.buyInAmount, {
     error: "VIP contribution cannot exceed the buy-in",
     path: ["buyInVipContribution"],
+  })
+  .refine((rules) => rules.playerCapacity >= rules.minimumPlayers, {
+    error: "Player capacity cannot be less than minimum attendance",
+    path: ["playerCapacity"],
   });
 
 export const baseRulesetSchema = z.toZod<DbRuleset>()(
@@ -210,7 +215,21 @@ function validateRebuyLimit(ruleset: RulesetInput, ctx: z.RefinementCtx) {
   }
 }
 
-function validatePayoutCapacity(ruleset: RulesetInput, ctx: z.RefinementCtx) {
+function validatePayoutThresholds(ruleset: RulesetInput, ctx: z.RefinementCtx) {
+  if (ruleset.payoutTiers.length === 0) return;
+
+  const lowestThreshold = Math.min(
+    ...ruleset.payoutTiers.map((tier) => tier.minimumPlayers),
+  );
+
+  if (lowestThreshold !== ruleset.minimumPlayers) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Lowest payout threshold must equal minimum attendance",
+      path: ["payoutTiers"],
+    });
+  }
+
   ruleset.payoutTiers.forEach(({ minimumPlayers }, index) => {
     if (minimumPlayers > ruleset.playerCapacity) {
       ctx.addIssue({
@@ -265,7 +284,7 @@ function validateRulesetOwnership(ruleset: Ruleset, ctx: z.RefinementCtx) {
 
 function validateRuleset(ruleset: RulesetInput, ctx: z.RefinementCtx) {
   validateRebuyLimit(ruleset, ctx);
-  validatePayoutCapacity(ruleset, ctx);
+  validatePayoutThresholds(ruleset, ctx);
   validatePayoutFunding(ruleset, ctx);
 }
 

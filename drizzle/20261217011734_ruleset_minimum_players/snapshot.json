@@ -1,0 +1,102 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "0ff1476b-04cf-4d86-8f4b-d6875ae455db",
+  "prevIds": [
+    "3c89c30b-a509-4e2d-a2bc-215fa7e7d91b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "rulesets",
+        "minimum_players"
+      ],
+      "writes": [
+        "s|col|public.rulesets.minimum_players",
+        "n|col|public.rulesets.minimum_players",
+        "e|col|public.rulesets.minimum_players"
+      ],
+      "reads": [
+        "n|tbl|public.rulesets",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "rulesets"
+      ],
+      "writes": [
+        "s|ck|public.rulesets.rulesets_minimum_players",
+        "n|ck|public.rulesets.rulesets_minimum_players",
+        "e|ck|public.rulesets.rulesets_minimum_players",
+        "n|con|public.rulesets.rulesets_minimum_players"
+      ],
+      "reads": [
+        "n|tbl|public.rulesets",
+        "n|sch|public",
+        "n|col|public.rulesets.minimum_players"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "rulesets"
+      ],
+      "writes": [
+        "s|ck|public.rulesets.rulesets_capacity"
+      ],
+      "reads": [
+        "n|tbl|public.rulesets",
+        "n|sch|public",
+        "n|col|public.rulesets.player_capacity",
+        "n|col|public.rulesets.minimum_players",
+        "e|col|public.rulesets.player_capacity"
+      ],
+      "sqlHash": "0a0d014b44c5cbcc"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rulesets",
+        "name": "minimum_players",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rulesets",
+        "name": "rulesets_minimum_players",
+        "value": "\"minimum_players\" >= 2",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"rulesets\",\"rulesets_capacity\"]",
+      "set": {
+        "value": "\"player_capacity\" >= \"minimum_players\""
+      }
+    }
+  ]
+}
