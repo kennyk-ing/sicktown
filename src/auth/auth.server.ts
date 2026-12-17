@@ -33,9 +33,6 @@ export const auth = betterAuth({
     },
   },
 
-  // Disable these http endpoints. The actions can still be performed via web ui.
-  disabledPaths: ["/admin/create-user", "/admin/ban-user", "/admin/unban-user"],
-
   plugins: [
     admin({
       ac,

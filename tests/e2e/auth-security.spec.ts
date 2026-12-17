@@ -17,8 +17,7 @@ test("rejects public account registration", async ({ page, database }) => {
     },
   });
 
-  expect(response.status()).toBeGreaterThanOrEqual(400);
-  expect(response.status()).toBeLessThan(500);
+  expect(response.status()).toBe(404);
 
   // Rejected registration must not create an account.
   expect(await database.select().from(user)).toHaveLength(0);
@@ -47,7 +46,7 @@ test("prevents users from promoting themselves to administrator", async ({
     },
   });
 
-  expect(response.status()).toBe(403);
+  expect(response.status()).toBe(404);
 
   const [storedUser] = await database
     .select()
@@ -75,7 +74,7 @@ test("prevents administrators from changing account roles", async ({
     },
   });
 
-  expect(response.status()).toBe(403);
+  expect(response.status()).toBe(404);
 
   const [storedUser] = await database
     .select()
@@ -157,14 +156,14 @@ test("denies unused administrative account and session permissions", async ({
     headers,
   });
 
-  expect(listResponse.status()).toBe(403);
+  expect(listResponse.status()).toBe(404);
 
   const getResponse = await page.request.get("/api/auth/admin/get-user", {
     headers,
     params: { id: target.id },
   });
 
-  expect(getResponse.status()).toBe(403);
+  expect(getResponse.status()).toBe(404);
 
   const revokeResponse = await page.request.post(
     "/api/auth/admin/revoke-user-session",
@@ -174,7 +173,7 @@ test("denies unused administrative account and session permissions", async ({
     },
   );
 
-  expect(revokeResponse.status()).toBe(403);
+  expect(revokeResponse.status()).toBe(404);
 
   const revokeAllResponse = await page.request.post(
     "/api/auth/admin/revoke-user-sessions",
@@ -184,7 +183,7 @@ test("denies unused administrative account and session permissions", async ({
     },
   );
 
-  expect(revokeAllResponse.status()).toBe(403);
+  expect(revokeAllResponse.status()).toBe(404);
 
   expect(
     await database.select().from(session).where(eq(session.userId, target.id)),
@@ -197,4 +196,30 @@ test("denies unused administrative account and session permissions", async ({
   expect(await activeSession.json()).toMatchObject({
     user: { id: target.id },
   });
+});
+
+test("blocks authentication endpoints outside the allowlist", async ({
+  page,
+  database,
+  createAccount,
+}) => {
+  const account = await createAccount({ role: "user" });
+
+  await signIn(page, account);
+
+  const response = await page.request.post("/api/auth/update-user", {
+    headers,
+    data: {
+      name: "Unauthorized Change",
+    },
+  });
+
+  expect(response.status()).toBe(404);
+
+  const [storedUser] = await database
+    .select()
+    .from(user)
+    .where(eq(user.id, account.id));
+
+  expect(storedUser?.name).toBe("Test User");
 });
