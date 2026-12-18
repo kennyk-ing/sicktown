@@ -1,33 +1,32 @@
 import { createMiddleware } from "@tanstack/react-start";
-import {
-  getRequestHeaders,
-  setResponseStatus,
-} from "@tanstack/react-start/server";
-import { auth } from "./auth.server";
+import { setResponseStatus } from "@tanstack/react-start/server";
 import { hasPermission, type Permission } from "./permissions";
-import { parseRoles } from "./roles";
+import { getCurrentSession } from "./session.server";
 
 export const requireAuth = createMiddleware({ type: "function" }).server(
   async ({ next }) => {
-    const session = await auth.api.getSession({
-      headers: getRequestHeaders(),
-    });
+    const result = await getCurrentSession();
 
-    if (!session) {
+    if (result.status === "unauthenticated") {
       setResponseStatus(401);
       throw new Error("Unauthorized");
     }
 
-    const { user } = session;
-    const roles = parseRoles(user.role);
-
-    if (user.banned || !roles) {
+    if (result.status === "forbidden") {
       setResponseStatus(403);
       throw new Error("Forbidden");
     }
 
+    const { user, session, assignedRoles, roles, leagueAdminElevated } = result;
+
     return next({
-      context: { user, roles },
+      context: {
+        user,
+        sessionId: session.id,
+        assignedRoles,
+        roles,
+        leagueAdminElevated,
+      },
     });
   },
 );

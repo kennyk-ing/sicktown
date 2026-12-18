@@ -34,6 +34,9 @@ export const session = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     impersonatedBy: text("impersonated_by"),
+    leagueAdminElevated: boolean("league_admin_elevated")
+      .default(false)
+      .notNull(),
   },
   (table) => [index("session_userId_idx").on(table.userId)],
 );

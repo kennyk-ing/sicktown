@@ -31,6 +31,14 @@ export const auth = betterAuth({
     cookieCache: {
       enabled: false,
     },
+    additionalFields: {
+      leagueAdminElevated: {
+        type: "boolean",
+        required: true,
+        defaultValue: false,
+        input: false,
+      },
+    },
   },
 
   plugins: [
