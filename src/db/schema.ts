@@ -1,8 +1,9 @@
-import { sql } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import {
   boolean,
   check,
   integer,
+  jsonb,
   snakeCase,
   text,
   timestamp,
@@ -25,6 +26,81 @@ export const players = snakeCase.table("players", {
 });
 
 export type Player = typeof players.$inferSelect;
+
+export const auditActions = [
+  "elevationEnabled",
+  "elevationDisabled",
+  "leagueRoleChanged",
+  "siteAdminGranted",
+  "siteAdminRevoked",
+  "accountSuspended",
+  "accountRestored",
+  "sessionsRevoked",
+] as const;
+
+export type AuditAction = (typeof auditActions)[number];
+
+export const auditLogs = snakeCase.table(
+  "audit_logs",
+  {
+    id: primaryKey(),
+    createdAt: timestamps.createdAt,
+
+    actorId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    targetId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+
+    action: text({ enum: auditActions }).notNull(),
+    previousValue: jsonb(),
+    newValue: jsonb(),
+    reason: text(),
+    elevated: boolean().notNull(),
+  },
+  (t) => [
+    check("audit_logs_action", inArray(t.action, [...auditActions])),
+
+    check(
+      "audit_logs_reason",
+      sql`char_length(${t.reason}) <= 500
+        AND ${t.reason} ~ '[^[:space:]]'`,
+    ),
+
+    check(
+      "audit_logs_reason_required",
+      sql`${t.reason} IS NOT NULL OR NOT (
+        ${t.action} IN (
+          'elevationEnabled',
+          'siteAdminGranted',
+          'siteAdminRevoked',
+          'accountSuspended'
+        )
+        OR (
+          ${t.action} = 'leagueRoleChanged'
+          AND ${t.actorId} = ${t.targetId}
+          AND ${t.elevated}
+        )
+      )`,
+    ),
+
+    check(
+      "audit_logs_previous_value",
+      sql`jsonb_typeof(${t.previousValue}) = 'object'`,
+    ),
+
+    check("audit_logs_new_value", sql`jsonb_typeof(${t.newValue}) = 'object'`),
+
+    check(
+      "audit_logs_elevation_target",
+      sql`${t.action} NOT IN ('elevationEnabled', 'elevationDisabled')
+        OR ${t.actorId} = ${t.targetId}`,
+    ),
+  ],
+);
+
+export type AuditLog = typeof auditLogs.$inferSelect;
 
 export const rulesets = snakeCase.table(
   "rulesets",

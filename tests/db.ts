@@ -4,6 +4,7 @@ import { account, session, user, verification } from "#/db/auth-schema";
 import type { db } from "#/db/index.server";
 import {
   addOnOptions,
+  auditLogs,
   chipBonusOptions,
   payoutTiers,
   players,
@@ -31,17 +32,18 @@ export async function resetTestDatabase(database: typeof db) {
   // Clear test data without firing row-level DELETE triggers.
   // List every related table so new dependencies require an explicit update.
   await database.execute(sql`
-    TRUNCATE TABLE
-      ${rulesets},
-      ${rebuyOptions},
-      ${addOnOptions},
-      ${chipBonusOptions},
-      ${payoutTiers},
-      ${players},
-      ${account},
-      ${session},
-      ${verification},
-      ${user}
-    RESTRICT
-  `);
+  TRUNCATE TABLE
+    ${auditLogs},
+    ${rulesets},
+    ${rebuyOptions},
+    ${addOnOptions},
+    ${chipBonusOptions},
+    ${payoutTiers},
+    ${players},
+    ${account},
+    ${session},
+    ${verification},
+    ${user}
+  RESTRICT
+`);
 }
