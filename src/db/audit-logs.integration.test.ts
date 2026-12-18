@@ -113,8 +113,6 @@ describe("audit log constraints", () => {
 
   it.each([
     "elevationEnabled",
-    "siteAdminGranted",
-    "siteAdminRevoked",
     "accountSuspended",
   ])("requires a reason for %s", async (action) => {
     const actorId = await createUser("admin");

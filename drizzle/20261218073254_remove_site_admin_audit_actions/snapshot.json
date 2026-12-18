@@ -1,0 +1,71 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "690831ff-68cc-4e7c-940d-bcebf840a0b9",
+  "prevIds": [
+    "342c485d-05f8-49b0-b138-5812e29a5449"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "audit_logs"
+      ],
+      "writes": [
+        "s|ck|public.audit_logs.audit_logs_action"
+      ],
+      "reads": [
+        "n|tbl|public.audit_logs",
+        "n|sch|public",
+        "n|col|public.audit_logs.action",
+        "e|col|public.audit_logs.action"
+      ],
+      "sqlHash": "c7b655ac360fe5d1"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "audit_logs"
+      ],
+      "writes": [
+        "s|ck|public.audit_logs.audit_logs_reason_required"
+      ],
+      "reads": [
+        "n|tbl|public.audit_logs",
+        "n|sch|public",
+        "n|col|public.audit_logs.reason",
+        "n|col|public.audit_logs.action",
+        "n|col|public.audit_logs.actor_id",
+        "n|col|public.audit_logs.target_id",
+        "n|col|public.audit_logs.elevated",
+        "e|col|public.audit_logs.reason",
+        "e|col|public.audit_logs.action",
+        "e|col|public.audit_logs.actor_id",
+        "e|col|public.audit_logs.target_id",
+        "e|col|public.audit_logs.elevated"
+      ],
+      "sqlHash": "4064807ac97bee4c"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"audit_logs\",\"audit_logs_action\"]",
+      "set": {
+        "value": "\"action\" in ('elevationEnabled', 'elevationDisabled', 'leagueRoleChanged', 'accountSuspended', 'accountRestored', 'sessionsRevoked')"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"audit_logs\",\"audit_logs_reason_required\"]",
+      "set": {
+        "value": "\"reason\" IS NOT NULL OR NOT (\n        \"action\" IN (\n          'elevationEnabled',\n          'accountSuspended'\n        )\n        OR (\n          \"action\" = 'leagueRoleChanged'\n          AND \"actor_id\" = \"target_id\"\n          AND \"elevated\"\n        )\n      )"
+      }
+    }
+  ]
+}

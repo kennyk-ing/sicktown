@@ -31,8 +31,6 @@ export const auditActions = [
   "elevationEnabled",
   "elevationDisabled",
   "leagueRoleChanged",
-  "siteAdminGranted",
-  "siteAdminRevoked",
   "accountSuspended",
   "accountRestored",
   "sessionsRevoked",
@@ -73,8 +71,6 @@ export const auditLogs = snakeCase.table(
       sql`${t.reason} IS NOT NULL OR NOT (
         ${t.action} IN (
           'elevationEnabled',
-          'siteAdminGranted',
-          'siteAdminRevoked',
           'accountSuspended'
         )
         OR (
