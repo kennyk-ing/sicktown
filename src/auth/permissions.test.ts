@@ -8,7 +8,7 @@ describe("role permissions", () => {
     ["scorekeeper", false, false, false],
     ["tournamentDirector", true, false, false],
     ["leagueAdmin", true, true, true],
-    ["admin", false, false, true],
+    ["admin", true, true, true],
   ] as const)("checks permissions for %s", (role, createPlayer, updatePlayer, manageAccounts) => {
     const { authorize } = roles[role];
 
@@ -65,7 +65,7 @@ describe("hasPermission", () => {
     expect(hasPermission(roles, { player: ["update"] })).toBe(false);
   });
 
-  it("combines site admin and tournament director permissions", () => {
+  it("preserves site admin permissions alongside a league role", () => {
     const roles = {
       siteAdmin: true,
       leagueRole: "tournamentDirector",
@@ -73,7 +73,7 @@ describe("hasPermission", () => {
 
     expect(hasPermission(roles, { user: ["ban"] })).toBe(true);
     expect(hasPermission(roles, { player: ["create"] })).toBe(true);
-    expect(hasPermission(roles, { player: ["update"] })).toBe(false);
+    expect(hasPermission(roles, { player: ["update"] })).toBe(true);
     expect(hasPermission(roles, { user: ["delete"] })).toBe(false);
   });
 });

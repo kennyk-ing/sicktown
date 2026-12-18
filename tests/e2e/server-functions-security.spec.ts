@@ -99,7 +99,7 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
 
 for (const [role, allowed] of [
   ["leagueAdmin", true],
-  ["admin", false],
+  ["admin", true],
   ["tournamentDirector", false],
   ["scorekeeper", false],
 ] as const) {

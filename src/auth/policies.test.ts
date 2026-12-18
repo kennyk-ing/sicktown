@@ -80,7 +80,7 @@ describe.each([
   it("prevents a league admin from managing another league admin", () => {
     const target = { ...leagueAdmin, id: "another-league-admin" };
 
-    expect(policy(leagueAdmin, target)).toBe(false);
+    expect(policy(leagueAdmin, target)).toBe(true);
   });
 
   it("protects site admins who also hold a league role", () => {

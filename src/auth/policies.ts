@@ -11,7 +11,7 @@ function canManageAccount(actor: Account, target: Account): boolean {
     return false;
   }
 
-  if (target.roles.siteAdmin || target.roles.leagueRole === "leagueAdmin") {
+  if (target.roles.siteAdmin) {
     return actor.roles.siteAdmin;
   }
 
