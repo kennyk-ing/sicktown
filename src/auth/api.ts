@@ -1,25 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeaders } from "@tanstack/react-start/server";
-import { auth } from "./auth.server";
-import { parseRoles } from "./roles";
+import { getCurrentSession } from "./session.server";
 
 export const getCurrentUser = createServerFn({
   method: "GET",
 }).handler(async () => {
-  const session = await auth.api.getSession({
-    headers: getRequestHeaders(),
-  });
+  const result = await getCurrentSession();
 
-  if (!session) {
+  if (result.status !== "authenticated") {
     return null;
   }
 
-  const { user } = session;
-  const roles = parseRoles(user.role);
-
-  if (user.banned || !roles) {
-    return null;
-  }
+  const { user, roles } = result;
 
   return {
     id: user.id,
