@@ -24,6 +24,9 @@ export const auditEntrySchema = z
       action: z.literal("elevationEnabled"),
       elevated: z.literal(false),
       reason: auditReasonSchema,
+      newValue: z.strictObject({
+        expiresAt: z.iso.datetime(),
+      }),
     }),
 
     z.strictObject({

@@ -38,6 +38,10 @@ describe("auditEntrySchema", () => {
     elevated: false,
   };
 
+  const elevationSnapshot = {
+    expiresAt: "2026-12-19T05:30:00.000Z",
+  };
+
   it("matches the database audit actions", () => {
     expectTypeOf<AuditEntry["action"]>().toEqualTypeOf<AuditAction>();
   });
@@ -48,6 +52,7 @@ describe("auditEntrySchema", () => {
       action: "elevationEnabled",
       targetId: base.actorId,
       reason: "Technical support",
+      newValue: elevationSnapshot,
     };
 
     expect(auditEntrySchema.parse(entry)).toEqual(entry);
@@ -123,14 +128,17 @@ describe("auditEntrySchema", () => {
   });
 
   it.each([
-    "elevationEnabled",
-    "accountSuspended",
-  ])("requires a reason for %s", (action) => {
-    const entry = {
-      ...base,
-      action,
-      targetId: action === "elevationEnabled" ? base.actorId : base.targetId,
-    };
+    {
+      action: "elevationEnabled",
+      targetId: base.actorId,
+      newValue: elevationSnapshot,
+    },
+    {
+      action: "accountSuspended",
+      targetId: base.targetId,
+    },
+  ])("requires a reason for $action", (data) => {
+    const entry = { ...base, ...data };
 
     expect(auditEntrySchema.safeParse(entry).success).toBe(false);
   });
@@ -160,15 +168,18 @@ describe("auditEntrySchema", () => {
   });
 
   it.each([
-    ["elevationEnabled", false],
-    ["elevationDisabled", true],
-  ] as const)("rejects %s targeting another user", (action, elevated) => {
-    const entry = {
-      ...base,
-      action,
-      elevated,
-      ...(action === "elevationEnabled" && { reason: "Technical support" }),
-    };
+    {
+      action: "elevationEnabled",
+      elevated: false,
+      reason: "Technical support",
+      newValue: elevationSnapshot,
+    },
+    {
+      action: "elevationDisabled",
+      elevated: true,
+    },
+  ])("rejects $action targeting another user", (data) => {
+    const entry = { ...base, ...data };
 
     expect(auditEntrySchema.safeParse(entry).success).toBe(false);
   });
@@ -180,6 +191,7 @@ describe("auditEntrySchema", () => {
       targetId: base.actorId,
       elevated: true,
       reason: "Technical support",
+      newValue: elevationSnapshot,
     };
 
     expect(auditEntrySchema.safeParse(entry).success).toBe(false);
@@ -272,6 +284,29 @@ describe("auditEntrySchema", () => {
       action: "leagueRoleChanged",
       previousValue: { leagueRole: null },
       newValue: { leagueRole },
+    };
+
+    expect(auditEntrySchema.safeParse(entry).success).toBe(false);
+  });
+
+  it("requires an expiration when enabling elevation", () => {
+    const entry = {
+      ...base,
+      action: "elevationEnabled",
+      targetId: base.actorId,
+      reason: "Technical support",
+    };
+
+    expect(auditEntrySchema.safeParse(entry).success).toBe(false);
+  });
+
+  it("rejects an invalid elevation expiration", () => {
+    const entry = {
+      ...base,
+      action: "elevationEnabled",
+      targetId: base.actorId,
+      reason: "Technical support",
+      newValue: { expiresAt: "tomorrow" },
     };
 
     expect(auditEntrySchema.safeParse(entry).success).toBe(false);
