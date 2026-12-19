@@ -18,6 +18,12 @@ describe("role permissions", () => {
     expect(authorize({ user: ["ban"] }).success).toBe(manageAccounts);
     expect(authorize({ session: ["revoke"] }).success).toBe(manageAccounts);
   });
+
+  it.each(roleSchema.options)("checks elevation permission for %s", (role) => {
+    const { authorize } = roles[role];
+
+    expect(authorize({ elevation: ["toggle"] }).success).toBe(role === "admin");
+  });
 });
 
 describe("restricted permissions", () => {
@@ -75,5 +81,16 @@ describe("hasPermission", () => {
     expect(hasPermission(roles, { player: ["create"] })).toBe(true);
     expect(hasPermission(roles, { player: ["update"] })).toBe(true);
     expect(hasPermission(roles, { user: ["delete"] })).toBe(false);
+  });
+
+  it("preserves elevation permission while elevated", () => {
+    // An elevated site admin has both site admin and league admin roles.
+    // They must retain permission to disable their own elevation.
+    const roles = {
+      siteAdmin: true,
+      leagueRole: "leagueAdmin",
+    } as const;
+
+    expect(hasPermission(roles, { elevation: ["toggle"] })).toBe(true);
   });
 });
