@@ -32,10 +32,9 @@ export const auth = betterAuth({
       enabled: false,
     },
     additionalFields: {
-      leagueAdminElevated: {
-        type: "boolean",
-        required: true,
-        defaultValue: false,
+      leagueAdminElevatedUntil: {
+        type: "date",
+        required: false,
         input: false,
       },
     },
