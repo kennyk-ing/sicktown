@@ -44,7 +44,8 @@ describe("elevatedSignInSchema", () => {
     { reason: "a".repeat(501) },
     { userId: "another-user" },
     { sessionId: "another-session" },
-    { leagueAdminElevatedUntil: "2099-01-01T00:00:00.000Z" },
+    { leagueAdminElevated: true },
+    { expiresAt: "2099-01-01T00:00:00.000Z" },
   ])("rejects invalid input: %o", (input) => {
     const result = elevatedSignInSchema.safeParse({
       ...validInput,

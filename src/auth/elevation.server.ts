@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { session, user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
 import { recordAuditLog } from "#/features/audit/service.server";
@@ -45,17 +45,20 @@ export async function enableElevation({
     const now = new Date();
     const expiresAt = new Date(now.getTime() + elevationDuration);
 
-    // Only a session that has never been elevated is eligible.
-    // An expired elevation must require fresh authentication.
+    // Elevation shortens the authentication session itself.
+    // An already elevated session cannot receive another three hours.
     const [updated] = await tx
       .update(session)
-      .set({ leagueAdminElevatedUntil: expiresAt })
+      .set({
+        leagueAdminElevated: true,
+        expiresAt,
+      })
       .where(
         and(
           eq(session.id, sessionId),
           eq(session.userId, userId),
           gt(session.expiresAt, now),
-          isNull(session.leagueAdminElevatedUntil),
+          eq(session.leagueAdminElevated, false),
         ),
       )
       .returning({ id: session.id });

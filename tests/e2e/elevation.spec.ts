@@ -57,7 +57,7 @@ test("allows a site admin to sign in with elevation", async ({
     .where(eq(session.id, current.session.id));
 
   expect(storedSession.userId).toBe(account.id);
-  expect(storedSession.leagueAdminElevatedUntil).toBeInstanceOf(Date);
+  expect(storedSession.leagueAdminElevated).toBe(true);
 
   const entries = await database.select().from(auditLogs);
 
@@ -69,7 +69,7 @@ test("allows a site admin to sign in with elevation", async ({
     elevated: false,
     reason,
     newValue: {
-      expiresAt: storedSession.leagueAdminElevatedUntil?.toISOString(),
+      expiresAt: storedSession.expiresAt.toISOString(),
     },
   });
 });
@@ -214,8 +214,8 @@ test("elevates only the newly authenticated session", async ({
   const original = sessions.find((s) => s.id === originalSession.id);
   const elevated = sessions.find((s) => s.id !== originalSession.id);
 
-  expect(original?.leagueAdminElevatedUntil).toBeNull();
-  expect(elevated?.leagueAdminElevatedUntil).toBeInstanceOf(Date);
+  expect(original?.leagueAdminElevated).toBe(false);
+  expect(elevated?.leagueAdminElevated).toBe(true);
 
   const currentSession = await request.get("/api/auth/get-session");
 
@@ -224,4 +224,44 @@ test("elevates only the newly authenticated session", async ({
   expect(await currentSession.json()).toMatchObject({
     session: { id: elevated?.id },
   });
+});
+
+test("signs out an administrator when the elevated session expires", async ({
+  request,
+  database,
+  createAccount,
+}) => {
+  const account = await createAccount({ role: "admin" });
+
+  const response = await request.post("/api/auth/sign-in/elevated", {
+    headers,
+    data: {
+      email: account.email,
+      password: account.password,
+      reason: "Technical support",
+    },
+  });
+
+  await expect(response).toBeOK();
+
+  const before = await request.get("/api/auth/get-session");
+
+  await expect(before).toBeOK();
+
+  const current = await before.json();
+
+  expect(current.session.leagueAdminElevated).toBe(true);
+
+  // Simulate the three-hour deadline passing while the browser
+  // still holds its original authentication cookie.
+  await database
+    .update(session)
+    .set({ expiresAt: new Date(Date.now() - 60_000) })
+    .where(eq(session.id, current.session.id));
+
+  const after = await request.get("/api/auth/get-session");
+
+  await expect(after).toBeOK();
+
+  expect(await after.json()).toBeNull();
 });

@@ -42,7 +42,13 @@ export async function elevatedSignIn(request: Request) {
     new Request(new URL("/api/auth/sign-in/email", request.url), {
       method: "POST",
       headers,
-      body: JSON.stringify({ email, password }),
+      // Elevated sessions should use nonpersistent cookies and skip
+      // Better Auth's normal rolling renewal.
+      body: JSON.stringify({
+        email,
+        password,
+        rememberMe: false,
+      }),
     }),
   );
 

@@ -64,7 +64,8 @@ describe("enableElevation", () => {
       .from(session)
       .where(eq(session.id, sessionId));
 
-    expect(storedSession.leagueAdminElevatedUntil).toEqual(result.expiresAt);
+    expect(storedSession.leagueAdminElevated).toBe(true);
+    expect(storedSession.expiresAt).toEqual(result.expiresAt);
 
     // Temporary elevation must preserve permanent role assignments.
     const [account] = await db.select().from(user).where(eq(user.id, userId));
@@ -104,7 +105,7 @@ describe("enableElevation", () => {
       .from(session)
       .where(eq(session.id, phone));
 
-    expect(otherSession.leagueAdminElevatedUntil).toBeNull();
+    expect(otherSession.leagueAdminElevated).toBe(false);
   });
 
   it("prevents extending an existing elevation", async () => {
@@ -126,7 +127,8 @@ describe("enableElevation", () => {
       .from(session)
       .where(eq(session.id, sessionId));
 
-    expect(storedSession.leagueAdminElevatedUntil).toEqual(first.expiresAt);
+    expect(storedSession.leagueAdminElevated).toBe(true);
+    expect(storedSession.expiresAt).toEqual(first.expiresAt);
 
     expect(await db.select().from(auditLogs)).toHaveLength(1);
   });
@@ -150,7 +152,7 @@ describe("enableElevation", () => {
       .from(session)
       .where(eq(session.id, sessionId));
 
-    expect(storedSession.leagueAdminElevatedUntil).toBeNull();
+    expect(storedSession.leagueAdminElevated).toBe(false);
     expect(await db.select().from(auditLogs)).toHaveLength(0);
   });
 
@@ -167,7 +169,7 @@ describe("enableElevation", () => {
       .from(session)
       .where(eq(session.id, sessionId));
 
-    expect(storedSession.leagueAdminElevatedUntil).toBeNull();
+    expect(storedSession.leagueAdminElevated).toBe(false);
     expect(await db.select().from(auditLogs)).toHaveLength(0);
   });
 
@@ -185,7 +187,7 @@ describe("enableElevation", () => {
       .from(session)
       .where(eq(session.id, sessionId));
 
-    expect(storedSession.leagueAdminElevatedUntil).toBeNull();
+    expect(storedSession.leagueAdminElevated).toBe(false);
     expect(await db.select().from(auditLogs)).toHaveLength(0);
   });
 
@@ -217,34 +219,14 @@ describe("enableElevation", () => {
     expect(await db.select().from(auditLogs)).toHaveLength(0);
   });
 
-  it("prevents reusing a session whose elevation has expired", async () => {
-    const userId = await createUser("admin");
-    const sessionId = await createSession(userId);
-    const expired = new Date(Date.now() - 60_000);
-
-    // The authentication session remains valid after elevation expires.
-    // Regaining elevated privileges requires a fresh sign-in.
-    await db
-      .update(session)
-      .set({ leagueAdminElevatedUntil: expired })
-      .where(eq(session.id, sessionId));
-
-    const result = await enableElevation({ userId, sessionId, reason });
-
-    expect(result.status).toBe("invalid-session");
-
-    const [storedSession] = await db
-      .select()
-      .from(session)
-      .where(eq(session.id, sessionId));
-
-    expect(storedSession.leagueAdminElevatedUntil).toEqual(expired);
-    expect(await db.select().from(auditLogs)).toHaveLength(0);
-  });
-
   it("rolls back elevation when audit validation fails", async () => {
     const userId = await createUser("admin");
     const sessionId = await createSession(userId);
+
+    const [originalSession] = await db
+      .select()
+      .from(session)
+      .where(eq(session.id, sessionId));
 
     // An invalid reason causes the audit writer to throw after
     // the session update, which must roll back the entire transaction.
@@ -257,7 +239,8 @@ describe("enableElevation", () => {
       .from(session)
       .where(eq(session.id, sessionId));
 
-    expect(storedSession.leagueAdminElevatedUntil).toBeNull();
+    expect(storedSession.leagueAdminElevated).toBe(false);
+    expect(storedSession.expiresAt).toEqual(originalSession.expiresAt);
     expect(await db.select().from(auditLogs)).toHaveLength(0);
   });
 
@@ -281,5 +264,49 @@ describe("enableElevation", () => {
 
     expect(entries).toHaveLength(1);
     expect(entries[0].action).toBe("elevationEnabled");
+  });
+});
+
+describe("session renewal", () => {
+  it("allows ordinary sessions to be extended", async () => {
+    const userId = await createUser("user");
+    const sessionId = await createSession(userId);
+    const expiresAt = new Date(Date.now() + 30 * 86_400_000);
+
+    const [updated] = await db
+      .update(session)
+      .set({ expiresAt })
+      .where(eq(session.id, sessionId))
+      .returning();
+
+    expect(updated.expiresAt).toEqual(expiresAt);
+  });
+
+  it("prevents extending elevated sessions", async () => {
+    const userId = await createUser("admin");
+    const sessionId = await createSession(userId);
+
+    const result = await enableElevation({
+      userId,
+      sessionId,
+      reason: "Technical support",
+    });
+
+    if (result.status !== "enabled") {
+      throw new Error("Expected elevation to succeed");
+    }
+
+    // Simulate Better Auth attempting to renew the session
+    // using its ordinary 30-day expiration.
+    const [updated] = await db
+      .update(session)
+      .set({
+        expiresAt: new Date(Date.now() + 30 * 86_400_000),
+      })
+      .where(eq(session.id, sessionId))
+      .returning();
+
+    expect(updated.expiresAt).toEqual(result.expiresAt);
+    expect(updated.leagueAdminElevated).toBe(true);
   });
 });

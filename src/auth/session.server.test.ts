@@ -61,7 +61,7 @@ describe("getCurrentSession", () => {
 
     const session = {
       id: "session-id",
-      leagueAdminElevatedUntil: null,
+      leagueAdminElevated: false,
     };
 
     const assignedRoles = {
@@ -90,7 +90,7 @@ describe("getCurrentSession", () => {
 
     const session = {
       id: "session-id",
-      leagueAdminElevatedUntil: new Date(Date.now() + 60_000),
+      leagueAdminElevated: true,
     };
 
     getSession.mockResolvedValueOnce({ user, session });
@@ -120,41 +120,12 @@ describe("getCurrentSession", () => {
 
     const session = {
       id: "session-id",
-      leagueAdminElevatedUntil: new Date(Date.now() + 60_000),
+      leagueAdminElevated: true,
     };
 
     const assignedRoles = {
       siteAdmin: false,
       leagueRole: "scorekeeper",
-    };
-
-    getSession.mockResolvedValueOnce({ user, session });
-
-    expect(await getCurrentSession()).toEqual({
-      status: "authenticated",
-      user,
-      session,
-      assignedRoles,
-      roles: assignedRoles,
-      leagueAdminElevated: false,
-    });
-  });
-
-  it("restores assigned roles when elevation expires", async () => {
-    const user = {
-      id: "user-id",
-      role: "admin,tournamentDirector",
-      banned: false,
-    };
-
-    const session = {
-      id: "session-id",
-      leagueAdminElevatedUntil: new Date(Date.now() - 60_000),
-    };
-
-    const assignedRoles = {
-      siteAdmin: true,
-      leagueRole: "tournamentDirector",
     };
 
     getSession.mockResolvedValueOnce({ user, session });

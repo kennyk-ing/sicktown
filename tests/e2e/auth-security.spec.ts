@@ -64,16 +64,14 @@ for (const role of ["user", "admin"] as const) {
   }) => {
     const account = await createAccount({ role });
 
-    // Simulate a client attempting to supply a server-controlled
-    // session property alongside valid sign-in credentials.
+    // Simulate a client attempting to grant itself elevation
+    // by including a server-controlled field during ordinary sign-in.
     const response = await request.post("/api/auth/sign-in/email", {
       headers,
       data: {
         email: account.email,
         password: account.password,
-        leagueAdminElevatedUntil: new Date(
-          Date.now() + 3_600_000,
-        ).toISOString(),
+        leagueAdminElevated: true,
       },
     });
 
@@ -84,7 +82,7 @@ for (const role of ["user", "admin"] as const) {
       .from(session)
       .where(eq(session.userId, account.id));
 
-    expect(storedSession.leagueAdminElevatedUntil).toBeNull();
+    expect(storedSession.leagueAdminElevated).toBe(false);
   });
 }
 
