@@ -1,16 +1,14 @@
 import { z } from "zod";
 import { auditReasonSchema } from "#/features/audit/schemas";
 
-const passwordSchema = z.string().min(1, "Password is required");
-
 export const signInSchema = z.object({
   email: z.email("Enter a valid email address"),
-  password: passwordSchema,
+  password: z.string().min(1, "Password is required"),
 });
 
-export const enableElevationSchema = z.strictObject({
-  password: passwordSchema,
+export const elevatedSignInSchema = z.strictObject({
+  ...signInSchema.shape,
   reason: auditReasonSchema,
 });
 
-export type EnableElevationInput = z.infer<typeof enableElevationSchema>;
+export type ElevatedSignInInput = z.infer<typeof elevatedSignInSchema>;

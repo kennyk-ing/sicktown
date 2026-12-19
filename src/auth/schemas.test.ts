@@ -1,20 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { enableElevationSchema } from "./schemas";
+import { elevatedSignInSchema } from "./schemas";
 
-describe("enableElevationSchema", () => {
+describe("elevatedSignInSchema", () => {
   const validInput = {
+    email: "admin@example.test",
     password: "example password",
     reason: "Technical support",
   };
 
-  it("accepts a password and reason", () => {
-    expect(enableElevationSchema.parse(validInput)).toEqual(validInput);
+  it("accepts valid credentials and a reason", () => {
+    expect(elevatedSignInSchema.parse(validInput)).toEqual(validInput);
   });
 
   it("preserves password whitespace", () => {
     const password = "  example password  ";
 
-    const result = enableElevationSchema.parse({
+    const result = elevatedSignInSchema.parse({
       ...validInput,
       password,
     });
@@ -23,7 +24,7 @@ describe("enableElevationSchema", () => {
   });
 
   it("trims the reason", () => {
-    const result = enableElevationSchema.parse({
+    const result = elevatedSignInSchema.parse({
       ...validInput,
       reason: "  Technical support  ",
     });
@@ -32,6 +33,9 @@ describe("enableElevationSchema", () => {
   });
 
   it.each([
+    { email: "" },
+    { email: "invalid" },
+    { email: undefined },
     { password: "" },
     { password: undefined },
     { reason: "" },
@@ -40,8 +44,9 @@ describe("enableElevationSchema", () => {
     { reason: "a".repeat(501) },
     { userId: "another-user" },
     { sessionId: "another-session" },
+    { leagueAdminElevatedUntil: "2099-01-01T00:00:00.000Z" },
   ])("rejects invalid input: %o", (input) => {
-    const result = enableElevationSchema.safeParse({
+    const result = elevatedSignInSchema.safeParse({
       ...validInput,
       ...input,
     });
