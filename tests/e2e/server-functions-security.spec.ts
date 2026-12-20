@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { players } from "#/db/schema";
-import { expect, signIn, signInRequest, test } from "./fixtures";
+import { authenticate, expect, test } from "./fixtures";
 import {
   replayServerFunction,
   waitForServerFunction,
@@ -10,12 +10,13 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
   test(`rejects player mutations from ${identity}`, async ({
     page,
     request,
+    requestFor,
     database,
-    createAccount,
+    createAccountWithoutPassword,
   }) => {
-    const administrator = await createAccount({ role: "admin" });
+    const administrator = await createAccountWithoutPassword({ role: "admin" });
 
-    await signIn(page, administrator);
+    await authenticate(page, administrator);
 
     // Capture an authorized creation request.
     await page.goto("/players/new");
@@ -64,9 +65,11 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
       .set({ firstName: "John" })
       .where(eq(players.firstName, "Jonathan"));
 
-    // Establish an independent requester identity.
+    // Keep the anonymous request context separate from authenticated users.
+    let requester = request;
+
     if (identity !== "anonymous") {
-      const account = await createAccount({
+      const account = await createAccountWithoutPassword({
         role: "user",
         linkedPlayer:
           identity === "linked user"
@@ -74,7 +77,7 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
             : undefined,
       });
 
-      await signInRequest(request, account);
+      requester = await requestFor(account);
     }
 
     const expectedStatus = identity === "anonymous" ? 401 : 403;
@@ -86,7 +89,7 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
       createResponse.request(),
       updateResponse.request(),
     ]) {
-      const response = await replayServerFunction(request, original);
+      const response = await replayServerFunction(requester, original);
 
       expect(response.status()).toBe(expectedStatus);
     }
@@ -104,13 +107,13 @@ for (const [role, allowed] of [
 ] as const) {
   test(`enforces player update permissions for ${role}`, async ({
     page,
-    request,
+    requestFor,
     database,
-    createAccount,
+    createAccountWithoutPassword,
   }) => {
-    const administrator = await createAccount({ role: "admin" });
+    const administrator = await createAccountWithoutPassword({ role: "admin" });
 
-    const account = await createAccount({
+    const account = await createAccountWithoutPassword({
       role,
       linkedPlayer: { firstName: "Test", lastName: "Player" },
     });
@@ -120,7 +123,7 @@ for (const [role, allowed] of [
       .values({ firstName: "John", lastName: "Smith" })
       .returning();
 
-    await signIn(page, administrator);
+    await authenticate(page, administrator);
     await page.goto(`/players/${player.id}/edit`);
 
     await page.getByLabel("First Name").fill("Jonathan");
@@ -143,7 +146,7 @@ for (const [role, allowed] of [
       .set({ firstName: "John" })
       .where(eq(players.id, player.id));
 
-    await signInRequest(request, account);
+    const request = await requestFor(account);
 
     const response = await replayServerFunction(request, original.request());
 
@@ -161,10 +164,10 @@ for (const [role, allowed] of [
 test("requires authentication for player reads", async ({
   page,
   request,
-  createAccount,
+  createAccountWithoutPassword,
   seedPlayers,
 }) => {
-  const account = await createAccount({
+  const account = await createAccountWithoutPassword({
     role: "user",
     linkedPlayer: {
       firstName: "Linked",
@@ -177,7 +180,7 @@ test("requires authentication for player reads", async ({
     { firstName: "RosterOther", lastName: "Player" },
   ]);
 
-  await signIn(page, account);
+  await authenticate(page, account);
   await page.goto("/");
 
   await expect(
@@ -228,11 +231,11 @@ test("requires authentication for player reads", async ({
 test("rejects cross-origin player mutations", async ({
   page,
   database,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const administrator = await createAccount({ role: "admin" });
+  const administrator = await createAccountWithoutPassword({ role: "admin" });
 
-  await signIn(page, administrator);
+  await authenticate(page, administrator);
   await page.goto("/players/new");
 
   await page.getByLabel("First Name").fill("John");
