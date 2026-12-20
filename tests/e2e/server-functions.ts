@@ -41,7 +41,7 @@ export function waitForServerFunction(
 export async function replayServerFunction(
   request: APIRequestContext,
   original: Request,
-  origin = loadTestEnv().BETTER_AUTH_URL,
+  origin: string = loadTestEnv().BETTER_AUTH_URL,
 ) {
   const originalHeaders = original.headers();
 
