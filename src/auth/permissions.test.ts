@@ -4,17 +4,18 @@ import { roleSchema } from "./roles";
 
 describe("role permissions", () => {
   it.each([
-    ["user", false, false, false],
-    ["scorekeeper", false, false, false],
-    ["tournamentDirector", true, false, false],
-    ["admin", true, true, true],
-  ] as const)("checks permissions for %s", (role, createPlayer, updatePlayer, manageAccounts) => {
+    ["user", false, false, false, false],
+    ["scorekeeper", false, false, false, false],
+    ["tournamentDirector", true, false, false, false],
+    ["admin", true, true, true, true],
+  ] as const)("checks permissions for %s", (role, createPlayer, updatePlayer, manageAccounts, manageRulesets) => {
     expect(hasPermission(role, { player: ["create"] })).toBe(createPlayer);
     expect(hasPermission(role, { player: ["update"] })).toBe(updatePlayer);
     expect(hasPermission(role, { account: ["view"] })).toBe(manageAccounts);
     expect(hasPermission(role, { user: ["ban"] })).toBe(manageAccounts);
     expect(hasPermission(role, { user: ["set-role"] })).toBe(manageAccounts);
     expect(hasPermission(role, { session: ["revoke"] })).toBe(manageAccounts);
+    expect(hasPermission(role, { ruleset: ["manage"] })).toBe(manageRulesets);
   });
 });
 

@@ -9,6 +9,7 @@ const statements = {
   ...defaultStatements,
   player: ["create", "update"],
   account: ["view"],
+  ruleset: ["manage"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -30,6 +31,7 @@ const admin = ac.newRole({
   account: ["view"],
   user: ["ban", "set-role"],
   session: ["revoke"],
+  ruleset: ["manage"],
 });
 
 export const roles = {
