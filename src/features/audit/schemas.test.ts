@@ -62,11 +62,8 @@ describe("auditEntrySchema", () => {
     expect(auditEntrySchema.parse(entry)).toEqual(entry);
   });
 
-  it.each([
-    "accountRestored",
-    "sessionsRevoked",
-  ])("accepts %s without a reason", (action) => {
-    const entry = { ...base, action };
+  it("accepts account restoration without a reason", () => {
+    const entry = { ...base, action: "accountRestored" };
 
     expect(auditEntrySchema.parse(entry)).toEqual(entry);
   });
@@ -89,7 +86,7 @@ describe("auditEntrySchema", () => {
   it("rejects unexpected properties", () => {
     const entry = {
       ...base,
-      action: "sessionsRevoked",
+      action: "accountRestored",
       password: "sensitive-information",
     };
 

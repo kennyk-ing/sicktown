@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "743b47f5-6312-4ef9-a630-a81161995029",
+  "prevIds": [
+    "66551901-be29-4ce5-8cbf-8caf38369c74"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "audit_logs"
+      ],
+      "writes": [
+        "s|ck|public.audit_logs.audit_logs_action"
+      ],
+      "reads": [
+        "n|tbl|public.audit_logs",
+        "n|sch|public",
+        "n|col|public.audit_logs.action",
+        "e|col|public.audit_logs.action"
+      ],
+      "sqlHash": "4ab32c3807bc6351"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"audit_logs\",\"audit_logs_action\"]",
+      "set": {
+        "value": "\"action\" in ('roleChanged', 'accountSuspended', 'accountRestored')"
+      }
+    }
+  ]
+}

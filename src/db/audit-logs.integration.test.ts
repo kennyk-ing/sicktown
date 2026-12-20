@@ -192,7 +192,7 @@ describe("audit log constraints", () => {
     await expect(
       db.$client.query(
         `INSERT INTO audit_logs (actor_id, target_id, action)
-       VALUES ($1, $2, 'sessionsRevoked')`,
+       VALUES ($1, $2, 'accountRestored')`,
         [randomUUID(), targetId],
       ),
     ).rejects.toMatchObject({
@@ -207,7 +207,7 @@ describe("audit log constraints", () => {
     await expect(
       db.$client.query(
         `INSERT INTO audit_logs (actor_id, target_id, action)
-       VALUES ($1, $2, 'sessionsRevoked')`,
+       VALUES ($1, $2, 'accountRestored')`,
         [actorId, randomUUID()],
       ),
     ).rejects.toMatchObject({

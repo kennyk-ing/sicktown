@@ -93,7 +93,7 @@ describe("recordAuditLog", () => {
         await recordAuditLog(tx, {
           actorId,
           targetId,
-          action: "sessionsRevoked",
+          action: "accountRestored",
         });
 
         // Simulate a failure after the audit entry has been inserted

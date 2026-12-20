@@ -31,7 +31,6 @@ export const auditActions = [
   "roleChanged",
   "accountSuspended",
   "accountRestored",
-  "sessionsRevoked",
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];

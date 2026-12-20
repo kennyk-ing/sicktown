@@ -37,12 +37,6 @@ export const auditEntrySchema = z
       action: z.literal("accountRestored"),
       reason: auditReasonSchema.optional(),
     }),
-
-    z.strictObject({
-      ...auditFields,
-      action: z.literal("sessionsRevoked"),
-      reason: auditReasonSchema.optional(),
-    }),
   ])
   .refine(
     (entry) =>
