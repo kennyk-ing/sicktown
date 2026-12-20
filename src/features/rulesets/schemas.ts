@@ -60,6 +60,8 @@ const chipPurchaseSchema = z
     path: ["vipContribution"],
   });
 
+export type ChipPurchase = z.infer<typeof chipPurchaseSchema>;
+
 export const rebuyOptionInputSchema = chipPurchaseSchema.safeExtend({
   countsTowardTournamentLimit: z.boolean(),
   countsTowardSeasonLimit: z.boolean(),
