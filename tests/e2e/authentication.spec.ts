@@ -1,4 +1,4 @@
-import { expect, signIn, test } from "./fixtures";
+import { authenticate, expect, test } from "./fixtures";
 
 test("redirects anonymous visitors to sign in", async ({ page }) => {
   for (const path of ["/", "/players", "/players/new"]) {
@@ -50,7 +50,22 @@ test("rejects invalid credentials", async ({ page, createAccount }) => {
 
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Password").fill("incorrect-password");
+
+  // Distinguish invalid credentials from unrelated authentication failures.
+  const signInResponse = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/auth/sign-in/email" &&
+      response.request().method() === "POST",
+  );
+
   await page.getByRole("button", { name: "Sign in" }).click();
+
+  const response = await signInResponse;
+
+  expect(response.status()).toBe(401);
+  expect(await response.json()).toMatchObject({
+    code: "INVALID_EMAIL_OR_PASSWORD",
+  });
 
   await expect(
     page.getByRole("alert").filter({
@@ -68,11 +83,11 @@ test("rejects invalid credentials", async ({ page, createAccount }) => {
 
 test("signs out and invalidates the session", async ({
   page,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const account = await createAccount({ role: "admin" });
+  const account = await createAccountWithoutPassword({ role: "admin" });
 
-  await signIn(page, account);
+  await authenticate(page, account);
   await page.goto("/");
 
   // Preserve a valid session for replay after signing out.
