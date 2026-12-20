@@ -12,7 +12,7 @@ export default defineConfig({
 
   use: {
     baseURL,
-    trace: "retain-on-failure",
+    trace: process.env.CI ? "retain-on-failure" : "off",
     screenshot: "only-on-failure",
   },
 
