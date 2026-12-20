@@ -6,7 +6,7 @@ test.beforeEach(async ({ page, createAccount }) => {
   await authenticate(page, account);
 });
 
-test("displays the home page", async ({ page }) => {
+test("navigates from home to the player roster", async ({ page }) => {
   await page.goto("/");
 
   await expect(
@@ -15,10 +15,6 @@ test("displays the home page", async ({ page }) => {
       exact: true,
     }),
   ).toBeVisible();
-});
-
-test("navigates from home to the player roster", async ({ page }) => {
-  await page.goto("/");
 
   await page.getByRole("link", { name: "View players" }).click();
 

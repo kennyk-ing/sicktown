@@ -6,160 +6,166 @@ import {
   waitForServerFunction,
 } from "./server-functions";
 
-for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
-  test(`rejects player mutations from ${identity}`, async ({
+test("rejects unauthorized player mutations", async ({
+  page,
+  request,
+  requestFor,
+  database,
+  createAccount,
+}) => {
+  const administrator = await createAccount({ role: "admin" });
+
+  await authenticate(page, administrator);
+
+  // Capture an authorized creation request.
+  await page.goto("/players/new");
+
+  await page.getByLabel("First Name").fill("John");
+  await page.getByLabel("Last Name").fill("Smith");
+
+  const creation = waitForServerFunction(
     page,
-    request,
-    requestFor,
-    database,
-    createAccount,
-  }) => {
-    const administrator = await createAccount({ role: "admin" });
+    "POST",
+    (request) => request.postData()?.includes("John") === true,
+  );
 
-    await authenticate(page, administrator);
+  await page.getByRole("button", { name: "Create player" }).click();
 
-    // Capture an authorized creation request.
-    await page.goto("/players/new");
+  const createResponse = await creation;
 
-    await page.getByLabel("First Name").fill("John");
-    await page.getByLabel("Last Name").fill("Smith");
+  expect(createResponse.ok()).toBe(true);
+  await expect(page).toHaveURL(/\/players\/?$/);
 
-    const creation = waitForServerFunction(
-      page,
-      "POST",
-      (request) => request.postData()?.includes("John") === true,
-    );
+  // Capture an authorized update request.
+  await page.getByRole("link", { name: /John Smith/ }).click();
+  await page.getByRole("link", { name: "Edit player" }).click();
 
-    await page.getByRole("button", { name: "Create player" }).click();
+  await page.getByLabel("First Name").fill("Jonathan");
 
-    const createResponse = await creation;
+  const update = waitForServerFunction(
+    page,
+    "POST",
+    (request) => request.postData()?.includes("Jonathan") === true,
+  );
 
-    expect(createResponse.ok()).toBe(true);
-    await expect(page).toHaveURL(/\/players\/?$/);
+  await page.getByRole("button", { name: "Save changes" }).click();
 
-    // Capture an authorized update request.
-    await page.getByRole("link", { name: /John Smith/ }).click();
-    await page.getByRole("link", { name: "Edit player" }).click();
+  const updateResponse = await update;
 
-    await page.getByLabel("First Name").fill("Jonathan");
+  expect(updateResponse.ok()).toBe(true);
 
-    const update = waitForServerFunction(
-      page,
-      "POST",
-      (request) => request.postData()?.includes("Jonathan") === true,
-    );
+  await expect(
+    page.getByRole("heading", { name: "Jonathan Smith" }),
+  ).toBeVisible();
 
-    await page.getByRole("button", { name: "Save changes" }).click();
+  // Restore the original name so an unauthorized update is detectable.
+  await database
+    .update(players)
+    .set({ firstName: "John" })
+    .where(eq(players.firstName, "Jonathan"));
 
-    const updateResponse = await update;
+  const mutations = [createResponse.request(), updateResponse.request()];
 
-    expect(updateResponse.ok()).toBe(true);
+  for (const identity of [
+    "anonymous",
+    "unlinked user",
+    "linked user",
+  ] as const) {
+    await test.step(`rejects mutations from ${identity}`, async () => {
+      let requester = request;
 
-    await expect(
-      page.getByRole("heading", { name: "Jonathan Smith" }),
-    ).toBeVisible();
+      if (identity !== "anonymous") {
+        const account = await createAccount({
+          role: "user",
+          linkedPlayer:
+            identity === "linked user"
+              ? { firstName: "Linked", lastName: "Player" }
+              : undefined,
+        });
 
-    // Restore the original name so an unauthorized update is detectable.
-    await database
-      .update(players)
-      .set({ firstName: "John" })
-      .where(eq(players.firstName, "Jonathan"));
+        requester = await requestFor(account);
+      }
 
-    // Keep the anonymous request context separate from authenticated users.
-    let requester = request;
+      const expectedStatus = identity === "anonymous" ? 401 : 403;
 
-    if (identity !== "anonymous") {
+      const before = await database.select().from(players).orderBy(players.id);
+
+      for (const original of mutations) {
+        const response = await replayServerFunction(requester, original);
+
+        expect(response.status()).toBe(expectedStatus);
+
+        expect(
+          await database.select().from(players).orderBy(players.id),
+        ).toEqual(before);
+      }
+    });
+  }
+});
+
+test("enforces player update permissions on the server", async ({
+  page,
+  requestFor,
+  database,
+  createAccount,
+}) => {
+  const administrator = await createAccount({ role: "admin" });
+
+  const [player] = await database
+    .insert(players)
+    .values({ firstName: "John", lastName: "Smith" })
+    .returning();
+
+  await authenticate(page, administrator);
+  await page.goto(`/players/${player.id}/edit`);
+
+  await page.getByLabel("First Name").fill("Jonathan");
+
+  const update = waitForServerFunction(
+    page,
+    "POST",
+    (request) => request.postData()?.includes("Jonathan") === true,
+  );
+
+  await page.getByRole("button", { name: "Save changes" }).click();
+
+  const original = await update;
+
+  expect(original.ok()).toBe(true);
+
+  // Restore the original name before replaying the request.
+  await database
+    .update(players)
+    .set({ firstName: "John" })
+    .where(eq(players.id, player.id));
+
+  // Replay the authorized mutation last because it changes the player.
+  for (const [role, allowed] of [
+    ["tournamentDirector", false],
+    ["scorekeeper", false],
+    ["admin", true],
+  ] as const) {
+    await test.step(`checks update permissions for ${role}`, async () => {
       const account = await createAccount({
-        role: "user",
-        linkedPlayer:
-          identity === "linked user"
-            ? { firstName: "Linked", lastName: "Player" }
-            : undefined,
+        role,
+        linkedPlayer: { firstName: "Test", lastName: "Player" },
       });
 
-      requester = await requestFor(account);
-    }
+      const request = await requestFor(account);
 
-    const expectedStatus = identity === "anonymous" ? 401 : 403;
+      const response = await replayServerFunction(request, original.request());
 
-    const before = await database.select().from(players).orderBy(players.id);
+      expect(response.status()).toBe(allowed ? 200 : 403);
 
-    // Replay the mutations without administrator privileges.
-    for (const original of [
-      createResponse.request(),
-      updateResponse.request(),
-    ]) {
-      const response = await replayServerFunction(requester, original);
+      const [storedPlayer] = await database
+        .select()
+        .from(players)
+        .where(eq(players.id, player.id));
 
-      expect(response.status()).toBe(expectedStatus);
-    }
-
-    expect(await database.select().from(players).orderBy(players.id)).toEqual(
-      before,
-    );
-  });
-}
-
-for (const [role, allowed] of [
-  ["admin", true],
-  ["tournamentDirector", false],
-  ["scorekeeper", false],
-] as const) {
-  test(`enforces player update permissions for ${role}`, async ({
-    page,
-    requestFor,
-    database,
-    createAccount,
-  }) => {
-    const administrator = await createAccount({ role: "admin" });
-
-    const account = await createAccount({
-      role,
-      linkedPlayer: { firstName: "Test", lastName: "Player" },
+      expect(storedPlayer.firstName).toBe(allowed ? "Jonathan" : "John");
     });
-
-    const [player] = await database
-      .insert(players)
-      .values({ firstName: "John", lastName: "Smith" })
-      .returning();
-
-    await authenticate(page, administrator);
-    await page.goto(`/players/${player.id}/edit`);
-
-    await page.getByLabel("First Name").fill("Jonathan");
-
-    const update = waitForServerFunction(
-      page,
-      "POST",
-      (request) => request.postData()?.includes("Jonathan") === true,
-    );
-
-    await page.getByRole("button", { name: "Save changes" }).click();
-
-    const original = await update;
-
-    expect(original.ok()).toBe(true);
-
-    // Restore the original name before replaying the request.
-    await database
-      .update(players)
-      .set({ firstName: "John" })
-      .where(eq(players.id, player.id));
-
-    const request = await requestFor(account);
-
-    const response = await replayServerFunction(request, original.request());
-
-    expect(response.status()).toBe(allowed ? 200 : 403);
-
-    const [storedPlayer] = await database
-      .select()
-      .from(players)
-      .where(eq(players.id, player.id));
-
-    expect(storedPlayer.firstName).toBe(allowed ? "Jonathan" : "John");
-  });
-}
+  }
+});
 
 test("requires authentication for player reads", async ({
   page,

@@ -388,84 +388,69 @@ test("rejects a role change when the account role has changed", async ({
   ).toBeDisabled();
 });
 
-for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
-  test(`enforces role management permissions for ${role}`, async ({
+test("enforces role management permissions on the server", async ({
+  page,
+  request,
+  requestFor,
+  database,
+  createAccount,
+}) => {
+  const administrator = await createAccount({ role: "admin" });
+
+  const target = await createAccount({
+    role: "user",
+    linkedPlayer: {
+      firstName: "John",
+      lastName: "Smith",
+    },
+  });
+
+  await authenticate(page, administrator);
+  await page.goto("/players");
+  await page.getByRole("link", { name: /John Smith/ }).click();
+
+  const main = page.getByRole("main");
+  const dialog = page.getByRole("dialog", {
+    name: "Change role",
+    exact: true,
+  });
+
+  await main.getByRole("button", { name: "Change role" }).click();
+
+  await dialog
+    .getByRole("radio", { name: "Administrator", exact: true })
+    .check();
+
+  // Capture a legitimate request to grant administrative privileges.
+  const mutation = waitForServerFunction(
     page,
-    request,
-    requestFor,
-    database,
-    createAccount,
-  }) => {
-    const administrator = await createAccount({ role: "admin" });
-    const viewer = await createAccount({ role });
+    "POST",
+    (request) => request.postData()?.includes("newRole") === true,
+  );
 
-    const target = await createAccount({
-      role: "user",
-      linkedPlayer: {
-        firstName: "John",
-        lastName: "Smith",
-      },
-    });
+  await dialog.getByRole("button", { name: "Change role" }).click();
 
-    await authenticate(page, administrator);
-    await page.goto("/players");
-    await page.getByRole("link", { name: /John Smith/ }).click();
+  const response = await mutation;
 
-    const main = page.getByRole("main");
-    const dialog = page.getByRole("dialog", {
-      name: "Change role",
-      exact: true,
-    });
+  expect(response.ok()).toBe(true);
+  await expect(dialog).toBeHidden();
 
-    await main.getByRole("button", { name: "Change role" }).click();
+  await expect(main.getByText("Administrator", { exact: true })).toBeVisible();
 
-    await dialog
-      .getByRole("radio", { name: "Administrator", exact: true })
-      .check();
+  const original = response.request();
 
-    // Capture a legitimate request to grant administrative privileges.
-    const mutation = waitForServerFunction(
-      page,
-      "POST",
-      (request) => request.postData()?.includes("newRole") === true,
-    );
+  // Restore the original role so stale-page protection cannot
+  // accidentally prevent an otherwise unauthorized promotion.
+  await database
+    .update(user)
+    .set({ role: "user" })
+    .where(eq(user.id, target.id));
 
-    await dialog.getByRole("button", { name: "Change role" }).click();
+  const auditBefore = await database.select().from(auditLogs);
 
-    const response = await mutation;
+  expect(auditBefore).toHaveLength(1);
 
-    expect(response.ok()).toBe(true);
-    await expect(dialog).toBeHidden();
-
-    await expect(
-      main.getByText("Administrator", { exact: true }),
-    ).toBeVisible();
-
-    const original = response.request();
-
-    // Restore the original role so stale-page protection cannot
-    // accidentally prevent an otherwise unauthorized promotion.
-    await database
-      .update(user)
-      .set({ role: "user" })
-      .where(eq(user.id, target.id));
-
-    const auditBefore = await database.select().from(auditLogs);
-
-    expect(auditBefore).toHaveLength(1);
-
-    // Anonymous access.
-    const anonymous = await replayServerFunction(request, original);
-
-    expect(anonymous.status()).toBe(401);
-
-    // Authenticated access without role management permission.
-    const viewerRequest = await requestFor(viewer);
-
-    const forbidden = await replayServerFunction(viewerRequest, original);
-
-    expect(forbidden.status()).toBe(403);
-
+  async function expectUnchanged() {
     const [account] = await database
       .select()
       .from(user)
@@ -473,5 +458,24 @@ for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
 
     expect(account.role).toBe("user");
     expect(await database.select().from(auditLogs)).toEqual(auditBefore);
+  }
+
+  await test.step("rejects anonymous access", async () => {
+    const anonymous = await replayServerFunction(request, original);
+
+    expect(anonymous.status()).toBe(401);
+    await expectUnchanged();
   });
-}
+
+  for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
+    await test.step(`rejects access for ${role}`, async () => {
+      const viewer = await createAccount({ role });
+      const viewerRequest = await requestFor(viewer);
+
+      const forbidden = await replayServerFunction(viewerRequest, original);
+
+      expect(forbidden.status()).toBe(403);
+      await expectUnchanged();
+    });
+  }
+});
