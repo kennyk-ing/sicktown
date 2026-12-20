@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 import { session, user } from "#/db/auth-schema";
 import { loadTestEnv } from "../load-env";
-import { expect, signIn, signInRequest, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 
 const headers = {
   origin: loadTestEnv().BETTER_AUTH_URL,
 };
 
-test("rejects public account registration", async ({ page, database }) => {
-  const response = await page.request.post("/api/auth/sign-up/email", {
+test("rejects public account registration", async ({ request, database }) => {
+  const response = await request.post("/api/auth/sign-up/email", {
     headers,
     data: {
       name: "Unauthorized User",
@@ -24,11 +24,11 @@ test("rejects public account registration", async ({ page, database }) => {
 });
 
 test("prevents users from promoting themselves to administrator", async ({
-  page,
+  requestFor,
   database,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const account = await createAccount({
+  const account = await createAccountWithoutPassword({
     role: "user",
     linkedPlayer: {
       firstName: "John",
@@ -36,9 +36,9 @@ test("prevents users from promoting themselves to administrator", async ({
     },
   });
 
-  await signIn(page, account);
+  const request = await requestFor(account);
 
-  const response = await page.request.post("/api/auth/admin/set-role", {
+  const response = await request.post("/api/auth/admin/set-role", {
     headers,
     data: {
       userId: account.id,
@@ -57,16 +57,16 @@ test("prevents users from promoting themselves to administrator", async ({
 });
 
 test("blocks direct role changes through Better Auth endpoints", async ({
-  page,
+  requestFor,
   database,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const administrator = await createAccount({ role: "admin" });
-  const account = await createAccount({ role: "user" });
+  const administrator = await createAccountWithoutPassword({ role: "admin" });
+  const account = await createAccountWithoutPassword({ role: "user" });
 
-  await signIn(page, administrator);
+  const request = await requestFor(administrator);
 
-  const response = await page.request.post("/api/auth/admin/set-role", {
+  const response = await request.post("/api/auth/admin/set-role", {
     headers,
     data: {
       userId: account.id,
@@ -85,34 +85,31 @@ test("blocks direct role changes through Better Auth endpoints", async ({
 });
 
 test("disables direct account management endpoints", async ({
-  page,
+  requestFor,
   database,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const administrator = await createAccount({ role: "admin" });
-  const account = await createAccount({ role: "user" });
+  const administrator = await createAccountWithoutPassword({ role: "admin" });
+  const account = await createAccountWithoutPassword({ role: "user" });
 
-  await signIn(page, administrator);
+  const request = await requestFor(administrator);
 
   // Account creation must use Sicktown's application workflow.
-  const createResponse = await page.request.post(
-    "/api/auth/admin/create-user",
-    {
-      headers,
-      data: {
-        name: "Unauthorized Account",
-        email: "unauthorized@example.test",
-        password: "Sicktown-test-password-123!",
-        role: "user",
-      },
+  const createResponse = await request.post("/api/auth/admin/create-user", {
+    headers,
+    data: {
+      name: "Unauthorized Account",
+      email: "unauthorized@example.test",
+      password: "Sicktown-test-password-123!",
+      role: "user",
     },
-  );
+  });
 
   expect(createResponse.status()).toBe(404);
 
   // Account suspension and reinstatement must use application workflows.
   for (const action of ["ban-user", "unban-user"]) {
-    const response = await page.request.post(`/api/auth/admin/${action}`, {
+    const response = await request.post(`/api/auth/admin/${action}`, {
       headers,
       data: { userId: account.id },
     });
@@ -131,17 +128,16 @@ test("disables direct account management endpoints", async ({
   expect(storedUser?.banned).toBe(false);
 });
 
-test("denies unused administrative account and session permissions", async ({
-  page,
-  request,
+test("blocks direct administrative account and session endpoints", async ({
+  requestFor,
   database,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const administrator = await createAccount({ role: "admin" });
-  const target = await createAccount({ role: "admin" });
+  const administrator = await createAccountWithoutPassword({ role: "admin" });
+  const target = await createAccountWithoutPassword({ role: "admin" });
 
-  await signIn(page, administrator);
-  await signInRequest(request, target);
+  const request = await requestFor(administrator);
+  const targetRequest = await requestFor(target);
 
   const [targetSession] = await database
     .select()
@@ -152,20 +148,20 @@ test("denies unused administrative account and session permissions", async ({
     throw new Error("Expected target session to exist");
   }
 
-  const listResponse = await page.request.get("/api/auth/admin/list-users", {
+  const listResponse = await request.get("/api/auth/admin/list-users", {
     headers,
   });
 
   expect(listResponse.status()).toBe(404);
 
-  const getResponse = await page.request.get("/api/auth/admin/get-user", {
+  const getResponse = await request.get("/api/auth/admin/get-user", {
     headers,
     params: { id: target.id },
   });
 
   expect(getResponse.status()).toBe(404);
 
-  const revokeResponse = await page.request.post(
+  const revokeResponse = await request.post(
     "/api/auth/admin/revoke-user-session",
     {
       headers,
@@ -175,7 +171,7 @@ test("denies unused administrative account and session permissions", async ({
 
   expect(revokeResponse.status()).toBe(404);
 
-  const revokeAllResponse = await page.request.post(
+  const revokeAllResponse = await request.post(
     "/api/auth/admin/revoke-user-sessions",
     {
       headers,
@@ -189,7 +185,7 @@ test("denies unused administrative account and session permissions", async ({
     await database.select().from(session).where(eq(session.userId, target.id)),
   ).toEqual([targetSession]);
 
-  const activeSession = await request.get("/api/auth/get-session");
+  const activeSession = await targetRequest.get("/api/auth/get-session");
 
   await expect(activeSession).toBeOK();
 
@@ -199,15 +195,15 @@ test("denies unused administrative account and session permissions", async ({
 });
 
 test("blocks authentication endpoints outside the allowlist", async ({
-  page,
+  requestFor,
   database,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const account = await createAccount({ role: "user" });
+  const account = await createAccountWithoutPassword({ role: "user" });
 
-  await signIn(page, account);
+  const request = await requestFor(account);
 
-  const response = await page.request.post("/api/auth/update-user", {
+  const response = await request.post("/api/auth/update-user", {
     headers,
     data: {
       name: "Unauthorized Change",
