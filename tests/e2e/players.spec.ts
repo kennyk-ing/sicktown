@@ -171,24 +171,6 @@ test("filters players by name and membership status", async ({
   await expect(bob).toBeVisible();
 });
 
-test("preserves consecutive search keystrokes", async ({ page }) => {
-  await page.goto("/players");
-
-  const search = page.getByRole("searchbox", {
-    name: "Search players",
-  });
-
-  await expect(search).toBeEnabled();
-
-  await search.pressSequentially("Jonathan");
-
-  await expect(search).toHaveValue("Jonathan");
-
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get("q") === "Jonathan",
-  );
-});
-
 test("preserves consecutive search deletions", async ({ page }) => {
   await page.goto("/players?q=John");
 
@@ -232,4 +214,33 @@ test("preserves cursor position when editing search text", async ({ page }) => {
 
   await expect(search).toHaveJSProperty("selectionStart", 4);
   await expect(search).toHaveJSProperty("selectionEnd", 4);
+});
+
+test("preserves consecutive search keystrokes and membership changes", async ({
+  page,
+}) => {
+  await page.goto("/players");
+
+  const search = page.getByRole("searchbox", {
+    name: "Search players",
+  });
+
+  const status = page.getByRole("combobox", {
+    name: "Membership status",
+  });
+
+  await expect(search).toBeEnabled();
+
+  await search.pressSequentially("Jonathan");
+  await status.selectOption("inactive");
+
+  await expect(search).toHaveValue("Jonathan");
+  await expect(status).toHaveValue("inactive");
+
+  await expect(page).toHaveURL((url) => {
+    return (
+      url.searchParams.get("q") === "Jonathan" &&
+      url.searchParams.get("status") === "inactive"
+    );
+  });
 });

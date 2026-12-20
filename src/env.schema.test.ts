@@ -18,6 +18,15 @@ describe("server environment", () => {
     expect(parseServerEnv(productionEnv).e2e).toBe(false);
   });
 
+  it("disables E2E mode when explicitly set to false", () => {
+    expect(
+      parseServerEnv({
+        ...productionEnv,
+        SICKTOWN_E2E: "false",
+      }).e2e,
+    ).toBe(false);
+  });
+
   it("allows explicit E2E mode with a valid test environment", () => {
     expect(
       parseServerEnv({
