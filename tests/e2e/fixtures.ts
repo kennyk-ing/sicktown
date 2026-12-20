@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   type APIRequestContext,
+  type BrowserContext,
   test as base,
   expect,
   type Page,
@@ -163,7 +164,10 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 
 // Establish a fresh database-backed session without exercising the
 // password authentication flow.
-export async function authenticate(page: Page, account: AccountFixture) {
+export async function authenticateContext(
+  context: BrowserContext,
+  account: AccountFixture,
+) {
   const { getTestAuth } = await import("../auth");
   const helpers = await getTestAuth();
 
@@ -171,7 +175,11 @@ export async function authenticate(page: Page, account: AccountFixture) {
     userId: account.id,
   });
 
-  await page.context().addCookies(cookies);
+  await context.addCookies(cookies);
+}
+
+export async function authenticate(page: Page, account: AccountFixture) {
+  await authenticateContext(page.context(), account);
 }
 
 export async function signInRequest(

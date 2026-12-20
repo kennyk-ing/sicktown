@@ -3,7 +3,13 @@ import { eq } from "drizzle-orm";
 import { session, user } from "#/db/auth-schema";
 import { auditLogs, players } from "#/db/schema";
 import { loadTestEnv } from "../load-env";
-import { expect, signIn, signInRequest, test } from "./fixtures";
+import {
+  authenticate,
+  authenticateContext,
+  expect,
+  signInRequest,
+  test,
+} from "./fixtures";
 import {
   replayServerFunction,
   waitForServerFunction,
@@ -14,8 +20,9 @@ test("suspends and reinstates an account without restoring revoked sessions", as
   browser,
   database,
   createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const administrator = await createAccount({ role: "admin" });
+  const administrator = await createAccountWithoutPassword({ role: "admin" });
 
   const target = await createAccount({
     role: "user",
@@ -31,8 +38,8 @@ test("suspends and reinstates an account without restoring revoked sessions", as
   const secondContext = await browser.newContext({ baseURL });
 
   try {
-    await signInRequest(firstContext.request, target);
-    await signInRequest(secondContext.request, target);
+    await authenticateContext(firstContext, target);
+    await authenticateContext(secondContext, target);
 
     const contexts = [firstContext, secondContext];
 
@@ -58,7 +65,7 @@ test("suspends and reinstates an account without restoring revoked sessions", as
         .where(eq(session.userId, target.id)),
     ).toHaveLength(2);
 
-    await signIn(page, administrator);
+    await authenticate(page, administrator);
     await page.goto("/players");
 
     await page.getByRole("link", { name: /John Smith/ }).click();
@@ -250,10 +257,11 @@ for (const suspended of [true, false]) {
   test(`enforces administrator permissions for ${action.toLowerCase()}`, async ({
     page,
     request,
+    requestFor,
     database,
-    createAccount,
+    createAccountWithoutPassword,
   }) => {
-    const administrator = await createAccount({
+    const administrator = await createAccountWithoutPassword({
       role: "admin",
       linkedPlayer: {
         firstName: "League",
@@ -261,7 +269,7 @@ for (const suspended of [true, false]) {
       },
     });
 
-    const viewer = await createAccount({
+    const viewer = await createAccountWithoutPassword({
       role: "user",
       linkedPlayer: {
         firstName: "Jane",
@@ -269,7 +277,7 @@ for (const suspended of [true, false]) {
       },
     });
 
-    const target = await createAccount({
+    const target = await createAccountWithoutPassword({
       role: "admin",
       linkedPlayer: {
         firstName: "John",
@@ -290,7 +298,7 @@ for (const suspended of [true, false]) {
       .set({ banned: !suspended })
       .where(eq(user.id, target.id));
 
-    await signIn(page, administrator);
+    await authenticate(page, administrator);
     await page.goto("/players");
 
     await page.getByRole("link", { name: /John Smith/ }).click();
@@ -381,9 +389,9 @@ for (const suspended of [true, false]) {
     expect(await database.select().from(auditLogs)).toEqual(auditBefore);
 
     // Ordinary user access.
-    await signInRequest(request, viewer);
+    const viewerRequest = await requestFor(viewer);
 
-    const forbidden = await replayServerFunction(request, original);
+    const forbidden = await replayServerFunction(viewerRequest, original);
 
     expect(forbidden.status()).toBe(403);
 
@@ -397,9 +405,12 @@ for (const suspended of [true, false]) {
       // Replay the suspension request as the target administrator.
       // Another active administrator exists, so the last administrator
       // safeguard cannot mask a failure of the self-suspension policy.
-      await signInRequest(request, target);
+      const targetRequest = await requestFor(target);
 
-      const selfSuspension = await replayServerFunction(request, original);
+      const selfSuspension = await replayServerFunction(
+        targetRequest,
+        original,
+      );
 
       expect(selfSuspension.ok()).toBe(true);
       expect(await selfSuspension.text()).toContain("protected-account");
@@ -411,7 +422,7 @@ for (const suspended of [true, false]) {
       expect(await database.select().from(auditLogs)).toEqual(auditBefore);
 
       // The rejected suspension must leave the administrator signed in.
-      const currentSession = await request.get("/api/auth/get-session");
+      const currentSession = await targetRequest.get("/api/auth/get-session");
 
       await expect(currentSession).toBeOK();
       expect(await currentSession.json()).toMatchObject({
@@ -423,9 +434,9 @@ for (const suspended of [true, false]) {
 
 test("prevents administrators from suspending themselves", async ({
   page,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const administrator = await createAccount({
+  const administrator = await createAccountWithoutPassword({
     role: "admin",
     linkedPlayer: {
       firstName: "John",
@@ -433,7 +444,7 @@ test("prevents administrators from suspending themselves", async ({
     },
   });
 
-  await signIn(page, administrator);
+  await authenticate(page, administrator);
   await page.goto("/players");
 
   await page.getByRole("link", { name: /John Smith/ }).click();
