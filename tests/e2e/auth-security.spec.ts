@@ -56,36 +56,6 @@ test("prevents users from promoting themselves to administrator", async ({
   expect(storedUser?.role).toBe("user");
 });
 
-for (const role of ["user", "admin"] as const) {
-  test(`prevents ${role} from setting elevation during ordinary sign-in`, async ({
-    request,
-    database,
-    createAccount,
-  }) => {
-    const account = await createAccount({ role });
-
-    // Simulate a client attempting to grant itself elevation
-    // by including a server-controlled field during ordinary sign-in.
-    const response = await request.post("/api/auth/sign-in/email", {
-      headers,
-      data: {
-        email: account.email,
-        password: account.password,
-        leagueAdminElevated: true,
-      },
-    });
-
-    await expect(response).toBeOK();
-
-    const [storedSession] = await database
-      .select()
-      .from(session)
-      .where(eq(session.userId, account.id));
-
-    expect(storedSession.leagueAdminElevated).toBe(false);
-  });
-}
-
 test("prevents administrators from changing account roles", async ({
   page,
   database,

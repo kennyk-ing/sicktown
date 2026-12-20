@@ -52,22 +52,14 @@ describe("getCurrentSession", () => {
     });
   });
 
-  it("preserves assigned roles without elevation", async () => {
+  it("returns an authenticated session with parsed roles", async () => {
     const user = {
       id: "user-id",
       role: "admin,tournamentDirector",
       banned: false,
     };
 
-    const session = {
-      id: "session-id",
-      leagueAdminElevated: false,
-    };
-
-    const assignedRoles = {
-      siteAdmin: true,
-      leagueRole: "tournamentDirector",
-    };
+    const session = { id: "session-id" };
 
     getSession.mockResolvedValueOnce({ user, session });
 
@@ -75,68 +67,10 @@ describe("getCurrentSession", () => {
       status: "authenticated",
       user,
       session,
-      assignedRoles,
-      roles: assignedRoles,
-      leagueAdminElevated: false,
-    });
-  });
-
-  it("elevates a site admin without changing assigned roles", async () => {
-    const user = {
-      id: "user-id",
-      role: "admin,tournamentDirector",
-      banned: false,
-    };
-
-    const session = {
-      id: "session-id",
-      leagueAdminElevated: true,
-    };
-
-    getSession.mockResolvedValueOnce({ user, session });
-
-    expect(await getCurrentSession()).toEqual({
-      status: "authenticated",
-      user,
-      session,
-      assignedRoles: {
+      roles: {
         siteAdmin: true,
         leagueRole: "tournamentDirector",
       },
-      roles: {
-        siteAdmin: true,
-        leagueRole: "leagueAdmin",
-      },
-      leagueAdminElevated: true,
-    });
-  });
-
-  it("ignores elevation without site administrator status", async () => {
-    const user = {
-      id: "user-id",
-      role: "scorekeeper",
-      banned: false,
-    };
-
-    const session = {
-      id: "session-id",
-      leagueAdminElevated: true,
-    };
-
-    const assignedRoles = {
-      siteAdmin: false,
-      leagueRole: "scorekeeper",
-    };
-
-    getSession.mockResolvedValueOnce({ user, session });
-
-    expect(await getCurrentSession()).toEqual({
-      status: "authenticated",
-      user,
-      session,
-      assignedRoles,
-      roles: assignedRoles,
-      leagueAdminElevated: false,
     });
   });
 });

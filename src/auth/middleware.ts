@@ -17,16 +17,10 @@ export const requireAuth = createMiddleware({ type: "function" }).server(
       throw new Error("Forbidden");
     }
 
-    const { user, session, assignedRoles, roles, leagueAdminElevated } = result;
+    const { user, roles } = result;
 
     return next({
-      context: {
-        user,
-        sessionId: session.id,
-        assignedRoles,
-        roles,
-        leagueAdminElevated,
-      },
+      context: { user, roles },
     });
   },
 );

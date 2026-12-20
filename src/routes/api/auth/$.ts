@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { auth } from "#/auth/auth.server";
-import { elevatedSignIn } from "#/auth/elevated-sign-in.server";
 
 const allowedEndpoints = new Set([
   "GET /api/auth/get-session",
@@ -10,10 +9,6 @@ const allowedEndpoints = new Set([
 
 function handleAuthRequest(request: Request) {
   const { pathname } = new URL(request.url);
-
-  if (request.method === "POST" && pathname === "/api/auth/sign-in/elevated") {
-    return elevatedSignIn(request);
-  }
 
   if (!allowedEndpoints.has(`${request.method} ${pathname}`)) {
     return new Response("Not Found", { status: 404 });

@@ -9,7 +9,6 @@ const statements = {
   ...defaultStatements,
   player: ["create", "update"],
   account: ["view"],
-  elevation: ["toggle"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -25,17 +24,12 @@ const adminPermissions = {
   session: ["revoke"],
 } as const;
 
-const siteAdminPermissions = {
-  ...adminPermissions,
-  elevation: ["toggle"],
-} as const;
-
 export const roles = {
   user: ac.newRole({}),
   scorekeeper: ac.newRole({}),
   tournamentDirector: ac.newRole(directorPermissions),
   leagueAdmin: ac.newRole(adminPermissions),
-  admin: ac.newRole(siteAdminPermissions),
+  admin: ac.newRole(adminPermissions),
 };
 
 export type Permission = RoleAuthorizeRequest<typeof statements>;
