@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { user } from "#/db/auth-schema";
+import { session, user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
 
 async function createUser(role: string, banned = false) {
@@ -13,6 +13,19 @@ async function createUser(role: string, banned = false) {
     email: `${id}@example.test`,
     role,
     banned,
+  });
+
+  return id;
+}
+
+async function createSession(userId: string) {
+  const id = randomUUID();
+
+  await db.insert(session).values({
+    id,
+    userId,
+    token: randomUUID(),
+    expiresAt: new Date(Date.now() + 86_400_000),
   });
 
   return id;
@@ -32,6 +45,7 @@ describe("last active administrator protection", () => {
 
   it("prevents demotion of the last active administrator", async () => {
     const id = await createUser("admin");
+    const sessionId = await createSession(id);
 
     await expect(
       db.$client.query('UPDATE "user" SET role = $1 WHERE id = $2', [
@@ -42,6 +56,15 @@ describe("last active administrator protection", () => {
       code: "23001",
       constraint: "last_active_admin",
     });
+
+    // A rejected role change must leave the administrator signed in.
+    const sessions = await db
+      .select()
+      .from(session)
+      .where(eq(session.userId, id));
+
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].id).toBe(sessionId);
   });
 
   it("prevents deletion of the last active administrator", async () => {
@@ -200,5 +223,67 @@ describe("account role constraints", () => {
       code: "23502",
       column: "role",
     });
+  });
+});
+
+describe("session revocation on role changes", () => {
+  it.each([
+    ["user", "admin"],
+    ["admin", "user"],
+    ["scorekeeper", "tournamentDirector"],
+    ["tournamentDirector", "scorekeeper"],
+  ])("revokes all sessions when changing from %s to %s", async (from, to) => {
+    // Ensure demotion is permitted by the last administrator safeguard.
+    await createUser("admin");
+
+    const userId = await createUser(from);
+
+    await createSession(userId);
+    await createSession(userId);
+
+    await db.update(user).set({ role: to }).where(eq(user.id, userId));
+
+    const sessions = await db
+      .select()
+      .from(session)
+      .where(eq(session.userId, userId));
+
+    expect(sessions).toHaveLength(0);
+  });
+
+  it("preserves other users' sessions", async () => {
+    const userId = await createUser("user");
+    const otherUserId = await createUser("user");
+
+    await createSession(userId);
+    const otherSessionId = await createSession(otherUserId);
+
+    await db.update(user).set({ role: "admin" }).where(eq(user.id, userId));
+
+    const sessions = await db
+      .select()
+      .from(session)
+      .where(eq(session.userId, otherUserId));
+
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].id).toBe(otherSessionId);
+  });
+
+  it("preserves sessions when the role is unchanged", async () => {
+    const userId = await createUser("scorekeeper");
+    const sessionId = await createSession(userId);
+
+    await db
+      .update(user)
+      .set({ role: "scorekeeper" })
+      .where(eq(user.id, userId));
+
+    const sessions = await db
+      .select()
+      .from(session)
+      .where(eq(session.userId, userId));
+
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].id).toBe(sessionId);
   });
 });
