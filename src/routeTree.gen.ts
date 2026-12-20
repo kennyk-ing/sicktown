@@ -20,6 +20,7 @@ import { Route as AppRulesetsIndexRouteImport } from './routes/_app/rulesets/ind
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AppPlayersPlayerIdIndexRouteImport } from './routes/_app/players/$playerId/index'
 import { Route as AppPlayersPlayerIdEditRouteImport } from './routes/_app/players/$playerId/edit'
+import { Route as AppRulesetsRulesetIdIndexRouteImport } from './routes/_app/rulesets/$rulesetId/index'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -75,6 +76,12 @@ const AppPlayersPlayerIdEditRoute = AppPlayersPlayerIdEditRouteImport.update({
   path: '/players/$playerId/edit',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppRulesetsRulesetIdIndexRoute =
+  AppRulesetsRulesetIdIndexRouteImport.update({
+    id: '/$rulesetId/',
+    path: '/$rulesetId/',
+    getParentRoute: () => AppRulesetsRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/rulesets/': typeof AppRulesetsIndexRoute
   '/players/$playerId/edit': typeof AppPlayersPlayerIdEditRoute
   '/players/$playerId/': typeof AppPlayersPlayerIdIndexRoute
+  '/rulesets/$rulesetId/': typeof AppRulesetsRulesetIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/access-denied': typeof AccessDeniedRoute
@@ -98,6 +106,7 @@ export interface FileRoutesByTo {
   '/rulesets': typeof AppRulesetsIndexRoute
   '/players/$playerId/edit': typeof AppPlayersPlayerIdEditRoute
   '/players/$playerId': typeof AppPlayersPlayerIdIndexRoute
+  '/rulesets/$rulesetId': typeof AppRulesetsRulesetIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -112,6 +121,7 @@ export interface FileRoutesById {
   '/_app/rulesets/': typeof AppRulesetsIndexRoute
   '/_app/players/$playerId/edit': typeof AppPlayersPlayerIdEditRoute
   '/_app/players/$playerId/': typeof AppPlayersPlayerIdIndexRoute
+  '/_app/rulesets/$rulesetId/': typeof AppRulesetsRulesetIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -126,6 +136,7 @@ export interface FileRouteTypes {
     | '/rulesets/'
     | '/players/$playerId/edit'
     | '/players/$playerId/'
+    | '/rulesets/$rulesetId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/access-denied'
@@ -137,6 +148,7 @@ export interface FileRouteTypes {
     | '/rulesets'
     | '/players/$playerId/edit'
     | '/players/$playerId'
+    | '/rulesets/$rulesetId'
   id:
     | '__root__'
     | '/_app'
@@ -150,6 +162,7 @@ export interface FileRouteTypes {
     | '/_app/rulesets/'
     | '/_app/players/$playerId/edit'
     | '/_app/players/$playerId/'
+    | '/_app/rulesets/$rulesetId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -238,15 +251,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPlayersPlayerIdEditRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/rulesets/$rulesetId/': {
+      id: '/_app/rulesets/$rulesetId/'
+      path: '/$rulesetId'
+      fullPath: '/rulesets/$rulesetId/'
+      preLoaderRoute: typeof AppRulesetsRulesetIdIndexRouteImport
+      parentRoute: typeof AppRulesetsRouteRoute
+    }
   }
 }
 
 interface AppRulesetsRouteRouteChildren {
   AppRulesetsIndexRoute: typeof AppRulesetsIndexRoute
+  AppRulesetsRulesetIdIndexRoute: typeof AppRulesetsRulesetIdIndexRoute
 }
 
 const AppRulesetsRouteRouteChildren: AppRulesetsRouteRouteChildren = {
   AppRulesetsIndexRoute: AppRulesetsIndexRoute,
+  AppRulesetsRulesetIdIndexRoute: AppRulesetsRulesetIdIndexRoute,
 }
 
 const AppRulesetsRouteRouteWithChildren =

@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { BookOpenIcon } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { BookOpenIcon, ChevronRightIcon } from "lucide-react";
 import {
   Empty,
   EmptyDescription,
@@ -32,7 +32,11 @@ function RouteComponent() {
         <ul role="list" className="divide-y overflow-hidden rounded-lg border">
           {rulesets.map((ruleset) => (
             <li key={ruleset.id}>
-              <div className="flex min-h-14 items-center gap-4 px-4 py-3">
+              <Link
+                to="/rulesets/$rulesetId"
+                params={{ rulesetId: ruleset.id }}
+                className="flex min-h-14 items-center gap-4 px-4 py-3 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              >
                 <div className="min-w-0 flex-1">
                   <p className="wrap-break-word font-medium">{ruleset.name}</p>
                   {ruleset.description && (
@@ -48,7 +52,12 @@ function RouteComponent() {
                   {ruleset.retiredAt && <span>Retired</span>}
                   <span>{ruleset.lockedAt ? "Locked" : "Unlocked"}</span>
                 </div>
-              </div>
+
+                <ChevronRightIcon
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+              </Link>
             </li>
           ))}
         </ul>
