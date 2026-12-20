@@ -9,6 +9,7 @@ import {
 import { user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
 import { players } from "#/db/schema";
+import { tryRecordAuditLog } from "#/features/audit/service.server";
 import type { SetPlayerAccountSuspendedInput } from "./schemas";
 
 export async function findPlayerAccount(playerId: string) {
@@ -27,11 +28,11 @@ export async function findPlayerAccount(playerId: string) {
 }
 
 export async function setPlayerAccountSuspended(
-  { playerId, suspended }: SetPlayerAccountSuspendedInput,
+  input: SetPlayerAccountSuspendedInput,
   actor: Account,
   headers: Headers,
 ) {
-  const account = await findPlayerAccount(playerId);
+  const account = await findPlayerAccount(input.playerId);
 
   if (!account) {
     return { status: "account-not-found" } as const;
@@ -41,11 +42,12 @@ export async function setPlayerAccountSuspended(
     return { status: "protected-account" } as const;
   }
 
-  if (suspended) {
+  if (input.suspended) {
     try {
       await auth.api.banUser({
         body: {
           userId: account.id,
+          banReason: input.reason,
         },
         headers,
       });
@@ -62,12 +64,25 @@ export async function setPlayerAccountSuspended(
 
       throw error;
     }
+
+    await tryRecordAuditLog({
+      actorId: actor.id,
+      targetId: account.id,
+      action: "accountSuspended",
+      reason: input.reason,
+    });
   } else {
     await auth.api.unbanUser({
       body: {
         userId: account.id,
       },
       headers,
+    });
+
+    await tryRecordAuditLog({
+      actorId: actor.id,
+      targetId: account.id,
+      action: "accountRestored",
     });
   }
 

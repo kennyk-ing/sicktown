@@ -1,5 +1,5 @@
 import { useHydrated } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -22,7 +22,8 @@ type ConfirmDialogProps = {
   pendingLabel: string;
   successMessage: string;
   destructive?: boolean;
-  onConfirm: () => Promise<ConfirmResult>;
+  children?: ReactNode;
+  onConfirm: (data: FormData) => Promise<ConfirmResult>;
 };
 
 export function ConfirmDialog({
@@ -31,6 +32,7 @@ export function ConfirmDialog({
   pendingLabel,
   successMessage,
   destructive = false,
+  children,
   onConfirm,
 }: ConfirmDialogProps) {
   const hydrated = useHydrated();
@@ -39,12 +41,12 @@ export function ConfirmDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  async function handleConfirm() {
+  async function handleConfirm(data: FormData) {
     setIsSubmitting(true);
     setSubmitError(null);
 
     try {
-      const result = await onConfirm();
+      const result = await onConfirm(data);
 
       if (!result.success) {
         setSubmitError(result.error);
@@ -88,36 +90,46 @@ export function ConfirmDialog({
       >
         {action}
       </AlertDialogTrigger>
-
       <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{action}?</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleConfirm(new FormData(event.currentTarget));
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>{action}?</AlertDialogTitle>
+            <AlertDialogDescription>{description}</AlertDialogDescription>
+          </AlertDialogHeader>
 
-        {submitError && (
-          <p role="alert" className="text-sm text-destructive">
-            {submitError}
-          </p>
-        )}
+          {children}
 
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isSubmitting}>Cancel</AlertDialogCancel>
+          {submitError && (
+            <p role="alert" className="text-sm text-destructive">
+              {submitError}
+            </p>
+          )}
 
-          <Button
-            type="button"
-            variant={destructive ? "destructive" : "default"}
-            disabled={isSubmitting}
-            onClick={handleConfirm}
-          >
-            {isSubmitting && (
-              <Spinner aria-hidden="true" data-icon="inline-start" />
-            )}
+          <AlertDialogFooter>
+            <AlertDialogCancel type="button" disabled={isSubmitting}>
+              Cancel
+            </AlertDialogCancel>
 
-            {isSubmitting ? pendingLabel : action}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
+            <Button
+              type="submit"
+              variant={destructive ? "destructive" : "default"}
+              disabled={isSubmitting}
+            >
+              {isSubmitting && (
+                <Spinner aria-hidden="true" data-icon="inline-start" />
+              )}
+
+              {isSubmitting ? pendingLabel : action}
+            </Button>
+          </AlertDialogFooter>
+        </form>
+      </AlertDialogContent>{" "}
     </AlertDialog>
   );
 }

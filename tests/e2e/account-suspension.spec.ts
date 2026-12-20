@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { eq } from "drizzle-orm";
 import { session, user } from "#/db/auth-schema";
-import { players } from "#/db/schema";
+import { auditLogs, players } from "#/db/schema";
 import { loadTestEnv } from "../load-env";
 import { expect, signIn, signInRequest, test } from "./fixtures";
 import {
@@ -87,7 +87,18 @@ test("suspends and reinstates an account without restoring revoked sessions", as
     // Suspend the account.
     await main.getByRole("button", { name: "Suspend account" }).click();
 
-    await dialog.getByRole("button", { name: "Suspend account" }).click();
+    const reason = dialog.getByLabel("Reason for suspension");
+    const confirm = dialog.getByRole("button", { name: "Suspend account" });
+
+    // Whitespace satisfies the browser's required attribute,
+    // but must fail our application validation.
+    await reason.fill("   ");
+    await confirm.click();
+
+    await expect(dialog.getByRole("alert")).toHaveText("A reason is required");
+
+    await reason.fill("Compromised account");
+    await confirm.click();
 
     await expect(dialog).toBeHidden();
 
@@ -102,7 +113,18 @@ test("suspends and reinstates an account without restoring revoked sessions", as
 
     expect(suspendedAccount).toMatchObject({
       banned: true,
+      banReason: "Compromised account",
       banExpires: null,
+    });
+
+    const suspensionEntries = await database.select().from(auditLogs);
+
+    expect(suspensionEntries).toHaveLength(1);
+    expect(suspensionEntries[0]).toMatchObject({
+      actorId: administrator.id,
+      targetId: target.id,
+      action: "accountSuspended",
+      reason: "Compromised account",
     });
 
     // Suspension must revoke every existing session.
@@ -145,6 +167,10 @@ test("suspends and reinstates an account without restoring revoked sessions", as
     // Reinstate the account.
     await main.getByRole("button", { name: "Reinstate account" }).click();
 
+    await expect(dialog).toBeVisible();
+
+    await expect(dialog.getByLabel("Reason for suspension")).toHaveCount(0);
+
     await dialog.getByRole("button", { name: "Reinstate account" }).click();
 
     await expect(dialog).toBeHidden();
@@ -158,8 +184,24 @@ test("suspends and reinstates an account without restoring revoked sessions", as
 
     expect(reinstatedAccount).toMatchObject({
       banned: false,
+      banReason: null,
       banExpires: null,
     });
+
+    const entries = await database.select().from(auditLogs);
+
+    expect(entries).toHaveLength(2);
+    expect(entries).toEqual(
+      expect.arrayContaining([
+        suspensionEntries[0],
+        expect.objectContaining({
+          actorId: administrator.id,
+          targetId: target.id,
+          action: "accountRestored",
+          reason: null,
+        }),
+      ]),
+    );
 
     // Reinstatement must not restore previously revoked sessions.
     for (const [index, context] of contexts.entries()) {
@@ -253,6 +295,13 @@ for (const suspended of [true, false]) {
 
     await page.getByRole("button", { name: action }).click();
 
+    if (suspended) {
+      await page
+        .getByRole("alertdialog")
+        .getByLabel("Reason for suspension")
+        .fill("Compromised account");
+    }
+
     const mutation = waitForServerFunction(
       page,
       "POST",
@@ -283,6 +332,11 @@ for (const suspended of [true, false]) {
 
     const original = response.request();
 
+    // Only the administrator's successful action should be recorded.
+    const auditBefore = await database.select().from(auditLogs);
+
+    expect(auditBefore).toHaveLength(1);
+
     const [before] = await database
       .select()
       .from(user)
@@ -297,6 +351,8 @@ for (const suspended of [true, false]) {
       await database.select().from(user).where(eq(user.id, target.id)),
     ).toEqual([before]);
 
+    expect(await database.select().from(auditLogs)).toEqual(auditBefore);
+
     // Ordinary user access.
     await signInRequest(request, viewer);
 
@@ -307,6 +363,8 @@ for (const suspended of [true, false]) {
     expect(
       await database.select().from(user).where(eq(user.id, target.id)),
     ).toEqual([before]);
+
+    expect(await database.select().from(auditLogs)).toEqual(auditBefore);
   });
 }
 

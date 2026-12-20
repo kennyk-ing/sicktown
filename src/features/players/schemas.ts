@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Player as DbPlayer } from "#/db/schema";
+import { auditReasonSchema } from "#/features/audit/schemas";
 import { idSchema } from "#/lib/validation";
 
 export const playerSchema = z.toZod<Omit<DbPlayer, "userId">>()(
@@ -28,10 +29,21 @@ export const updatePlayerSchema = playerSchema.pick({
 });
 export type UpdatePlayerInput = z.infer<typeof updatePlayerSchema>;
 
-export const setPlayerAccountSuspendedSchema = z.object({
-  playerId: idSchema,
-  suspended: z.boolean(),
-});
+export const setPlayerAccountSuspendedSchema = z.discriminatedUnion(
+  "suspended",
+  [
+    z.object({
+      playerId: idSchema,
+      suspended: z.literal(true),
+      reason: auditReasonSchema,
+    }),
+    z.object({
+      playerId: idSchema,
+      suspended: z.literal(false),
+    }),
+  ],
+);
+
 export type SetPlayerAccountSuspendedInput = z.infer<
   typeof setPlayerAccountSuspendedSchema
 >;

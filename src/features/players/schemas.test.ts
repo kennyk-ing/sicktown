@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createPlayerSchema, updatePlayerSchema } from "./schemas";
+import {
+  createPlayerSchema,
+  setPlayerAccountSuspendedSchema,
+  updatePlayerSchema,
+} from "./schemas";
 
 describe("createPlayerSchema", () => {
   it("accepts valid player names", () => {
@@ -94,5 +98,37 @@ describe("updatePlayerSchema", () => {
     });
 
     expect(result.success).toBe(false);
+  });
+});
+
+describe("setPlayerAccountSuspendedSchema", () => {
+  const playerId = "01900000-0000-7000-8000-000000000001";
+
+  it("accepts suspension with a reason", () => {
+    const input = {
+      playerId,
+      suspended: true,
+      reason: "Compromised account",
+    };
+
+    expect(setPlayerAccountSuspendedSchema.parse(input)).toEqual(input);
+  });
+
+  it("rejects suspension without a reason", () => {
+    const result = setPlayerAccountSuspendedSchema.safeParse({
+      playerId,
+      suspended: true,
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts reinstatement without a reason", () => {
+    const input = {
+      playerId,
+      suspended: false,
+    };
+
+    expect(setPlayerAccountSuspendedSchema.parse(input)).toEqual(input);
   });
 });
