@@ -1,7 +1,13 @@
 import { eq } from "drizzle-orm";
 import { session, user } from "#/db/auth-schema";
 import { loadTestEnv } from "../load-env";
-import { expect, signIn, signInRequest, test } from "./fixtures";
+import {
+  authenticate,
+  authenticateContext,
+  expect,
+  signInRequest,
+  test,
+} from "./fixtures";
 import {
   replayServerFunction,
   waitForServerFunction,
@@ -10,11 +16,12 @@ import {
 for (const targetRole of ["user", "admin"] as const) {
   test(`allows an administrator to revoke all sessions for another ${targetRole} without suspending the account`, async ({
     page,
-    browser,
     database,
     createAccount,
+    createAccountWithoutPassword,
+    requestFor,
   }) => {
-    const administrator = await createAccount({
+    const administrator = await createAccountWithoutPassword({
       role: "admin",
       linkedPlayer: {
         firstName: "Jane",
@@ -30,107 +37,133 @@ for (const targetRole of ["user", "admin"] as const) {
       },
     });
 
-    const baseURL = loadTestEnv().BETTER_AUTH_URL;
+    const firstRequest = await requestFor(target);
+    const secondRequest = await requestFor(target);
+    const requests = [firstRequest, secondRequest];
 
-    const firstContext = await browser.newContext({ baseURL });
-    const secondContext = await browser.newContext({ baseURL });
+    // Both independent sessions must authenticate before revocation.
+    const sessionIds = [];
 
-    try {
-      const contexts = [firstContext, secondContext];
-
-      // Establish two independent authenticated sessions.
-      for (const context of contexts) {
-        await signInRequest(context.request, target);
-      }
-
-      expect(
-        await database
-          .select()
-          .from(session)
-          .where(eq(session.userId, target.id)),
-      ).toHaveLength(2);
-
-      await signIn(page, administrator);
-      await page.goto("/players");
-
-      await page.getByRole("link", { name: /John Smith/ }).click();
-
-      const main = page.getByRole("main");
-      const dialog = page.getByRole("alertdialog");
-
-      // Canceling must preserve existing sessions.
-      await main.getByRole("button", { name: "Revoke sessions" }).click();
-
-      await dialog.getByRole("button", { name: "Cancel" }).click();
-
-      await expect(dialog).toBeHidden();
-
-      expect(
-        await database
-          .select()
-          .from(session)
-          .where(eq(session.userId, target.id)),
-      ).toHaveLength(2);
-
-      // Revoke all sessions.
-      await main.getByRole("button", { name: "Revoke sessions" }).click();
-
-      await dialog.getByRole("button", { name: "Revoke sessions" }).click();
-
-      await expect(dialog).toBeHidden();
-
-      await expect(
-        page.getByText("All sessions revoked", { exact: true }),
-      ).toBeVisible();
-
-      expect(
-        await database
-          .select()
-          .from(session)
-          .where(eq(session.userId, target.id)),
-      ).toHaveLength(0);
-
-      // Existing session cookies must no longer authenticate.
-      for (const context of contexts) {
-        const response = await context.request.get("/api/auth/get-session");
-
-        await expect(response).toBeOK();
-        expect(await response.json()).toBeNull();
-      }
-
-      // The account must remain enabled.
-      const [account] = await database
-        .select()
-        .from(user)
-        .where(eq(user.id, target.id));
-
-      expect(account.banned).toBe(false);
-
-      // The user must be able to sign in again immediately.
-      await signInRequest(firstContext.request, target);
-
-      const response = await firstContext.request.get("/api/auth/get-session");
+    for (const request of requests) {
+      const response = await request.get("/api/auth/get-session");
 
       await expect(response).toBeOK();
 
-      expect(await response.json()).toMatchObject({
+      const active = await response.json();
+
+      expect(active).toMatchObject({
         user: { id: target.id },
+        session: { id: expect.any(String) },
       });
-    } finally {
-      await firstContext.close();
-      await secondContext.close();
+
+      sessionIds.push(active.session.id);
     }
+
+    expect(sessionIds[0]).not.toBe(sessionIds[1]);
+
+    const originalSessions = await database
+      .select({ id: session.id })
+      .from(session)
+      .where(eq(session.userId, target.id))
+      .orderBy(session.id);
+
+    expect(originalSessions).toHaveLength(2);
+
+    await authenticate(page, administrator);
+    await page.goto("/players");
+
+    await page.getByRole("link", { name: /John Smith/ }).click();
+
+    const main = page.getByRole("main");
+    const dialog = page.getByRole("alertdialog");
+
+    // Canceling must preserve the original sessions.
+    await main.getByRole("button", { name: "Revoke sessions" }).click();
+
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+
+    await expect(dialog).toBeHidden();
+
+    expect(
+      await database
+        .select({ id: session.id })
+        .from(session)
+        .where(eq(session.userId, target.id))
+        .orderBy(session.id),
+    ).toEqual(originalSessions);
+
+    // Revoke all sessions.
+    await main.getByRole("button", { name: "Revoke sessions" }).click();
+
+    await dialog.getByRole("button", { name: "Revoke sessions" }).click();
+
+    await expect(dialog).toBeHidden();
+
+    await expect(
+      page.getByText("All sessions revoked", { exact: true }),
+    ).toBeVisible();
+
+    expect(
+      await database
+        .select()
+        .from(session)
+        .where(eq(session.userId, target.id)),
+    ).toHaveLength(0);
+
+    // Existing session cookies must no longer authenticate.
+    for (const request of requests) {
+      const response = await request.get("/api/auth/get-session");
+
+      await expect(response).toBeOK();
+      expect(await response.json()).toBeNull();
+    }
+
+    // Revocation must leave the acting administrator signed in.
+    const administratorSession = await page.request.get(
+      "/api/auth/get-session",
+    );
+
+    await expect(administratorSession).toBeOK();
+
+    expect(await administratorSession.json()).toMatchObject({
+      user: { id: administrator.id },
+    });
+
+    // The account must remain enabled.
+    const [account] = await database
+      .select()
+      .from(user)
+      .where(eq(user.id, target.id));
+
+    expect(account.banned).toBe(false);
+
+    // Existing credentials must still allow a fresh sign-in.
+    await signInRequest(firstRequest, target);
+
+    const response = await firstRequest.get("/api/auth/get-session");
+
+    await expect(response).toBeOK();
+
+    const restored = await response.json();
+
+    expect(restored).toMatchObject({
+      user: { id: target.id },
+      session: { id: expect.any(String) },
+    });
+
+    expect(sessionIds).not.toContain(restored.session.id);
   });
 }
 
 test("enforces session revocation permissions on the server", async ({
   page,
   request,
+  requestFor,
   browser,
   database,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const administrator = await createAccount({
+  const administrator = await createAccountWithoutPassword({
     role: "admin",
     linkedPlayer: {
       firstName: "League",
@@ -138,7 +171,7 @@ test("enforces session revocation permissions on the server", async ({
     },
   });
 
-  const viewer = await createAccount({
+  const viewer = await createAccountWithoutPassword({
     role: "user",
     linkedPlayer: {
       firstName: "Jane",
@@ -146,7 +179,7 @@ test("enforces session revocation permissions on the server", async ({
     },
   });
 
-  const target = await createAccount({
+  const target = await createAccountWithoutPassword({
     role: "admin",
     linkedPlayer: {
       firstName: "John",
@@ -159,7 +192,7 @@ test("enforces session revocation permissions on the server", async ({
   });
 
   try {
-    await signIn(page, administrator);
+    await authenticate(page, administrator);
     await page.goto("/players");
 
     await page.getByRole("link", { name: /John Smith/ }).click();
@@ -183,7 +216,7 @@ test("enforces session revocation permissions on the server", async ({
     const original = response.request();
 
     // Establish a session that rejected requests must preserve.
-    await signInRequest(targetContext.request, target);
+    await authenticateContext(targetContext, target);
 
     const before = await database
       .select()
@@ -198,14 +231,14 @@ test("enforces session revocation permissions on the server", async ({
     expect(anonymous.status()).toBe(401);
 
     // Ordinary user access.
-    await signInRequest(request, viewer);
+    const viewerRequest = await requestFor(viewer);
 
-    const forbidden = await replayServerFunction(request, original);
+    const forbidden = await replayServerFunction(viewerRequest, original);
 
     expect(forbidden.status()).toBe(403);
 
-    // Replay the request as the target. Administrators cannot
-    // revoke their own sessions through administrative controls.
+    // Administrators cannot revoke their own sessions through
+    // administrative controls.
     const selfRevocation = await replayServerFunction(
       targetContext.request,
       original,
