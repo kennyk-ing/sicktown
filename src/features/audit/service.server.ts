@@ -1,19 +1,27 @@
-import type { db } from "#/db/index.server";
+import { db } from "#/db/index.server";
 import { auditLogs } from "#/db/schema";
 import { type AuditEntry, auditEntrySchema } from "./schemas";
 
-// In db.transaction(async (tx) => { ... }), extract the type of
-// the callback first, then extract the type of its tx parameter.
-type TransactionCallback = Parameters<typeof db.transaction>[0];
-type Transaction = Parameters<TransactionCallback>[0];
-
-// Accept the existing transaction so a failed audit entry also
-// undoes the administrative change that triggered it.
 export async function recordAuditLog(
-  tx: Transaction,
   entry: AuditEntry,
+  database: Pick<typeof db, "insert"> = db,
 ): Promise<void> {
   const validated = auditEntrySchema.parse(entry);
 
-  await tx.insert(auditLogs).values(validated);
+  await database.insert(auditLogs).values(validated);
+}
+
+export async function tryRecordAuditLog(entry: AuditEntry): Promise<void> {
+  try {
+    await recordAuditLog(entry);
+  } catch {
+    // The administrative action has already succeeded. Reporting
+    // failure to the caller could cause them to repeat the action.
+    // Database errors may contain sensitive values from the query.
+    console.error("Failed to record administrative audit entry", {
+      action: entry.action,
+      actorId: entry.actorId,
+      targetId: entry.targetId,
+    });
+  }
 }
