@@ -19,6 +19,9 @@ type PlayerFixture = Pick<
 type AccountFixture = {
   id: string;
   email: string;
+};
+
+type AccountWithPassword = AccountFixture & {
   password: string;
 };
 
@@ -30,12 +33,46 @@ type AccountOptions = {
 type Fixtures = {
   database: typeof db;
   seedPlayers: (records: PlayerFixture[]) => Promise<void>;
-  createAccount: (options: AccountOptions) => Promise<AccountFixture>;
+  createAccount: (options: AccountOptions) => Promise<AccountWithPassword>;
+  createAccountWithoutPassword: (
+    options: AccountOptions,
+  ) => Promise<AccountFixture>;
 };
 
 type WorkerFixtures = {
   testDb: typeof db;
 };
+
+async function createTestAccount(
+  database: typeof db,
+  { role, linkedPlayer }: AccountOptions,
+  password?: string,
+): Promise<AccountFixture> {
+  const { auth } = await import("#/auth/auth.server");
+
+  const email = `${randomUUID()}@example.test`;
+
+  const result = await auth.api.createUser({
+    body: {
+      name: "Test User",
+      email,
+      password,
+      role,
+    },
+  });
+
+  if (linkedPlayer) {
+    await database.insert(players).values({
+      ...linkedPlayer,
+      userId: result.user.id,
+    });
+  }
+
+  return {
+    id: result.user.id,
+    email,
+  };
+}
 
 export const test = base.extend<Fixtures, WorkerFixtures>({
   testDb: [
@@ -76,40 +113,35 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   },
 
   createAccount: async ({ database }, use) => {
-    const { auth } = await import("#/auth/auth.server");
-
-    await use(async ({ role, linkedPlayer }) => {
-      const email = `${randomUUID()}@example.test`;
+    await use(async (options) => {
       const password = "Sicktown-test-password-123!";
+      const account = await createTestAccount(database, options, password);
 
-      const result = await auth.api.createUser({
-        body: {
-          name: "Test User",
-          email,
-          password,
-          role,
-        },
-      });
-
-      if (linkedPlayer) {
-        await database.insert(players).values({
-          ...linkedPlayer,
-          userId: result.user.id,
-        });
-      }
-
-      return {
-        id: result.user.id,
-        email,
-        password,
-      };
+      return { ...account, password };
     });
+  },
+
+  createAccountWithoutPassword: async ({ database }, use) => {
+    await use((options) => createTestAccount(database, options));
   },
 });
 
+// Establish a fresh database-backed session without exercising the
+// password authentication flow.
+export async function authenticate(page: Page, account: AccountFixture) {
+  const { getTestAuth } = await import("../auth");
+  const helpers = await getTestAuth();
+
+  const cookies = await helpers.getCookies({
+    userId: account.id,
+  });
+
+  await page.context().addCookies(cookies);
+}
+
 export async function signInRequest(
   request: APIRequestContext,
-  account: AccountFixture,
+  account: AccountWithPassword,
 ) {
   const response = await request.post("/api/auth/sign-in/email", {
     headers: {
@@ -124,7 +156,7 @@ export async function signInRequest(
   await expect(response).toBeOK();
 }
 
-export async function signIn(page: Page, account: AccountFixture) {
+export async function signIn(page: Page, account: AccountWithPassword) {
   await signInRequest(page.request, account);
 }
 
