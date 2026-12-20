@@ -19,12 +19,12 @@ test("suspends and reinstates an account without restoring revoked sessions", as
   page,
   browser,
   database,
+  createAccountWithPassword,
   createAccount,
-  createAccountWithoutPassword,
 }) => {
-  const administrator = await createAccountWithoutPassword({ role: "admin" });
+  const administrator = await createAccount({ role: "admin" });
 
-  const target = await createAccount({
+  const target = await createAccountWithPassword({
     role: "user",
     linkedPlayer: {
       firstName: "John",
@@ -259,9 +259,9 @@ for (const suspended of [true, false]) {
     request,
     requestFor,
     database,
-    createAccountWithoutPassword,
+    createAccount,
   }) => {
-    const administrator = await createAccountWithoutPassword({
+    const administrator = await createAccount({
       role: "admin",
       linkedPlayer: {
         firstName: "League",
@@ -269,7 +269,7 @@ for (const suspended of [true, false]) {
       },
     });
 
-    const viewer = await createAccountWithoutPassword({
+    const viewer = await createAccount({
       role: "user",
       linkedPlayer: {
         firstName: "Jane",
@@ -277,7 +277,7 @@ for (const suspended of [true, false]) {
       },
     });
 
-    const target = await createAccountWithoutPassword({
+    const target = await createAccount({
       role: "admin",
       linkedPlayer: {
         firstName: "John",
@@ -434,9 +434,9 @@ for (const suspended of [true, false]) {
 
 test("prevents administrators from suspending themselves", async ({
   page,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const administrator = await createAccountWithoutPassword({
+  const administrator = await createAccount({
     role: "admin",
     linkedPlayer: {
       firstName: "John",

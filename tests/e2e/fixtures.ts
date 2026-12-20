@@ -35,10 +35,10 @@ type Fixtures = {
   requestFor: (account: AccountFixture) => Promise<APIRequestContext>;
   database: typeof db;
   seedPlayers: (records: PlayerFixture[]) => Promise<void>;
-  createAccount: (options: AccountOptions) => Promise<AccountWithPassword>;
-  createAccountWithoutPassword: (
+  createAccountWithPassword: (
     options: AccountOptions,
-  ) => Promise<AccountFixture>;
+  ) => Promise<AccountWithPassword>;
+  createAccount: (options: AccountOptions) => Promise<AccountFixture>;
 };
 
 type WorkerFixtures = {
@@ -148,7 +148,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     });
   },
 
-  createAccount: async ({ database }, use) => {
+  createAccountWithPassword: async ({ database }, use) => {
     await use(async (options) => {
       const password = "Sicktown-test-password-123!";
       const account = await createTestAccount(database, options, password);
@@ -157,7 +157,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     });
   },
 
-  createAccountWithoutPassword: async ({ database }, use) => {
+  createAccount: async ({ database }, use) => {
     await use((options) => createTestAccount(database, options));
   },
 });

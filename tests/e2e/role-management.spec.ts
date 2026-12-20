@@ -11,11 +11,11 @@ test("changes an account role, revokes sessions and records the change", async (
   page,
   requestFor,
   database,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const administrator = await createAccountWithoutPassword({ role: "admin" });
+  const administrator = await createAccount({ role: "admin" });
 
-  const target = await createAccountWithoutPassword({
+  const target = await createAccount({
     role: "scorekeeper",
     linkedPlayer: {
       firstName: "John",
@@ -119,11 +119,11 @@ for (const { role, currentLabel, newLabel, warning } of [
   test(`warns before changing role from ${currentLabel} to ${newLabel}`, async ({
     page,
     database,
-    createAccountWithoutPassword,
+    createAccount,
   }) => {
-    const administrator = await createAccountWithoutPassword({ role: "admin" });
+    const administrator = await createAccount({ role: "admin" });
 
-    const target = await createAccountWithoutPassword({
+    const target = await createAccount({
       role,
       linkedPlayer: {
         firstName: "John",
@@ -181,13 +181,13 @@ for (const { role, currentLabel, newLabel, warning } of [
 test("allows an administrator to demote themselves and signs them out", async ({
   page,
   database,
+  createAccountWithPassword,
   createAccount,
-  createAccountWithoutPassword,
 }) => {
   // Another active administrator must remain after the demotion.
-  await createAccountWithoutPassword({ role: "admin" });
+  await createAccount({ role: "admin" });
 
-  const administrator = await createAccount({
+  const administrator = await createAccountWithPassword({
     role: "admin",
     linkedPlayer: {
       firstName: "John",
@@ -265,9 +265,9 @@ test("allows an administrator to demote themselves and signs them out", async ({
 test("prevents the last active administrator from demoting themselves", async ({
   page,
   database,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const administrator = await createAccountWithoutPassword({
+  const administrator = await createAccount({
     role: "admin",
     linkedPlayer: {
       firstName: "John",
@@ -315,11 +315,11 @@ test("prevents the last active administrator from demoting themselves", async ({
 test("rejects a role change when the account role has changed", async ({
   page,
   database,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const administrator = await createAccountWithoutPassword({ role: "admin" });
+  const administrator = await createAccount({ role: "admin" });
 
-  const target = await createAccountWithoutPassword({
+  const target = await createAccount({
     role: "scorekeeper",
     linkedPlayer: {
       firstName: "John",
@@ -394,12 +394,12 @@ for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
     request,
     requestFor,
     database,
-    createAccountWithoutPassword,
+    createAccount,
   }) => {
-    const administrator = await createAccountWithoutPassword({ role: "admin" });
-    const viewer = await createAccountWithoutPassword({ role });
+    const administrator = await createAccount({ role: "admin" });
+    const viewer = await createAccount({ role });
 
-    const target = await createAccountWithoutPassword({
+    const target = await createAccount({
       role: "user",
       linkedPlayer: {
         firstName: "John",

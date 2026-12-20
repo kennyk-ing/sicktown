@@ -12,9 +12,9 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
     request,
     requestFor,
     database,
-    createAccountWithoutPassword,
+    createAccount,
   }) => {
-    const administrator = await createAccountWithoutPassword({ role: "admin" });
+    const administrator = await createAccount({ role: "admin" });
 
     await authenticate(page, administrator);
 
@@ -69,7 +69,7 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
     let requester = request;
 
     if (identity !== "anonymous") {
-      const account = await createAccountWithoutPassword({
+      const account = await createAccount({
         role: "user",
         linkedPlayer:
           identity === "linked user"
@@ -109,11 +109,11 @@ for (const [role, allowed] of [
     page,
     requestFor,
     database,
-    createAccountWithoutPassword,
+    createAccount,
   }) => {
-    const administrator = await createAccountWithoutPassword({ role: "admin" });
+    const administrator = await createAccount({ role: "admin" });
 
-    const account = await createAccountWithoutPassword({
+    const account = await createAccount({
       role,
       linkedPlayer: { firstName: "Test", lastName: "Player" },
     });
@@ -164,10 +164,10 @@ for (const [role, allowed] of [
 test("requires authentication for player reads", async ({
   page,
   request,
-  createAccountWithoutPassword,
+  createAccount,
   seedPlayers,
 }) => {
-  const account = await createAccountWithoutPassword({
+  const account = await createAccount({
     role: "user",
     linkedPlayer: {
       firstName: "Linked",
@@ -231,9 +231,9 @@ test("requires authentication for player reads", async ({
 test("rejects cross-origin player mutations", async ({
   page,
   database,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const administrator = await createAccountWithoutPassword({ role: "admin" });
+  const administrator = await createAccount({ role: "admin" });
 
   await authenticate(page, administrator);
   await page.goto("/players/new");

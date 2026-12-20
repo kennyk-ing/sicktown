@@ -7,9 +7,9 @@ import {
 for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
   test(`does not expose account information to ${role}`, async ({
     page,
-    createAccountWithoutPassword,
+    createAccount,
   }) => {
-    const account = await createAccountWithoutPassword({
+    const account = await createAccount({
       role,
       linkedPlayer: {
         firstName: "John",
@@ -17,7 +17,7 @@ for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
       },
     });
 
-    const otherAccount = await createAccountWithoutPassword({
+    const otherAccount = await createAccount({
       role: "user",
       linkedPlayer: {
         firstName: "Jane",
@@ -48,11 +48,11 @@ test("restricts account information to administrators", async ({
   page,
   request,
   requestFor,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const administrator = await createAccountWithoutPassword({ role: "admin" });
+  const administrator = await createAccount({ role: "admin" });
 
-  const viewer = await createAccountWithoutPassword({
+  const viewer = await createAccount({
     role: "user",
     linkedPlayer: {
       firstName: "John",
@@ -60,7 +60,7 @@ test("restricts account information to administrators", async ({
     },
   });
 
-  const target = await createAccountWithoutPassword({
+  const target = await createAccount({
     role: "tournamentDirector",
     linkedPlayer: {
       firstName: "Jane",

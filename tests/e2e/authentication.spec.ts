@@ -12,8 +12,11 @@ test("redirects anonymous visitors to sign in", async ({ page }) => {
   }
 });
 
-test("signs in with valid credentials", async ({ page, createAccount }) => {
-  const account = await createAccount({ role: "admin" });
+test("signs in with valid credentials", async ({
+  page,
+  createAccountWithPassword,
+}) => {
+  const account = await createAccountWithPassword({ role: "admin" });
 
   await page.goto("/login");
 
@@ -43,8 +46,11 @@ test("signs in with valid credentials", async ({ page, createAccount }) => {
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("rejects invalid credentials", async ({ page, createAccount }) => {
-  const account = await createAccount({ role: "admin" });
+test("rejects invalid credentials", async ({
+  page,
+  createAccountWithPassword,
+}) => {
+  const account = await createAccountWithPassword({ role: "admin" });
 
   await page.goto("/login");
 
@@ -83,9 +89,9 @@ test("rejects invalid credentials", async ({ page, createAccount }) => {
 
 test("signs out and invalidates the session", async ({
   page,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const account = await createAccountWithoutPassword({ role: "admin" });
+  const account = await createAccount({ role: "admin" });
 
   await authenticate(page, account);
   await page.goto("/");

@@ -26,9 +26,9 @@ test("rejects public account registration", async ({ request, database }) => {
 test("prevents users from promoting themselves to administrator", async ({
   requestFor,
   database,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const account = await createAccountWithoutPassword({
+  const account = await createAccount({
     role: "user",
     linkedPlayer: {
       firstName: "John",
@@ -59,10 +59,10 @@ test("prevents users from promoting themselves to administrator", async ({
 test("blocks direct role changes through Better Auth endpoints", async ({
   requestFor,
   database,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const administrator = await createAccountWithoutPassword({ role: "admin" });
-  const account = await createAccountWithoutPassword({ role: "user" });
+  const administrator = await createAccount({ role: "admin" });
+  const account = await createAccount({ role: "user" });
 
   const request = await requestFor(administrator);
 
@@ -87,10 +87,10 @@ test("blocks direct role changes through Better Auth endpoints", async ({
 test("disables direct account management endpoints", async ({
   requestFor,
   database,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const administrator = await createAccountWithoutPassword({ role: "admin" });
-  const account = await createAccountWithoutPassword({ role: "user" });
+  const administrator = await createAccount({ role: "admin" });
+  const account = await createAccount({ role: "user" });
 
   const request = await requestFor(administrator);
 
@@ -131,10 +131,10 @@ test("disables direct account management endpoints", async ({
 test("blocks direct administrative account and session endpoints", async ({
   requestFor,
   database,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const administrator = await createAccountWithoutPassword({ role: "admin" });
-  const target = await createAccountWithoutPassword({ role: "admin" });
+  const administrator = await createAccount({ role: "admin" });
+  const target = await createAccount({ role: "admin" });
 
   const request = await requestFor(administrator);
   const targetRequest = await requestFor(target);
@@ -197,9 +197,9 @@ test("blocks direct administrative account and session endpoints", async ({
 test("blocks authentication endpoints outside the allowlist", async ({
   requestFor,
   database,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const account = await createAccountWithoutPassword({ role: "user" });
+  const account = await createAccount({ role: "user" });
 
   const request = await requestFor(account);
 

@@ -17,11 +17,11 @@ for (const targetRole of ["user", "admin"] as const) {
   test(`allows an administrator to revoke all sessions for another ${targetRole} without suspending the account`, async ({
     page,
     database,
+    createAccountWithPassword,
     createAccount,
-    createAccountWithoutPassword,
     requestFor,
   }) => {
-    const administrator = await createAccountWithoutPassword({
+    const administrator = await createAccount({
       role: "admin",
       linkedPlayer: {
         firstName: "Jane",
@@ -29,7 +29,7 @@ for (const targetRole of ["user", "admin"] as const) {
       },
     });
 
-    const target = await createAccount({
+    const target = await createAccountWithPassword({
       role: targetRole,
       linkedPlayer: {
         firstName: "John",
@@ -161,9 +161,9 @@ test("enforces session revocation permissions on the server", async ({
   requestFor,
   browser,
   database,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const administrator = await createAccountWithoutPassword({
+  const administrator = await createAccount({
     role: "admin",
     linkedPlayer: {
       firstName: "League",
@@ -171,7 +171,7 @@ test("enforces session revocation permissions on the server", async ({
     },
   });
 
-  const viewer = await createAccountWithoutPassword({
+  const viewer = await createAccount({
     role: "user",
     linkedPlayer: {
       firstName: "Jane",
@@ -179,7 +179,7 @@ test("enforces session revocation permissions on the server", async ({
     },
   });
 
-  const target = await createAccountWithoutPassword({
+  const target = await createAccount({
     role: "admin",
     linkedPlayer: {
       firstName: "John",

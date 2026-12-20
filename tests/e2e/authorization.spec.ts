@@ -2,9 +2,9 @@ import { authenticate, expect, test } from "./fixtures";
 
 test("allows ordinary users to view but not manage players", async ({
   page,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const account = await createAccountWithoutPassword({
+  const account = await createAccount({
     role: "user",
     linkedPlayer: {
       firstName: "John",
@@ -50,9 +50,9 @@ test("allows ordinary users to view but not manage players", async ({
 
 test("allows tournament directors to create but not edit players", async ({
   page,
-  createAccountWithoutPassword,
+  createAccount,
 }) => {
-  const account = await createAccountWithoutPassword({
+  const account = await createAccount({
     role: "tournamentDirector",
     linkedPlayer: {
       firstName: "John",
