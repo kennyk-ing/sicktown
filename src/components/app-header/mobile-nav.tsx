@@ -5,7 +5,7 @@ import { type RefObject, useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
 import { ThemeToggle } from "../theme/theme-toggle";
-import { navItems } from "./nav-items";
+import { useNavItems } from "./nav-items";
 
 type MobileNavProps = {
   anchor: RefObject<HTMLElement | null>;
@@ -23,6 +23,7 @@ export function MobileNav({
   isSigningOut,
   onSignOut,
 }: MobileNavProps) {
+  const navItems = useNavItems();
   const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
 

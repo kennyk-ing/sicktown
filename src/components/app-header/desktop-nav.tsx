@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { navItems } from "./nav-items";
+import { useNavItems } from "./nav-items";
 
 export function DesktopNav() {
+  const navItems = useNavItems();
+
   return (
     <nav
       aria-label="Main navigation"

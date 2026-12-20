@@ -1,6 +1,6 @@
-import { linkOptions } from "@tanstack/react-router";
+import { linkOptions, useRouteContext } from "@tanstack/react-router";
 
-export const navItems = linkOptions([
+const navItems = linkOptions([
   {
     to: "/",
     label: "Home",
@@ -11,3 +11,19 @@ export const navItems = linkOptions([
     label: "Players",
   },
 ]);
+
+const adminNavItems = linkOptions([
+  {
+    to: "/rulesets",
+    label: "Rulesets",
+  },
+]);
+
+export function useNavItems() {
+  const role = useRouteContext({
+    from: "__root__",
+    select: (context) => context.user?.role,
+  });
+
+  return role === "admin" ? [...navItems, ...adminNavItems] : navItems;
+}
