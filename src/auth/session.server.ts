@@ -1,6 +1,6 @@
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { auth } from "./auth.server";
-import { parseRoles } from "./roles";
+import { roleSchema } from "./roles";
 
 export async function getCurrentSession() {
   const result = await auth.api.getSession({
@@ -12,16 +12,15 @@ export async function getCurrentSession() {
   }
 
   const { user, session } = result;
-  const roles = parseRoles(user.role);
+  const role = roleSchema.safeParse(user.role);
 
-  if (user.banned || !roles) {
+  if (user.banned || !role.success) {
     return { status: "forbidden" } as const;
   }
 
   return {
     status: "authenticated",
-    user,
+    user: { ...user, role: role.data },
     session,
-    roles,
   } as const;
 }

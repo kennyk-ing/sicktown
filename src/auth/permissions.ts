@@ -3,7 +3,7 @@ import {
   type RoleAuthorizeRequest,
 } from "better-auth/plugins/access";
 import { defaultStatements } from "better-auth/plugins/admin/access";
-import { type Roles, toBetterAuthRoles } from "./roles";
+import type { Role } from "./roles";
 
 const statements = {
   ...defaultStatements,
@@ -13,32 +13,34 @@ const statements = {
 
 export const ac = createAccessControl(statements);
 
-const directorPermissions = {
-  player: ["create"],
-} as const;
+const user = ac.newRole({});
 
-const adminPermissions = {
-  player: ["create", "update"],
+const scorekeeper = ac.newRole({
+  ...user.statements,
+});
+
+const tournamentDirector = ac.newRole({
+  ...scorekeeper.statements,
+  player: ["create"],
+});
+
+const admin = ac.newRole({
+  ...tournamentDirector.statements,
+  player: [...tournamentDirector.statements.player, "update"],
   account: ["view"],
   user: ["ban"],
   session: ["revoke"],
-} as const;
+});
 
 export const roles = {
-  user: ac.newRole({}),
-  scorekeeper: ac.newRole({}),
-  tournamentDirector: ac.newRole(directorPermissions),
-  leagueAdmin: ac.newRole(adminPermissions),
-  admin: ac.newRole(adminPermissions),
+  user,
+  scorekeeper,
+  tournamentDirector,
+  admin,
 };
 
 export type Permission = RoleAuthorizeRequest<typeof statements>;
 
-export function hasPermission(
-  assignedRoles: Roles,
-  permission: Permission,
-): boolean {
-  return toBetterAuthRoles(assignedRoles).some(
-    (role) => roles[role].authorize(permission).success,
-  );
+export function hasPermission(role: Role, permission: Permission): boolean {
+  return roles[role].authorize(permission).success;
 }

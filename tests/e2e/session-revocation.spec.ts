@@ -7,15 +7,15 @@ import {
   waitForServerFunction,
 } from "./server-functions";
 
-for (const role of ["admin", "leagueAdmin"] as const) {
-  test(`allows ${role} to revoke all sessions without suspending the account`, async ({
+for (const targetRole of ["user", "admin"] as const) {
+  test(`allows an administrator to revoke all sessions for another ${targetRole} without suspending the account`, async ({
     page,
     browser,
     database,
     createAccount,
   }) => {
     const administrator = await createAccount({
-      role,
+      role: "admin",
       linkedPlayer: {
         firstName: "Jane",
         lastName: "Smith",
@@ -23,7 +23,7 @@ for (const role of ["admin", "leagueAdmin"] as const) {
     });
 
     const target = await createAccount({
-      role: "user",
+      role: targetRole,
       linkedPlayer: {
         firstName: "John",
         lastName: "Smith",
@@ -131,7 +131,7 @@ test("enforces session revocation permissions on the server", async ({
   createAccount,
 }) => {
   const administrator = await createAccount({
-    role: "leagueAdmin",
+    role: "admin",
     linkedPlayer: {
       firstName: "League",
       lastName: "Administrator",
@@ -204,19 +204,21 @@ test("enforces session revocation permissions on the server", async ({
 
     expect(forbidden.status()).toBe(403);
 
-    // Promote the target to a protected Site Admin account.
+    // Promote the target so they have permission to manage accounts.
     await database
       .update(user)
       .set({ role: "admin" })
       .where(eq(user.id, target.id));
 
-    const protectedResponse = await replayServerFunction(
-      page.request,
+    // Replay the request as the target. Administrators cannot
+    // revoke their own sessions through administrative controls.
+    const selfRevocation = await replayServerFunction(
+      targetContext.request,
       original,
     );
 
-    expect(protectedResponse.ok()).toBe(true);
-    expect(await protectedResponse.text()).toContain("protected-account");
+    expect(selfRevocation.ok()).toBe(true);
+    expect(await selfRevocation.text()).toContain("protected-account");
 
     // All rejected requests must preserve the original session.
     expect(
@@ -226,15 +228,17 @@ test("enforces session revocation permissions on the server", async ({
         .where(eq(session.userId, target.id)),
     ).toEqual(before);
 
-    // The League Admin must no longer see the revocation control.
-    await page.reload();
+    // Administrators must not see revocation controls on their own profile.
+    const targetPage = await targetContext.newPage();
+
+    await targetPage.goto(page.url());
 
     await expect(
-      page.getByRole("heading", { name: "User account", exact: true }),
+      targetPage.getByRole("heading", { name: "User account", exact: true }),
     ).toBeVisible();
 
     await expect(
-      page.getByRole("button", { name: "Revoke sessions" }),
+      targetPage.getByRole("button", { name: "Revoke sessions" }),
     ).toHaveCount(0);
   } finally {
     await targetContext.close();

@@ -13,7 +13,7 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
     database,
     createAccount,
   }) => {
-    const administrator = await createAccount({ role: "leagueAdmin" });
+    const administrator = await createAccount({ role: "admin" });
 
     await signIn(page, administrator);
 
@@ -98,7 +98,6 @@ for (const identity of ["anonymous", "unlinked user", "linked user"] as const) {
 }
 
 for (const [role, allowed] of [
-  ["leagueAdmin", true],
   ["admin", true],
   ["tournamentDirector", false],
   ["scorekeeper", false],
@@ -109,7 +108,7 @@ for (const [role, allowed] of [
     database,
     createAccount,
   }) => {
-    const administrator = await createAccount({ role: "leagueAdmin" });
+    const administrator = await createAccount({ role: "admin" });
 
     const account = await createAccount({
       role,
@@ -231,7 +230,7 @@ test("rejects cross-origin player mutations", async ({
   database,
   createAccount,
 }) => {
-  const administrator = await createAccount({ role: "leagueAdmin" });
+  const administrator = await createAccount({ role: "admin" });
 
   await signIn(page, administrator);
   await page.goto("/players/new");

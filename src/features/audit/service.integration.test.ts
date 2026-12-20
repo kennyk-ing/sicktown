@@ -22,7 +22,7 @@ async function createUser(role: string) {
 
 describe("recordAuditLog", () => {
   it("commits the administrative change and audit entry together", async () => {
-    const actorId = await createUser("leagueAdmin");
+    const actorId = await createUser("admin");
     const targetId = await createUser("user");
 
     await db.transaction(async (tx) => {
@@ -34,10 +34,9 @@ describe("recordAuditLog", () => {
       await recordAuditLog(tx, {
         actorId,
         targetId,
-        action: "leagueRoleChanged",
-        previousValue: { leagueRole: null },
-        newValue: { leagueRole: "scorekeeper" },
-        elevated: false,
+        action: "roleChanged",
+        previousValue: { role: "user" },
+        newValue: { role: "scorekeeper" },
       });
     });
 
@@ -51,15 +50,14 @@ describe("recordAuditLog", () => {
     expect(entries[0]).toMatchObject({
       actorId,
       targetId,
-      action: "leagueRoleChanged",
-      previousValue: { leagueRole: null },
-      newValue: { leagueRole: "scorekeeper" },
-      elevated: false,
+      action: "roleChanged",
+      previousValue: { role: "user" },
+      newValue: { role: "scorekeeper" },
     });
   });
 
   it("rolls back the administrative change when audit validation fails", async () => {
-    const actorId = await createUser("leagueAdmin");
+    const actorId = await createUser("admin");
     const targetId = await createUser("user");
 
     await expect(
@@ -76,7 +74,6 @@ describe("recordAuditLog", () => {
           targetId,
           action: "accountSuspended",
           reason: "",
-          elevated: false,
         });
       }),
     ).rejects.toBeInstanceOf(ZodError);
@@ -88,7 +85,7 @@ describe("recordAuditLog", () => {
   });
 
   it("rolls back the audit entry when a later operation fails", async () => {
-    const actorId = await createUser("leagueAdmin");
+    const actorId = await createUser("admin");
     const targetId = await createUser("user");
 
     await expect(
@@ -97,7 +94,6 @@ describe("recordAuditLog", () => {
           actorId,
           targetId,
           action: "sessionsRevoked",
-          elevated: false,
         });
 
         // Simulate a failure after the audit entry has been inserted
@@ -124,10 +120,9 @@ describe("recordAuditLog", () => {
         await recordAuditLog(tx, {
           actorId: randomUUID(),
           targetId,
-          action: "leagueRoleChanged",
-          previousValue: { leagueRole: null },
-          newValue: { leagueRole: "scorekeeper" },
-          elevated: false,
+          action: "roleChanged",
+          previousValue: { role: "user" },
+          newValue: { role: "scorekeeper" },
         });
       }),
     ).rejects.toMatchObject({

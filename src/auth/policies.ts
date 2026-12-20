@@ -1,33 +1,17 @@
 import { hasPermission } from "./permissions";
-import type { Roles } from "./roles";
+import type { Role } from "./roles";
 
 export type Account = {
   id: string;
-  roles: Roles;
+  role: Role;
 };
 
-function canManageAccount(actor: Account, target: Account): boolean {
-  if (actor.id === target.id) {
-    return false;
-  }
-
-  if (target.roles.siteAdmin) {
-    return actor.roles.siteAdmin;
-  }
-
-  return true;
+export function canSuspendAccount(actor: Account, targetId: string): boolean {
+  return actor.id !== targetId && hasPermission(actor.role, { user: ["ban"] });
 }
 
-export function canSuspendAccount(actor: Account, target: Account): boolean {
+export function canRevokeSessions(actor: Account, targetId: string): boolean {
   return (
-    hasPermission(actor.roles, { user: ["ban"] }) &&
-    canManageAccount(actor, target)
-  );
-}
-
-export function canRevokeSessions(actor: Account, target: Account): boolean {
-  return (
-    hasPermission(actor.roles, { session: ["revoke"] }) &&
-    canManageAccount(actor, target)
+    actor.id !== targetId && hasPermission(actor.role, { session: ["revoke"] })
   );
 }

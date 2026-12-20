@@ -40,10 +40,7 @@ export const setPlayerAccountSuspended = createServerFn({ method: "POST" })
   .handler(({ data, context }) =>
     playerAccountService.setPlayerAccountSuspended(
       data,
-      {
-        id: context.user.id,
-        roles: context.roles,
-      },
+      context.user,
       getRequestHeaders(),
     ),
   );
@@ -54,10 +51,7 @@ export const revokePlayerSessions = createServerFn({ method: "POST" })
   .handler(({ data, context }) =>
     playerAccountService.revokePlayerSessions(
       data,
-      {
-        id: context.user.id,
-        roles: context.roles,
-      },
+      context.user,
       getRequestHeaders(),
     ),
   );

@@ -17,10 +17,8 @@ export const requireAuth = createMiddleware({ type: "function" }).server(
       throw new Error("Forbidden");
     }
 
-    const { user, roles } = result;
-
     return next({
-      context: { user, roles },
+      context: { user: result.user },
     });
   },
 );
@@ -31,7 +29,7 @@ export function requirePermission(permission: Permission) {
   })
     .middleware([requireAuth])
     .server(async ({ next, context }) => {
-      if (!hasPermission(context.roles, permission)) {
+      if (!hasPermission(context.user.role, permission)) {
         setResponseStatus(403);
         throw new Error("Forbidden");
       }

@@ -21,7 +21,7 @@ import { useAppForm } from "#/hooks/form";
 
 export const Route = createFileRoute("/_app/players/new")({
   beforeLoad: ({ context }) => {
-    if (!hasPermission(context.user.roles, { player: ["create"] })) {
+    if (!hasPermission(context.user.role, { player: ["create"] })) {
       throw redirect({
         to: "/access-denied",
         replace: true,

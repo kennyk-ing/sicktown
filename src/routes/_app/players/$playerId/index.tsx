@@ -3,7 +3,6 @@ import { cn } from "cn";
 import { ArrowLeftIcon } from "lucide-react";
 import { hasPermission } from "#/auth/permissions";
 import { canRevokeSessions, canSuspendAccount } from "#/auth/policies";
-import { parseRoles } from "#/auth/roles";
 import { buttonVariants } from "#/components/ui/button";
 import { AccountSuspensionControl } from "#/features/players/account-suspension-control";
 import * as playersApi from "#/features/players/api";
@@ -26,7 +25,7 @@ export const Route = createFileRoute("/_app/players/$playerId/")({
       throw notFound();
     }
 
-    const account = hasPermission(context.user.roles, { account: ["view"] })
+    const account = hasPermission(context.user.role, { account: ["view"] })
       ? await playersApi.findPlayerAccount({
           data: player.id,
         })
@@ -50,16 +49,11 @@ function RouteComponent() {
   const { user } = Route.useRouteContext();
   const { player, account } = Route.useLoaderData();
 
-  const accountRoles = parseRoles(account?.role);
-
-  const target =
-    account && accountRoles ? { id: account.id, roles: accountRoles } : null;
-
   const canManageSuspension =
-    target !== null && canSuspendAccount(user, target);
+    account !== null && canSuspendAccount(user, account.id);
 
   const canManageSessions =
-    target !== null && !account?.banned && canRevokeSessions(user, target);
+    account !== null && !account.banned && canRevokeSessions(user, account.id);
 
   return (
     <div className="flex flex-col gap-6">
@@ -82,7 +76,7 @@ function RouteComponent() {
             {player.firstName} {player.lastName}
           </h1>
 
-          {hasPermission(user.roles, { player: ["update"] }) && (
+          {hasPermission(user.role, { player: ["update"] }) && (
             <Link
               to="/players/$playerId/edit"
               params={{ playerId: player.id }}
@@ -112,7 +106,7 @@ function RouteComponent() {
         </dl>
       </section>
 
-      {hasPermission(user.roles, { account: ["view"] }) && (
+      {hasPermission(user.role, { account: ["view"] }) && (
         <section className="space-y-4 rounded-lg border p-4 sm:p-6">
           <h2 className="text-lg font-semibold">User account</h2>
 

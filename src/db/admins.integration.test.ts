@@ -19,137 +19,8 @@ async function createUser(role: string, banned = false) {
 }
 
 describe("last active administrator protection", () => {
-  describe.each(["admin", "leagueAdmin"])("%s", (role) => {
-    it("prevents suspension of the last active administrator", async () => {
-      const id = await createUser(role);
-
-      await expect(
-        db.$client.query('UPDATE "user" SET banned = true WHERE id = $1', [id]),
-      ).rejects.toMatchObject({
-        code: "23001",
-        constraint: "last_active_admin",
-      });
-    });
-
-    it("prevents demotion of the last active administrator", async () => {
-      const id = await createUser(role);
-
-      await expect(
-        db.$client.query('UPDATE "user" SET role = $1 WHERE id = $2', [
-          "user",
-          id,
-        ]),
-      ).rejects.toMatchObject({
-        code: "23001",
-        constraint: "last_active_admin",
-      });
-    });
-
-    it("prevents deletion of the last active administrator", async () => {
-      const id = await createUser(role);
-
-      await expect(
-        db.$client.query('DELETE FROM "user" WHERE id = $1', [id]),
-      ).rejects.toMatchObject({
-        code: "23001",
-        constraint: "last_active_admin",
-      });
-    });
-
-    it("allows suspension when another active administrator exists", async () => {
-      const id = await createUser(role);
-      await createUser(role);
-
-      const [updated] = await db
-        .update(user)
-        .set({ banned: true })
-        .where(eq(user.id, id))
-        .returning();
-
-      expect(updated.banned).toBe(true);
-    });
-
-    it("allows demotion when another active administrator exists", async () => {
-      const id = await createUser(role);
-      await createUser(role);
-
-      const [updated] = await db
-        .update(user)
-        .set({ role: "user" })
-        .where(eq(user.id, id))
-        .returning();
-
-      expect(updated.role).toBe("user");
-    });
-
-    it("allows deletion when another active administrator exists", async () => {
-      const id = await createUser(role);
-      await createUser(role);
-
-      const [deleted] = await db
-        .delete(user)
-        .where(eq(user.id, id))
-        .returning();
-
-      expect(deleted.id).toBe(id);
-    });
-
-    it("excludes suspended administrators from the active count", async () => {
-      const id = await createUser(role);
-      await createUser(role, true);
-
-      await expect(
-        db.$client.query('UPDATE "user" SET banned = true WHERE id = $1', [id]),
-      ).rejects.toMatchObject({
-        code: "23001",
-        constraint: "last_active_admin",
-      });
-    });
-
-    it("requires another administrator of the same role", async () => {
-      const id = await createUser(role);
-      const otherRole = role === "admin" ? "leagueAdmin" : "admin";
-
-      await createUser(otherRole);
-
-      await expect(
-        db.$client.query('UPDATE "user" SET banned = true WHERE id = $1', [id]),
-      ).rejects.toMatchObject({
-        code: "23001",
-        constraint: "last_active_admin",
-      });
-    });
-
-    it("counts administrators holding both roles", async () => {
-      const id = await createUser(role);
-      await createUser("admin,leagueAdmin");
-
-      const [updated] = await db
-        .update(user)
-        .set({ banned: true })
-        .where(eq(user.id, id))
-        .returning();
-
-      expect(updated.banned).toBe(true);
-    });
-  });
-
-  it("allows removing one administrative role while retaining another", async () => {
-    const id = await createUser("admin,leagueAdmin");
-    await createUser("leagueAdmin");
-
-    const [updated] = await db
-      .update(user)
-      .set({ role: "admin" })
-      .where(eq(user.id, id))
-      .returning();
-
-    expect(updated.role).toBe("admin");
-  });
-
-  it("protects a dual administrator who is the last holder of one role", async () => {
-    const id = await createUser("admin,leagueAdmin");
-    await createUser("admin");
+  it("prevents suspension of the last active administrator", async () => {
+    const id = await createUser("admin");
 
     await expect(
       db.$client.query('UPDATE "user" SET banned = true WHERE id = $1', [id]),
@@ -159,9 +30,69 @@ describe("last active administrator protection", () => {
     });
   });
 
-  it("does not count malformed role assignments as active administrators", async () => {
+  it("prevents demotion of the last active administrator", async () => {
     const id = await createUser("admin");
-    await createUser("admin,invalid");
+
+    await expect(
+      db.$client.query('UPDATE "user" SET role = $1 WHERE id = $2', [
+        "user",
+        id,
+      ]),
+    ).rejects.toMatchObject({
+      code: "23001",
+      constraint: "last_active_admin",
+    });
+  });
+
+  it("prevents deletion of the last active administrator", async () => {
+    const id = await createUser("admin");
+
+    await expect(
+      db.$client.query('DELETE FROM "user" WHERE id = $1', [id]),
+    ).rejects.toMatchObject({
+      code: "23001",
+      constraint: "last_active_admin",
+    });
+  });
+
+  it("allows suspension when another active administrator exists", async () => {
+    const id = await createUser("admin");
+    await createUser("admin");
+
+    const [updated] = await db
+      .update(user)
+      .set({ banned: true })
+      .where(eq(user.id, id))
+      .returning();
+
+    expect(updated.banned).toBe(true);
+  });
+
+  it("allows demotion when another active administrator exists", async () => {
+    const id = await createUser("admin");
+    await createUser("admin");
+
+    const [updated] = await db
+      .update(user)
+      .set({ role: "user" })
+      .where(eq(user.id, id))
+      .returning();
+
+    expect(updated.role).toBe("user");
+  });
+
+  it("allows deletion when another active administrator exists", async () => {
+    const id = await createUser("admin");
+    await createUser("admin");
+
+    const [deleted] = await db.delete(user).where(eq(user.id, id)).returning();
+
+    expect(deleted.id).toBe(id);
+  });
+
+  it("excludes suspended administrators from the active count", async () => {
+    const id = await createUser("admin");
+    await createUser("admin", true);
 
     await expect(
       db.$client.query('UPDATE "user" SET banned = true WHERE id = $1', [id]),
@@ -225,5 +156,49 @@ describe("last active administrator protection", () => {
     } finally {
       second.release();
     }
+  });
+});
+
+describe("account role constraints", () => {
+  it("defaults new accounts to the user role", async () => {
+    const id = randomUUID();
+
+    const [account] = await db
+      .insert(user)
+      .values({
+        id,
+        name: "Test User",
+        email: `${id}@example.test`,
+      })
+      .returning();
+
+    expect(account.role).toBe("user");
+  });
+
+  it.each([
+    "",
+    "unknown",
+    "leagueAdmin",
+    "admin,scorekeeper",
+  ])("rejects an invalid role: %s", async (role) => {
+    const id = await createUser("user");
+
+    await expect(
+      db.$client.query('UPDATE "user" SET role = $1 WHERE id = $2', [role, id]),
+    ).rejects.toMatchObject({
+      code: "23514",
+      constraint: "user_role",
+    });
+  });
+
+  it("rejects a null role", async () => {
+    const id = await createUser("user");
+
+    await expect(
+      db.$client.query('UPDATE "user" SET role = NULL WHERE id = $1', [id]),
+    ).rejects.toMatchObject({
+      code: "23502",
+      column: "role",
+    });
   });
 });

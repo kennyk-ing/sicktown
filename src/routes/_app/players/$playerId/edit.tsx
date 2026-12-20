@@ -21,7 +21,7 @@ import { idSchema } from "#/lib/validation";
 
 export const Route = createFileRoute("/_app/players/$playerId/edit")({
   beforeLoad: ({ context }) => {
-    if (!hasPermission(context.user.roles, { player: ["update"] })) {
+    if (!hasPermission(context.user.role, { player: ["update"] })) {
       throw redirect({
         to: "/access-denied",
         replace: true,

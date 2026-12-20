@@ -18,7 +18,7 @@ async function createUser(role: string) {
 }
 
 async function createAuditLog() {
-  const actorId = await createUser("leagueAdmin");
+  const actorId = await createUser("admin");
   const targetId = await createUser("scorekeeper");
 
   const [entry] = await db
@@ -26,10 +26,9 @@ async function createAuditLog() {
     .values({
       actorId,
       targetId,
-      action: "leagueRoleChanged",
-      previousValue: { leagueRole: "scorekeeper" },
-      newValue: { leagueRole: "tournamentDirector" },
-      elevated: false,
+      action: "roleChanged",
+      previousValue: { role: "scorekeeper" },
+      newValue: { role: "tournamentDirector" },
     })
     .returning();
 
@@ -42,11 +41,10 @@ describe("audit logs", () => {
 
     expect(entry.id).toBeDefined();
     expect(entry.createdAt).toBeInstanceOf(Date);
-    expect(entry.action).toBe("leagueRoleChanged");
-    expect(entry.previousValue).toEqual({ leagueRole: "scorekeeper" });
-    expect(entry.newValue).toEqual({ leagueRole: "tournamentDirector" });
+    expect(entry.action).toBe("roleChanged");
+    expect(entry.previousValue).toEqual({ role: "scorekeeper" });
+    expect(entry.newValue).toEqual({ role: "tournamentDirector" });
     expect(entry.reason).toBeNull();
-    expect(entry.elevated).toBe(false);
   });
 
   it("prevents modification of audit records", async () => {
@@ -81,8 +79,8 @@ describe("audit log constraints", () => {
 
     await expect(
       db.$client.query(
-        `INSERT INTO audit_logs (actor_id, target_id, action, elevated)
-         VALUES ($1, $1, $2, false)`,
+        `INSERT INTO audit_logs (actor_id, target_id, action)
+         VALUES ($1, $1, $2)`,
         [actorId, "unknownAction"],
       ),
     ).rejects.toMatchObject({
@@ -101,8 +99,8 @@ describe("audit log constraints", () => {
 
     await expect(
       db.$client.query(
-        `INSERT INTO audit_logs (actor_id, target_id, action, elevated, reason)
-         VALUES ($1, $1, 'elevationEnabled', false, $2)`,
+        `INSERT INTO audit_logs (actor_id, target_id, action, reason)
+         VALUES ($1, $1, 'accountSuspended', $2)`,
         [actorId, reason],
       ),
     ).rejects.toMatchObject({
@@ -111,34 +109,15 @@ describe("audit log constraints", () => {
     });
   });
 
-  it.each([
-    "elevationEnabled",
-    "accountSuspended",
-  ])("requires a reason for %s", async (action) => {
+  it("requires a reason for account suspension", async () => {
     const actorId = await createUser("admin");
-    const targetId =
-      action === "elevationEnabled" ? actorId : await createUser("user");
+    const targetId = await createUser("user");
 
     await expect(
       db.$client.query(
-        `INSERT INTO audit_logs (actor_id, target_id, action, elevated)
-         VALUES ($1, $2, $3, false)`,
-        [actorId, targetId, action],
-      ),
-    ).rejects.toMatchObject({
-      code: "23514",
-      constraint: "audit_logs_reason_required",
-    });
-  });
-
-  it("requires a reason for elevated changes to one's own league role", async () => {
-    const actorId = await createUser("admin");
-
-    await expect(
-      db.$client.query(
-        `INSERT INTO audit_logs (actor_id, target_id, action, elevated)
-         VALUES ($1, $1, 'leagueRoleChanged', true)`,
-        [actorId],
+        `INSERT INTO audit_logs (actor_id, target_id, action)
+         VALUES ($1, $2, $3)`,
+        [actorId, targetId, "accountSuspended"],
       ),
     ).rejects.toMatchObject({
       code: "23514",
@@ -154,9 +133,8 @@ describe("audit log constraints", () => {
       .insert(auditLogs)
       .values({
         actorId,
-        targetId: actorId,
-        action: "elevationEnabled",
-        elevated: false,
+        targetId: await createUser("user"),
+        action: "accountSuspended",
         reason,
       })
       .returning();
@@ -176,8 +154,8 @@ describe("audit log constraints", () => {
     await expect(
       db.$client.query(
         `INSERT INTO audit_logs
-         (actor_id, target_id, action, elevated, previous_value)
-       VALUES ($1, $1, 'leagueRoleChanged', false, $2)`,
+         (actor_id, target_id, action, previous_value)
+       VALUES ($1, $1, 'roleChanged', $2)`,
         [actorId, value],
       ),
     ).rejects.toMatchObject({
@@ -198,8 +176,8 @@ describe("audit log constraints", () => {
     await expect(
       db.$client.query(
         `INSERT INTO audit_logs
-         (actor_id, target_id, action, elevated, new_value)
-       VALUES ($1, $1, 'leagueRoleChanged', false, $2)`,
+         (actor_id, target_id, action, new_value)
+       VALUES ($1, $1, 'roleChanged', $2)`,
         [actorId, value],
       ),
     ).rejects.toMatchObject({
@@ -208,39 +186,13 @@ describe("audit log constraints", () => {
     });
   });
 
-  it.each([
-    "elevationEnabled",
-    "elevationDisabled",
-  ])("rejects %s targeting another user", async (action) => {
-    const actorId = await createUser("admin");
-    const targetId = await createUser("admin");
-
-    await expect(
-      db.$client.query(
-        `INSERT INTO audit_logs
-         (actor_id, target_id, action, elevated, reason)
-       VALUES ($1, $2, $3, $4, $5)`,
-        [
-          actorId,
-          targetId,
-          action,
-          action === "elevationDisabled",
-          "Technical support",
-        ],
-      ),
-    ).rejects.toMatchObject({
-      code: "23514",
-      constraint: "audit_logs_elevation_target",
-    });
-  });
-
   it("rejects a nonexistent actor", async () => {
     const targetId = await createUser("user");
 
     await expect(
       db.$client.query(
-        `INSERT INTO audit_logs (actor_id, target_id, action, elevated)
-       VALUES ($1, $2, 'sessionsRevoked', false)`,
+        `INSERT INTO audit_logs (actor_id, target_id, action)
+       VALUES ($1, $2, 'sessionsRevoked')`,
         [randomUUID(), targetId],
       ),
     ).rejects.toMatchObject({
@@ -254,8 +206,8 @@ describe("audit log constraints", () => {
 
     await expect(
       db.$client.query(
-        `INSERT INTO audit_logs (actor_id, target_id, action, elevated)
-       VALUES ($1, $2, 'sessionsRevoked', false)`,
+        `INSERT INTO audit_logs (actor_id, target_id, action)
+       VALUES ($1, $2, 'sessionsRevoked')`,
         [actorId, randomUUID()],
       ),
     ).rejects.toMatchObject({
@@ -266,7 +218,7 @@ describe("audit log constraints", () => {
 
   it("prevents deletion of a referenced actor", async () => {
     const entry = await createAuditLog();
-    await createUser("leagueAdmin");
+    await createUser("admin");
 
     await expect(
       db.$client.query('DELETE FROM "user" WHERE id = $1', [entry.actorId]),

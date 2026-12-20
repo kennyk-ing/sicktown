@@ -28,9 +28,7 @@ export const players = snakeCase.table("players", {
 export type Player = typeof players.$inferSelect;
 
 export const auditActions = [
-  "elevationEnabled",
-  "elevationDisabled",
-  "leagueRoleChanged",
+  "roleChanged",
   "accountSuspended",
   "accountRestored",
   "sessionsRevoked",
@@ -55,7 +53,6 @@ export const auditLogs = snakeCase.table(
     previousValue: jsonb(),
     newValue: jsonb(),
     reason: text(),
-    elevated: boolean().notNull(),
   },
   (t) => [
     check("audit_logs_action", inArray(t.action, [...auditActions])),
@@ -68,17 +65,7 @@ export const auditLogs = snakeCase.table(
 
     check(
       "audit_logs_reason_required",
-      sql`${t.reason} IS NOT NULL OR NOT (
-        ${t.action} IN (
-          'elevationEnabled',
-          'accountSuspended'
-        )
-        OR (
-          ${t.action} = 'leagueRoleChanged'
-          AND ${t.actorId} = ${t.targetId}
-          AND ${t.elevated}
-        )
-      )`,
+      sql`${t.action} <> 'accountSuspended' OR ${t.reason} IS NOT NULL`,
     ),
 
     check(
@@ -87,12 +74,6 @@ export const auditLogs = snakeCase.table(
     ),
 
     check("audit_logs_new_value", sql`jsonb_typeof(${t.newValue}) = 'object'`),
-
-    check(
-      "audit_logs_elevation_target",
-      sql`${t.action} NOT IN ('elevationEnabled', 'elevationDisabled')
-        OR ${t.actorId} = ${t.targetId}`,
-    ),
   ],
 );
 

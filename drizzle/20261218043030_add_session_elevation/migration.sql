@@ -1,1 +1,0 @@
-ALTER TABLE "session" ADD COLUMN "league_admin_elevated" boolean DEFAULT false NOT NULL;

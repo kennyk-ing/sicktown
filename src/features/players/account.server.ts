@@ -6,7 +6,6 @@ import {
   canRevokeSessions,
   canSuspendAccount,
 } from "#/auth/policies";
-import { parseRoles } from "#/auth/roles";
 import { user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
 import { players } from "#/db/schema";
@@ -38,9 +37,7 @@ export async function setPlayerAccountSuspended(
     return { status: "account-not-found" } as const;
   }
 
-  const roles = parseRoles(account.role);
-
-  if (!roles || !canSuspendAccount(actor, { id: account.id, roles })) {
+  if (!canSuspendAccount(actor, account.id)) {
     return { status: "protected-account" } as const;
   }
 
@@ -88,9 +85,7 @@ export async function revokePlayerSessions(
     return { status: "account-not-found" } as const;
   }
 
-  const roles = parseRoles(account.role);
-
-  if (!roles || !canRevokeSessions(actor, { id: account.id, roles })) {
+  if (!canRevokeSessions(actor, account.id)) {
     return { status: "protected-account" } as const;
   }
 

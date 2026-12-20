@@ -85,7 +85,7 @@ function RouteComponent() {
           </p>
         </div>
 
-        {hasPermission(user.roles, { player: ["create"] }) && (
+        {hasPermission(user.role, { player: ["create"] }) && (
           <Link
             to="/players/new"
             className={cn(

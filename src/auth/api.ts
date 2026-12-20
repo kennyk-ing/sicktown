@@ -10,12 +10,12 @@ export const getCurrentUser = createServerFn({
     return null;
   }
 
-  const { user, roles } = result;
+  const { user } = result;
 
   return {
     id: user.id,
     name: user.name,
     email: user.email,
-    roles,
+    role: user.role,
   };
 });

@@ -37,10 +37,11 @@ describe("getCurrentSession", () => {
 
   it.each([
     null,
+    undefined,
     "",
     "unknown",
-    "admin,admin",
-    "scorekeeper,tournamentDirector",
+    "leagueAdmin",
+    "admin,tournamentDirector",
   ])("rejects invalid roles: %s", async (role) => {
     getSession.mockResolvedValueOnce({
       user: { role, banned: false },
@@ -52,10 +53,10 @@ describe("getCurrentSession", () => {
     });
   });
 
-  it("returns an authenticated session with parsed roles", async () => {
+  it("returns an authenticated session with a valid role", async () => {
     const user = {
       id: "user-id",
-      role: "admin,tournamentDirector",
+      role: "tournamentDirector",
       banned: false,
     };
 
@@ -67,10 +68,6 @@ describe("getCurrentSession", () => {
       status: "authenticated",
       user,
       session,
-      roles: {
-        siteAdmin: true,
-        leagueRole: "tournamentDirector",
-      },
     });
   });
 });

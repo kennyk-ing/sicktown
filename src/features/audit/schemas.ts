@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { leagueRoleSchema } from "#/auth/roles";
+import { roleSchema } from "#/auth/roles";
 
 export const auditReasonSchema = z
   .string()
@@ -10,36 +10,19 @@ export const auditReasonSchema = z
 const auditFields = {
   actorId: z.string().min(1),
   targetId: z.string().min(1),
-  elevated: z.boolean(),
 };
 
-const leagueRoleSnapshotSchema = z.strictObject({
-  leagueRole: leagueRoleSchema.nullable(),
+const roleSnapshotSchema = z.strictObject({
+  role: roleSchema,
 });
 
 export const auditEntrySchema = z
   .discriminatedUnion("action", [
     z.strictObject({
       ...auditFields,
-      action: z.literal("elevationEnabled"),
-      elevated: z.literal(false),
-      reason: auditReasonSchema,
-      newValue: z.strictObject({
-        expiresAt: z.iso.datetime(),
-      }),
-    }),
-
-    z.strictObject({
-      ...auditFields,
-      action: z.literal("elevationDisabled"),
-      elevated: z.literal(true),
-    }),
-
-    z.strictObject({
-      ...auditFields,
-      action: z.literal("leagueRoleChanged"),
-      previousValue: leagueRoleSnapshotSchema,
-      newValue: leagueRoleSnapshotSchema,
+      action: z.literal("roleChanged"),
+      previousValue: roleSnapshotSchema,
+      newValue: roleSnapshotSchema,
       reason: auditReasonSchema.optional(),
     }),
 
@@ -62,49 +45,12 @@ export const auditEntrySchema = z
     }),
   ])
   .refine(
-    (entry) => {
-      if (
-        entry.action === "elevationEnabled" ||
-        entry.action === "elevationDisabled"
-      ) {
-        return entry.actorId === entry.targetId;
-      }
-
-      return true;
-    },
+    (entry) =>
+      entry.action !== "roleChanged" ||
+      entry.previousValue.role !== entry.newValue.role,
     {
-      error: "Elevation changes must target the acting user",
-      path: ["targetId"],
-    },
-  )
-  .refine(
-    (entry) => {
-      if (
-        entry.action === "leagueRoleChanged" &&
-        entry.elevated &&
-        entry.actorId === entry.targetId
-      ) {
-        return entry.reason !== undefined;
-      }
-
-      return true;
-    },
-    {
-      error: "A reason is required when changing your own role while elevated",
-      path: ["reason"],
-    },
-  )
-  .refine(
-    (entry) => {
-      if (entry.action === "leagueRoleChanged") {
-        return entry.previousValue.leagueRole !== entry.newValue.leagueRole;
-      }
-
-      return true;
-    },
-    {
-      error: "The new league role must differ from the previous role",
-      path: ["newValue", "leagueRole"],
+      error: "The new role must differ from the previous role",
+      path: ["newValue", "role"],
     },
   );
 
