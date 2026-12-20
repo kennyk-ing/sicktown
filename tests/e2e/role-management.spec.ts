@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { session, user } from "#/db/auth-schema";
 import { auditLogs } from "#/db/schema";
-import { expect, signIn, signInRequest, test } from "./fixtures";
+import { authenticate, expect, signIn, test } from "./fixtures";
 import {
   replayServerFunction,
   waitForServerFunction,
@@ -9,13 +9,13 @@ import {
 
 test("changes an account role, revokes sessions and records the change", async ({
   page,
-  request,
+  requestFor,
   database,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const administrator = await createAccount({ role: "admin" });
+  const administrator = await createAccountWithoutPassword({ role: "admin" });
 
-  const target = await createAccount({
+  const target = await createAccountWithoutPassword({
     role: "scorekeeper",
     linkedPlayer: {
       firstName: "John",
@@ -24,13 +24,20 @@ test("changes an account role, revokes sessions and records the change", async (
   });
 
   // Establish an independent session for the account being promoted.
-  await signInRequest(request, target);
+  const targetRequest = await requestFor(target);
+
+  const activeSession = await targetRequest.get("/api/auth/get-session");
+
+  await expect(activeSession).toBeOK();
+  expect(await activeSession.json()).toMatchObject({
+    user: { id: target.id, role: "scorekeeper" },
+  });
 
   expect(
     await database.select().from(session).where(eq(session.userId, target.id)),
   ).toHaveLength(1);
 
-  await signIn(page, administrator);
+  await authenticate(page, administrator);
   await page.goto("/players");
   await page.getByRole("link", { name: /John Smith/ }).click();
 
@@ -73,7 +80,7 @@ test("changes an account role, revokes sessions and records the change", async (
   expect(updatedAccount.role).toBe("tournamentDirector");
 
   // The old session must no longer authenticate the promoted user.
-  const response = await request.get("/api/auth/get-session");
+  const response = await targetRequest.get("/api/auth/get-session");
 
   await expect(response).toBeOK();
   expect(await response.json()).toBeNull();
@@ -112,11 +119,11 @@ for (const { role, currentLabel, newLabel, warning } of [
   test(`warns before changing role from ${currentLabel} to ${newLabel}`, async ({
     page,
     database,
-    createAccount,
+    createAccountWithoutPassword,
   }) => {
-    const administrator = await createAccount({ role: "admin" });
+    const administrator = await createAccountWithoutPassword({ role: "admin" });
 
-    const target = await createAccount({
+    const target = await createAccountWithoutPassword({
       role,
       linkedPlayer: {
         firstName: "John",
@@ -124,7 +131,7 @@ for (const { role, currentLabel, newLabel, warning } of [
       },
     });
 
-    await signIn(page, administrator);
+    await authenticate(page, administrator);
     await page.goto("/players");
     await page.getByRole("link", { name: /John Smith/ }).click();
 
@@ -175,9 +182,10 @@ test("allows an administrator to demote themselves and signs them out", async ({
   page,
   database,
   createAccount,
+  createAccountWithoutPassword,
 }) => {
   // Another active administrator must remain after the demotion.
-  await createAccount({ role: "admin" });
+  await createAccountWithoutPassword({ role: "admin" });
 
   const administrator = await createAccount({
     role: "admin",
@@ -187,7 +195,7 @@ test("allows an administrator to demote themselves and signs them out", async ({
     },
   });
 
-  await signIn(page, administrator);
+  await authenticate(page, administrator);
   await page.goto("/players");
   await page.getByRole("link", { name: /John Smith/ }).click();
 
@@ -257,9 +265,9 @@ test("allows an administrator to demote themselves and signs them out", async ({
 test("prevents the last active administrator from demoting themselves", async ({
   page,
   database,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const administrator = await createAccount({
+  const administrator = await createAccountWithoutPassword({
     role: "admin",
     linkedPlayer: {
       firstName: "John",
@@ -267,7 +275,7 @@ test("prevents the last active administrator from demoting themselves", async ({
     },
   });
 
-  await signIn(page, administrator);
+  await authenticate(page, administrator);
   await page.goto("/players");
   await page.getByRole("link", { name: /John Smith/ }).click();
 
@@ -307,11 +315,11 @@ test("prevents the last active administrator from demoting themselves", async ({
 test("rejects a role change when the account role has changed", async ({
   page,
   database,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const administrator = await createAccount({ role: "admin" });
+  const administrator = await createAccountWithoutPassword({ role: "admin" });
 
-  const target = await createAccount({
+  const target = await createAccountWithoutPassword({
     role: "scorekeeper",
     linkedPlayer: {
       firstName: "John",
@@ -319,7 +327,7 @@ test("rejects a role change when the account role has changed", async ({
     },
   });
 
-  await signIn(page, administrator);
+  await authenticate(page, administrator);
   await page.goto("/players");
   await page.getByRole("link", { name: /John Smith/ }).click();
 
@@ -384,13 +392,14 @@ for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
   test(`enforces role management permissions for ${role}`, async ({
     page,
     request,
+    requestFor,
     database,
-    createAccount,
+    createAccountWithoutPassword,
   }) => {
-    const administrator = await createAccount({ role: "admin" });
-    const viewer = await createAccount({ role });
+    const administrator = await createAccountWithoutPassword({ role: "admin" });
+    const viewer = await createAccountWithoutPassword({ role });
 
-    const target = await createAccount({
+    const target = await createAccountWithoutPassword({
       role: "user",
       linkedPlayer: {
         firstName: "John",
@@ -398,7 +407,7 @@ for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
       },
     });
 
-    await signIn(page, administrator);
+    await authenticate(page, administrator);
     await page.goto("/players");
     await page.getByRole("link", { name: /John Smith/ }).click();
 
@@ -451,9 +460,9 @@ for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
     expect(anonymous.status()).toBe(401);
 
     // Authenticated access without role management permission.
-    await signInRequest(request, viewer);
+    const viewerRequest = await requestFor(viewer);
 
-    const forbidden = await replayServerFunction(request, original);
+    const forbidden = await replayServerFunction(viewerRequest, original);
 
     expect(forbidden.status()).toBe(403);
 
