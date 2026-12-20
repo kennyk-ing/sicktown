@@ -1,9 +1,9 @@
-import { expect, signIn, test } from "./fixtures";
+import { authenticate, expect, test } from "./fixtures";
 
-test.beforeEach(async ({ page, createAccount }) => {
-  const account = await createAccount({ role: "admin" });
+test.beforeEach(async ({ page, createAccountWithoutPassword }) => {
+  const account = await createAccountWithoutPassword({ role: "admin" });
 
-  await signIn(page, account);
+  await authenticate(page, account);
 });
 
 test("creates a player", async ({ page }) => {

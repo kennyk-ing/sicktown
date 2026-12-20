@@ -1,10 +1,10 @@
-import { expect, signIn, test } from "./fixtures";
+import { authenticate, expect, test } from "./fixtures";
 
 test("allows ordinary users to view but not manage players", async ({
   page,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const account = await createAccount({
+  const account = await createAccountWithoutPassword({
     role: "user",
     linkedPlayer: {
       firstName: "John",
@@ -12,7 +12,7 @@ test("allows ordinary users to view but not manage players", async ({
     },
   });
 
-  await signIn(page, account);
+  await authenticate(page, account);
 
   // Read access to the player roster.
   await page.goto("/players");
@@ -50,9 +50,9 @@ test("allows ordinary users to view but not manage players", async ({
 
 test("allows tournament directors to create but not edit players", async ({
   page,
-  createAccount,
+  createAccountWithoutPassword,
 }) => {
-  const account = await createAccount({
+  const account = await createAccountWithoutPassword({
     role: "tournamentDirector",
     linkedPlayer: {
       firstName: "John",
@@ -60,7 +60,7 @@ test("allows tournament directors to create but not edit players", async ({
     },
   });
 
-  await signIn(page, account);
+  await authenticate(page, account);
   await page.goto("/players");
 
   await page.getByRole("link", { name: "Add player" }).click();
