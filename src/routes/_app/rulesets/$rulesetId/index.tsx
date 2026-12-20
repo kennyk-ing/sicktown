@@ -4,6 +4,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import { buttonVariants } from "#/components/ui/button";
 import * as rulesetsApi from "#/features/rulesets/api";
 import { RulesetDetails } from "#/features/rulesets/components/ruleset-details";
+import { RulesetStatus } from "#/features/rulesets/components/ruleset-status";
 import { idSchema } from "#/lib/validation";
 
 export const Route = createFileRoute("/_app/rulesets/$rulesetId/")({
@@ -56,15 +57,22 @@ function RouteComponent() {
         </Link>
 
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {ruleset.name}
-          </h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="wrap-break-word text-2xl font-semibold tracking-tight">
+              {ruleset.name}
+            </h1>
+            <RulesetStatus
+              lockedAt={ruleset.lockedAt}
+              retiredAt={ruleset.retiredAt}
+            />
+          </div>
 
           {ruleset.description && (
             <p className="text-muted-foreground">{ruleset.description}</p>
           )}
         </div>
       </header>
+
       <RulesetDetails ruleset={ruleset} />
     </div>
   );

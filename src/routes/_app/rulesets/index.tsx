@@ -8,6 +8,7 @@ import {
   EmptyTitle,
 } from "#/components/ui/empty";
 import * as rulesetsApi from "#/features/rulesets/api";
+import { RulesetStatus } from "#/features/rulesets/components/ruleset-status";
 
 export const Route = createFileRoute("/_app/rulesets/")({
   component: RouteComponent,
@@ -38,7 +39,16 @@ function RouteComponent() {
                 className="flex min-h-14 items-center gap-4 px-4 py-3 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="wrap-break-word font-medium">{ruleset.name}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="wrap-break-word font-medium">
+                      {ruleset.name}
+                    </span>
+                    <RulesetStatus
+                      lockedAt={ruleset.lockedAt}
+                      retiredAt={ruleset.retiredAt}
+                    />
+                  </div>
+
                   {ruleset.description && (
                     <p className="line-clamp-2 text-sm text-muted-foreground">
                       {ruleset.description}
@@ -46,12 +56,9 @@ function RouteComponent() {
                   )}
                 </div>
 
-                <span className="shrink-0 text-sm">${ruleset.buyInAmount}</span>
-
-                <div className="flex shrink-0 flex-col items-end text-sm text-muted-foreground">
-                  {ruleset.retiredAt && <span>Retired</span>}
-                  <span>{ruleset.lockedAt ? "Locked" : "Unlocked"}</span>
-                </div>
+                <span className="shrink-0 text-sm tabular-nums">
+                  ${ruleset.buyInAmount}
+                </span>
 
                 <ChevronRightIcon
                   aria-hidden="true"
