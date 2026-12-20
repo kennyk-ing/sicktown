@@ -154,8 +154,10 @@ test("suspends and reinstates an account without restoring revoked sessions", as
       },
     );
 
-    expect(blockedLogin.status()).toBeGreaterThanOrEqual(400);
-    expect(blockedLogin.status()).toBeLessThan(500);
+    expect(blockedLogin.status()).toBe(403);
+    expect(await blockedLogin.json()).toMatchObject({
+      code: "BANNED_USER",
+    });
 
     expect(
       await database
