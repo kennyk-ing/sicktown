@@ -170,3 +170,66 @@ test("filters players by name and membership status", async ({
   await expect(alice).toBeVisible();
   await expect(bob).toBeVisible();
 });
+
+test("preserves consecutive search keystrokes", async ({ page }) => {
+  await page.goto("/players");
+
+  const search = page.getByRole("searchbox", {
+    name: "Search players",
+  });
+
+  await expect(search).toBeEnabled();
+
+  await search.pressSequentially("Jonathan");
+
+  await expect(search).toHaveValue("Jonathan");
+
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("q") === "Jonathan",
+  );
+});
+
+test("preserves consecutive search deletions", async ({ page }) => {
+  await page.goto("/players?q=John");
+
+  const search = page.getByRole("searchbox", {
+    name: "Search players",
+  });
+
+  await expect(search).toBeEnabled();
+  await expect(search).toHaveValue("John");
+  await search.press("End");
+
+  for (let i = 0; i < 4; i++) {
+    await search.press("Backspace");
+  }
+
+  await expect(search).toHaveValue("");
+  await expect(page).toHaveURL(/\/players\/?$/);
+});
+
+test("preserves cursor position when editing search text", async ({ page }) => {
+  await page.goto("/players?q=Jothan");
+
+  const search = page.getByRole("searchbox", {
+    name: "Search players",
+  });
+
+  await expect(search).toBeEnabled();
+  await expect(search).toHaveValue("Jothan");
+
+  await search.press("Home");
+  await search.press("ArrowRight");
+  await search.press("ArrowRight");
+
+  await search.pressSequentially("na");
+
+  await expect(search).toHaveValue("Jonathan");
+
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("q") === "Jonathan",
+  );
+
+  await expect(search).toHaveJSProperty("selectionStart", 4);
+  await expect(search).toHaveJSProperty("selectionEnd", 4);
+});

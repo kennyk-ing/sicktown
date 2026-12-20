@@ -11,6 +11,7 @@ import {
   SearchIcon,
   UsersIcon,
 } from "lucide-react";
+import { useState, useTransition } from "react";
 import { z } from "zod";
 import { hasPermission } from "#/auth/permissions";
 import { Button, buttonVariants } from "#/components/ui/button";
@@ -59,6 +60,8 @@ function RouteComponent() {
   const players = Route.useLoaderData();
   const { q, status } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const [searchText, setSearchText] = useState(q);
+  const [isSearching, startSearch] = useTransition();
 
   const query = q.trim().toLowerCase();
 
@@ -107,15 +110,22 @@ function RouteComponent() {
           className="h-11"
           aria-label="Search players"
           placeholder="Search players..."
-          value={q}
+          value={isSearching ? searchText : q}
           onChange={(e) => {
-            void navigate({
-              search: (prev) => ({
-                ...prev,
-                q: e.target.value,
-              }),
-              replace: true,
-              resetScroll: false,
+            const value = e.currentTarget.value;
+
+            // Keep typing responsive while the router updates the URL.
+            setSearchText(value);
+
+            startSearch(async () => {
+              await navigate({
+                search: (prev) => ({
+                  ...prev,
+                  q: value,
+                }),
+                replace: true,
+                resetScroll: false,
+              });
             });
           }}
         />
