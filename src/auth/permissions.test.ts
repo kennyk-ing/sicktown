@@ -13,6 +13,7 @@ describe("role permissions", () => {
     expect(hasPermission(role, { player: ["update"] })).toBe(updatePlayer);
     expect(hasPermission(role, { account: ["view"] })).toBe(manageAccounts);
     expect(hasPermission(role, { user: ["ban"] })).toBe(manageAccounts);
+    expect(hasPermission(role, { user: ["set-role"] })).toBe(manageAccounts);
     expect(hasPermission(role, { session: ["revoke"] })).toBe(manageAccounts);
   });
 });
@@ -21,7 +22,6 @@ describe("restricted permissions", () => {
   it.each(
     roleSchema.options,
   )("restricts administrative permissions for %s", (role) => {
-    expect(hasPermission(role, { user: ["set-role"] })).toBe(false);
     expect(hasPermission(role, { user: ["delete"] })).toBe(false);
     expect(hasPermission(role, { user: ["impersonate"] })).toBe(false);
     expect(hasPermission(role, { user: ["set-password"] })).toBe(false);

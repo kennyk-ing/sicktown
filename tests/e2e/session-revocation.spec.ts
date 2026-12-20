@@ -147,7 +147,7 @@ test("enforces session revocation permissions on the server", async ({
   });
 
   const target = await createAccount({
-    role: "user",
+    role: "admin",
     linkedPlayer: {
       firstName: "John",
       lastName: "Smith",
@@ -203,12 +203,6 @@ test("enforces session revocation permissions on the server", async ({
     const forbidden = await replayServerFunction(request, original);
 
     expect(forbidden.status()).toBe(403);
-
-    // Promote the target so they have permission to manage accounts.
-    await database
-      .update(user)
-      .set({ role: "admin" })
-      .where(eq(user.id, target.id));
 
     // Replay the request as the target. Administrators cannot
     // revoke their own sessions through administrative controls.

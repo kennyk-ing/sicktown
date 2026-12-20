@@ -6,11 +6,27 @@ import {
   canRevokeSessions,
   canSuspendAccount,
 } from "#/auth/policies";
+import { roleSchema } from "#/auth/roles";
 import { user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
 import { players } from "#/db/schema";
 import { tryRecordAuditLog } from "#/features/audit/service.server";
-import type { SetPlayerAccountSuspendedInput } from "./schemas";
+import type {
+  ChangePlayerAccountRoleInput,
+  SetPlayerAccountSuspendedInput,
+} from "./schemas";
+
+function isLastActiveAdminError(error: unknown): boolean {
+  // Drizzle wraps PostgreSQL errors. Inspect the original error
+  // to identify which database safeguard rejected the operation.
+  const cause = error instanceof DrizzleQueryError ? error.cause : error;
+
+  return (
+    cause instanceof DatabaseError &&
+    cause.code === "23001" &&
+    cause.constraint === "last_active_admin"
+  );
+}
 
 export async function findPlayerAccount(playerId: string) {
   const [account] = await db
@@ -24,7 +40,14 @@ export async function findPlayerAccount(playerId: string) {
     .innerJoin(user, eq(players.userId, user.id))
     .where(eq(players.id, playerId));
 
-  return account ?? null;
+  if (!account) {
+    return null;
+  }
+
+  return {
+    ...account,
+    role: roleSchema.parse(account.role),
+  };
 }
 
 export async function setPlayerAccountSuspended(
@@ -52,13 +75,7 @@ export async function setPlayerAccountSuspended(
         headers,
       });
     } catch (error) {
-      const cause = error instanceof DrizzleQueryError ? error.cause : error;
-
-      if (
-        cause instanceof DatabaseError &&
-        cause.code === "23001" &&
-        cause.constraint === "last_active_admin"
-      ) {
+      if (isLastActiveAdminError(error)) {
         return { status: "last-active-admin" } as const;
       }
 
@@ -112,4 +129,48 @@ export async function revokePlayerSessions(
   });
 
   return { status: "revoked" } as const;
+}
+
+export async function changePlayerAccountRole(
+  input: ChangePlayerAccountRoleInput,
+  actor: Account,
+  headers: Headers,
+) {
+  const account = await findPlayerAccount(input.playerId);
+
+  if (!account) {
+    return { status: "account-not-found" } as const;
+  }
+
+  // Another administrator may have changed the role since
+  // the player detail page was loaded.
+  if (account.role !== input.expectedRole) {
+    return { status: "role-changed" } as const;
+  }
+
+  try {
+    await auth.api.setRole({
+      body: {
+        userId: account.id,
+        role: input.newRole,
+      },
+      headers,
+    });
+  } catch (error) {
+    if (isLastActiveAdminError(error)) {
+      return { status: "last-active-admin" } as const;
+    }
+
+    throw error;
+  }
+
+  await tryRecordAuditLog({
+    actorId: actor.id,
+    targetId: account.id,
+    action: "roleChanged",
+    previousValue: { role: input.expectedRole },
+    newValue: { role: input.newRole },
+  });
+
+  return { status: "updated" } as const;
 }

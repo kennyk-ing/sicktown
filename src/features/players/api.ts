@@ -4,6 +4,7 @@ import { requireAuth, requirePermission } from "#/auth/middleware";
 import { idSchema } from "#/lib/validation";
 import * as playerAccountService from "./account.server";
 import {
+  changePlayerAccountRoleSchema,
   createPlayerSchema,
   setPlayerAccountSuspendedSchema,
   updatePlayerSchema,
@@ -50,6 +51,17 @@ export const revokePlayerSessions = createServerFn({ method: "POST" })
   .validator(idSchema)
   .handler(({ data, context }) =>
     playerAccountService.revokePlayerSessions(
+      data,
+      context.user,
+      getRequestHeaders(),
+    ),
+  );
+
+export const changePlayerAccountRole = createServerFn({ method: "POST" })
+  .middleware([requirePermission({ user: ["set-role"] })])
+  .validator(changePlayerAccountRoleSchema)
+  .handler(({ data, context }) =>
+    playerAccountService.changePlayerAccountRole(
       data,
       context.user,
       getRequestHeaders(),

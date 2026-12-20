@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { roleSchema } from "#/auth/roles";
 import type { Player as DbPlayer } from "#/db/schema";
 import { auditReasonSchema } from "#/features/audit/schemas";
 import { idSchema } from "#/lib/validation";
@@ -46,4 +47,19 @@ export const setPlayerAccountSuspendedSchema = z.discriminatedUnion(
 
 export type SetPlayerAccountSuspendedInput = z.infer<
   typeof setPlayerAccountSuspendedSchema
+>;
+
+export const changePlayerAccountRoleSchema = z
+  .object({
+    playerId: idSchema,
+    expectedRole: roleSchema,
+    newRole: roleSchema,
+  })
+  .refine((input) => input.expectedRole !== input.newRole, {
+    error: "Select a different role",
+    path: ["newRole"],
+  });
+
+export type ChangePlayerAccountRoleInput = z.infer<
+  typeof changePlayerAccountRoleSchema
 >;

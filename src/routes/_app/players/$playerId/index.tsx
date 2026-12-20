@@ -3,7 +3,9 @@ import { cn } from "cn";
 import { ArrowLeftIcon } from "lucide-react";
 import { hasPermission } from "#/auth/permissions";
 import { canRevokeSessions, canSuspendAccount } from "#/auth/policies";
+import { roleDetails } from "#/auth/roles";
 import { buttonVariants } from "#/components/ui/button";
+import { AccountRoleControl } from "#/features/players/account-role-control";
 import { AccountSuspensionControl } from "#/features/players/account-suspension-control";
 import * as playersApi from "#/features/players/api";
 import { SessionRevocationControl } from "#/features/players/session-revocation-control";
@@ -48,6 +50,9 @@ export const Route = createFileRoute("/_app/players/$playerId/")({
 function RouteComponent() {
   const { user } = Route.useRouteContext();
   const { player, account } = Route.useLoaderData();
+
+  const canChangeRole =
+    account !== null && hasPermission(user.role, { user: ["set-role"] });
 
   const canManageSuspension =
     account !== null && canSuspendAccount(user, account.id);
@@ -112,7 +117,7 @@ function RouteComponent() {
 
           {account ? (
             <>
-              <dl className="grid gap-4 sm:grid-cols-2">
+              <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="space-y-1">
                   <dt className="text-sm text-muted-foreground">
                     Email address
@@ -130,12 +135,26 @@ function RouteComponent() {
                     {account.banned ? "Suspended" : "Enabled"}
                   </dd>
                 </div>
+                <div className="space-y-1">
+                  <dt className="text-sm text-muted-foreground">Role</dt>
+                  <dd className="font-medium">
+                    {roleDetails[account.role].label}
+                  </dd>
+                </div>
               </dl>
-              {(canManageSuspension || canManageSessions) && (
+              {(canChangeRole || canManageSuspension || canManageSessions) && (
                 <div
                   key={account.id}
-                  className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end"
+                  className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:flex-wrap sm:justify-end"
                 >
+                  {canChangeRole && (
+                    <AccountRoleControl
+                      playerId={player.id}
+                      currentRole={account.role}
+                      isSelf={user.id === account.id}
+                    />
+                  )}
+
                   {canManageSessions && (
                     <SessionRevocationControl playerId={player.id} />
                   )}

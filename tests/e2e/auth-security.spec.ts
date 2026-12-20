@@ -56,7 +56,7 @@ test("prevents users from promoting themselves to administrator", async ({
   expect(storedUser?.role).toBe("user");
 });
 
-test("prevents administrators from changing account roles", async ({
+test("blocks direct role changes through Better Auth endpoints", async ({
   page,
   database,
   createAccount,

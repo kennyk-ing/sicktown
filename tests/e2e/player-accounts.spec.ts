@@ -60,7 +60,7 @@ test("restricts account information to administrators", async ({
   });
 
   const target = await createAccount({
-    role: "user",
+    role: "tournamentDirector",
     linkedPlayer: {
       firstName: "Jane",
       lastName: "Smith",
@@ -87,6 +87,11 @@ test("restricts account information to administrators", async ({
   const original = (await lookup).request();
 
   await expect(page.getByText(target.email, { exact: true })).toBeVisible();
+
+  await expect(page.getByText("Role", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Tournament director", { exact: true }),
+  ).toBeVisible();
 
   // Anonymous access.
   const anonymous = await replayServerFunction(request, original);

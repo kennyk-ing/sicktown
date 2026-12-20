@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  changePlayerAccountRoleSchema,
   createPlayerSchema,
   setPlayerAccountSuspendedSchema,
   updatePlayerSchema,
@@ -130,5 +131,44 @@ describe("setPlayerAccountSuspendedSchema", () => {
     };
 
     expect(setPlayerAccountSuspendedSchema.parse(input)).toEqual(input);
+  });
+});
+
+describe("changePlayerAccountRoleSchema", () => {
+  const input = {
+    playerId: "01900000-0000-7000-8000-000000000001",
+    expectedRole: "scorekeeper",
+    newRole: "tournamentDirector",
+  };
+
+  it("accepts a role change", () => {
+    expect(changePlayerAccountRoleSchema.parse(input)).toEqual(input);
+  });
+
+  it("rejects an unchanged role", () => {
+    const result = changePlayerAccountRoleSchema.safeParse({
+      ...input,
+      newRole: input.expectedRole,
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("requires the expected role", () => {
+    const result = changePlayerAccountRoleSchema.safeParse({
+      playerId: input.playerId,
+      newRole: input.newRole,
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects multiple role assignments", () => {
+    const result = changePlayerAccountRoleSchema.safeParse({
+      ...input,
+      newRole: ["admin", "scorekeeper"],
+    });
+
+    expect(result.success).toBe(false);
   });
 });
