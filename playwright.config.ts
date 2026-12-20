@@ -24,9 +24,13 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: "pnpm exec vite dev --host localhost --port 18744 --strictPort",
+    command:
+      "pnpm build && pnpm preview --host localhost --port 18744 --strictPort",
     url: baseURL,
-    env: env,
+    env: {
+      ...env,
+      SICKTOWN_E2E: "true",
+    },
     reuseExistingServer: false,
     timeout: 60_000,
   },

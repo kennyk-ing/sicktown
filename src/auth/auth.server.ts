@@ -17,6 +17,18 @@ export const auth = betterAuth({
     schema: authSchema,
   }),
 
+  // E2E tests repeatedly authenticate from the same address.
+  rateLimit: env.e2e
+    ? {
+        customRules: {
+          "/sign-in/email": {
+            window: 10,
+            max: 100,
+          },
+        },
+      }
+    : undefined,
+
   emailAndPassword: {
     enabled: true,
     disableSignUp: true,
