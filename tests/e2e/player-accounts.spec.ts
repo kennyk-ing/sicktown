@@ -1,4 +1,4 @@
-import { expect, signIn, signInRequest, test } from "./fixtures";
+import { authenticate, expect, test } from "./fixtures";
 import {
   replayServerFunction,
   waitForServerFunction,
@@ -7,9 +7,9 @@ import {
 for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
   test(`does not expose account information to ${role}`, async ({
     page,
-    createAccount,
+    createAccountWithoutPassword,
   }) => {
-    const account = await createAccount({
+    const account = await createAccountWithoutPassword({
       role,
       linkedPlayer: {
         firstName: "John",
@@ -17,7 +17,7 @@ for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
       },
     });
 
-    const otherAccount = await createAccount({
+    const otherAccount = await createAccountWithoutPassword({
       role: "user",
       linkedPlayer: {
         firstName: "Jane",
@@ -25,7 +25,7 @@ for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
       },
     });
 
-    await signIn(page, account);
+    await authenticate(page, account);
     await page.goto("/players");
 
     await page.getByRole("link", { name: /Jane Smith/ }).click();
@@ -47,11 +47,12 @@ for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
 test("restricts account information to administrators", async ({
   page,
   request,
-  createAccount,
+  requestFor,
+  createAccountWithoutPassword,
 }) => {
-  const administrator = await createAccount({ role: "admin" });
+  const administrator = await createAccountWithoutPassword({ role: "admin" });
 
-  const viewer = await createAccount({
+  const viewer = await createAccountWithoutPassword({
     role: "user",
     linkedPlayer: {
       firstName: "John",
@@ -59,7 +60,7 @@ test("restricts account information to administrators", async ({
     },
   });
 
-  const target = await createAccount({
+  const target = await createAccountWithoutPassword({
     role: "tournamentDirector",
     linkedPlayer: {
       firstName: "Jane",
@@ -67,7 +68,7 @@ test("restricts account information to administrators", async ({
     },
   });
 
-  await signIn(page, administrator);
+  await authenticate(page, administrator);
   await page.goto("/players");
 
   await expect(
@@ -100,9 +101,9 @@ test("restricts account information to administrators", async ({
   expect(await anonymous.text()).not.toContain(target.email);
 
   // Authenticated access without administrator privileges.
-  await signInRequest(request, viewer);
+  const viewerRequest = await requestFor(viewer);
 
-  const forbidden = await replayServerFunction(request, original);
+  const forbidden = await replayServerFunction(viewerRequest, original);
 
   expect(forbidden.status()).toBe(403);
   expect(await forbidden.text()).not.toContain(target.email);

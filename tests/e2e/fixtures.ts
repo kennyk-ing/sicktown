@@ -31,6 +31,7 @@ type AccountOptions = {
 };
 
 type Fixtures = {
+  requestFor: (account: AccountFixture) => Promise<APIRequestContext>;
   database: typeof db;
   seedPlayers: (records: PlayerFixture[]) => Promise<void>;
   createAccount: (options: AccountOptions) => Promise<AccountWithPassword>;
@@ -105,6 +106,40 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     },
     { auto: true },
   ],
+
+  requestFor: async ({ playwright, baseURL }, use) => {
+    const { getTestAuth } = await import("../auth");
+    const helpers = await getTestAuth();
+    const contexts: APIRequestContext[] = [];
+
+    try {
+      await use(async (account) => {
+        const cookies = await helpers.getCookies({
+          userId: account.id,
+        });
+
+        // Playwright requires complete cookie attributes in storageState.
+        const context = await playwright.request.newContext({
+          baseURL,
+          storageState: {
+            cookies: cookies.map((cookie) => ({
+              ...cookie,
+              expires: cookie.expires ?? -1,
+              httpOnly: cookie.httpOnly ?? true,
+              secure: cookie.secure ?? false,
+              sameSite: cookie.sameSite ?? "Lax",
+            })),
+            origins: [],
+          },
+        });
+
+        contexts.push(context);
+        return context;
+      });
+    } finally {
+      await Promise.all(contexts.map((context) => context.dispose()));
+    }
+  },
 
   seedPlayers: async ({ database }, use) => {
     await use(async (records) => {
