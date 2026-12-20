@@ -1,5 +1,8 @@
+import type { RulesetInput } from "../schemas";
+import { AddOnDetails } from "./add-on-details";
+import { BonusDetails } from "./bonus-details";
+import { PayoutDetails } from "./payout-details";
 import { RebuyDetails } from "./rebuy-details";
-import type { RulesetInput } from "./schemas";
 
 type RulesetDetailsProps = {
   ruleset: RulesetInput;
@@ -58,6 +61,9 @@ export function RulesetDetails({ ruleset }: RulesetDetailsProps) {
         rebuyLimit={ruleset.rebuyLimit}
         rebuyOptions={ruleset.rebuyOptions}
       />
+      <AddOnDetails addOnOptions={ruleset.addOnOptions} />
+      <BonusDetails chipBonusOptions={ruleset.chipBonusOptions} />
+      <PayoutDetails payoutTiers={ruleset.payoutTiers} />
     </div>
   );
 }

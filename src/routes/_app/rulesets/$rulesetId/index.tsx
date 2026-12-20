@@ -3,7 +3,7 @@ import { cn } from "cn";
 import { ArrowLeftIcon } from "lucide-react";
 import { buttonVariants } from "#/components/ui/button";
 import * as rulesetsApi from "#/features/rulesets/api";
-import { RulesetDetails } from "#/features/rulesets/ruleset-details";
+import { RulesetDetails } from "#/features/rulesets/components/ruleset-details";
 import { idSchema } from "#/lib/validation";
 
 export const Route = createFileRoute("/_app/rulesets/$rulesetId/")({

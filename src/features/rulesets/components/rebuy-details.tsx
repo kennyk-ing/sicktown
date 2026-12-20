@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table";
-import type { RulesetInput } from "./schemas";
+import type { RulesetInput } from "../schemas";
 
 type RebuyDetailsProps = Pick<RulesetInput, "rebuyLimit" | "rebuyOptions">;
 
