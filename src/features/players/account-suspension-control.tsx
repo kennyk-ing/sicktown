@@ -58,6 +58,14 @@ export function AccountSuspensionControl({
             "This account is the last active administrator. Assign another administrator before suspending it.",
         } as const;
 
+      case "status-changed":
+        await router.invalidate();
+
+        return {
+          success: false,
+          error: "This account's status has already changed.",
+        } as const;
+
       case "updated":
         await router.invalidate();
         return { success: true } as const;

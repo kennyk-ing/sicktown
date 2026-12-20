@@ -65,6 +65,12 @@ export async function setPlayerAccountSuspended(
     return { status: "protected-account" } as const;
   }
 
+  // Another administrator may have already completed this action.
+  // Preserve the existing suspension reason and avoid duplicate audit entries.
+  if (Boolean(account.banned) === input.suspended) {
+    return { status: "status-changed" } as const;
+  }
+
   if (input.suspended) {
     try {
       await auth.api.banUser({

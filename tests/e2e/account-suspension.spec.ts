@@ -323,6 +323,31 @@ for (const suspended of [true, false]) {
       }),
     ).toBeVisible();
 
+    // Replay the successful request to simulate an administrator
+    // submitting an action from an outdated player detail page.
+    const [accountAfter] = await database
+      .select()
+      .from(user)
+      .where(eq(user.id, target.id));
+
+    const auditAfter = await database.select().from(auditLogs);
+
+    expect(auditAfter).toHaveLength(1);
+
+    const duplicate = await replayServerFunction(
+      page.request,
+      response.request(),
+    );
+
+    expect(duplicate.ok()).toBe(true);
+    expect(await duplicate.text()).toContain("status-changed");
+
+    expect(
+      await database.select().from(user).where(eq(user.id, target.id)),
+    ).toEqual([accountAfter]);
+
+    expect(await database.select().from(auditLogs)).toEqual(auditAfter);
+
     // Restore the initial state so rejected mutations would
     // otherwise produce an observable database change.
     await database
@@ -365,6 +390,32 @@ for (const suspended of [true, false]) {
     ).toEqual([before]);
 
     expect(await database.select().from(auditLogs)).toEqual(auditBefore);
+
+    if (suspended) {
+      // Replay the suspension request as the target administrator.
+      // Another active administrator exists, so the last administrator
+      // safeguard cannot mask a failure of the self-suspension policy.
+      await signInRequest(request, target);
+
+      const selfSuspension = await replayServerFunction(request, original);
+
+      expect(selfSuspension.ok()).toBe(true);
+      expect(await selfSuspension.text()).toContain("protected-account");
+
+      expect(
+        await database.select().from(user).where(eq(user.id, target.id)),
+      ).toEqual([before]);
+
+      expect(await database.select().from(auditLogs)).toEqual(auditBefore);
+
+      // The rejected suspension must leave the administrator signed in.
+      const currentSession = await request.get("/api/auth/get-session");
+
+      await expect(currentSession).toBeOK();
+      expect(await currentSession.json()).toMatchObject({
+        user: { id: target.id },
+      });
+    }
   });
 }
 
