@@ -45,12 +45,9 @@ export const baseRulesetSchema = z.toZod<DbRuleset>()(
 
 export type BaseRuleset = z.infer<typeof baseRulesetSchema>;
 
-// Rebuys and add-ons share the same pricing and chip requirements.
-const chipPurchaseSchema = z
+// Buy-ins, rebuys and add-ons share the same financial rules.
+export const chipPurchaseSchema = z
   .strictObject({
-    name: z.string().trim().min(1, "Name is required"),
-    description: z.string().trim().nullable().default(null),
-
     amount: z.int32().nonnegative(),
     vipContribution: z.int32().nonnegative(),
     chips: z.int32().positive(),
@@ -62,12 +59,19 @@ const chipPurchaseSchema = z
 
 export type ChipPurchase = z.infer<typeof chipPurchaseSchema>;
 
-export const rebuyOptionInputSchema = chipPurchaseSchema.safeExtend({
+const purchaseOptionSchema = chipPurchaseSchema.safeExtend({
+  name: z.string().trim().min(1, "Name is required"),
+  description: z.string().trim().nullable().default(null),
+});
+
+export type PurchaseOption = z.infer<typeof purchaseOptionSchema>;
+
+export const rebuyOptionInputSchema = purchaseOptionSchema.safeExtend({
   countsTowardTournamentLimit: z.boolean(),
   countsTowardSeasonLimit: z.boolean(),
 });
 
-export const addOnOptionInputSchema = chipPurchaseSchema;
+export const addOnOptionInputSchema = purchaseOptionSchema;
 
 // Database fields shared by all ruleset child tables.
 const childFields = {

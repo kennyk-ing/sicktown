@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { TableCell, TableHead } from "#/components/ui/table";
-import type { ChipPurchase } from "../schemas";
+import type { PurchaseOption } from "../schemas";
 
 type PurchaseHeadersProps = {
   label: string;
@@ -8,11 +8,11 @@ type PurchaseHeadersProps = {
 };
 
 type PurchaseCellsProps = {
-  option: ChipPurchase;
+  option: PurchaseOption;
 };
 
 type PurchaseCardProps = {
-  option: ChipPurchase;
+  option: PurchaseOption;
   children?: ReactNode;
 };
 

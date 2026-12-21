@@ -28,7 +28,9 @@ export const listRulesets = async () => {
       id: rulesets.id,
       name: rulesets.name,
       description: rulesets.description,
-      buyInAmount: rulesets.buyInAmount,
+      buyIn: {
+        amount: rulesets.buyInAmount,
+      },
       lockedAt: rulesets.lockedAt,
       retiredAt: rulesets.retiredAt,
       updatedAt: rulesets.updatedAt,

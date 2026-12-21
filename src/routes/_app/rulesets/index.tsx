@@ -57,7 +57,7 @@ function RouteComponent() {
                 </div>
 
                 <span className="shrink-0 text-sm tabular-nums">
-                  ${ruleset.buyInAmount}
+                  ${ruleset.buyIn.amount}
                 </span>
 
                 <ChevronRightIcon
