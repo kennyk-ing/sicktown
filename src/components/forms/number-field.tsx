@@ -12,6 +12,7 @@ type NumberFieldProps = {
   min?: number;
   max?: number;
   step?: number;
+  hideValue?: boolean;
   inputMode?: "numeric" | "decimal";
   serverError?: ReactNode;
 };
@@ -23,6 +24,7 @@ export function NumberField({
   min,
   max,
   step = 1,
+  hideValue = false,
   inputMode = "numeric",
   serverError,
 }: NumberFieldProps) {
@@ -38,7 +40,7 @@ export function NumberField({
       <NumberFieldPrimitive.Root
         id={field.name}
         name={field.name}
-        value={value}
+        value={hideValue ? null : value}
         onValueChange={(value) => field.handleChange(value)}
         required={required}
         disabled={disabled}

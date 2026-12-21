@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BookOpenIcon, ChevronRightIcon } from "lucide-react";
+import { cn } from "cn";
+import { BookOpenIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
+import { buttonVariants } from "#/components/ui/button";
 import {
   Empty,
   EmptyDescription,
@@ -25,6 +27,18 @@ function RouteComponent() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">Rulesets</h1>
+
+        <Link
+          to="/rulesets/new"
+          className={cn(
+            buttonVariants({
+              className: "min-h-11 px-4",
+            }),
+          )}
+        >
+          <PlusIcon aria-hidden="true" data-icon="inline-start" />
+          Create ruleset
+        </Link>
       </header>
 
       {rulesets.length > 0 ? (

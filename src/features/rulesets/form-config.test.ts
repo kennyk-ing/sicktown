@@ -1,5 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
-import { type RulesetFormValues, rulesetFormSchema } from "./form";
+import {
+  getRebuyLimitChange,
+  type RulesetFormValues,
+  rulesetFormSchema,
+} from "./form-config";
 
 const validForm: RulesetFormValues = {
   name: "Regular",
@@ -289,5 +293,67 @@ describe("rulesetFormSchema", () => {
         ["addOns", 0, "vipContribution"],
       ]),
     );
+  });
+});
+
+describe("getRebuyLimitChange", () => {
+  const standard = validForm.rebuys.options[0];
+
+  const exempt = {
+    ...standard,
+    name: "Royalty Rebuy",
+    countsToward: {
+      tournament: false,
+      season: false,
+    },
+  };
+
+  const jBuy = {
+    ...standard,
+    name: "J-buy",
+    countsToward: {
+      tournament: true,
+      season: false,
+    },
+  };
+
+  it("initializes the limit when adding the first counted rebuy", () => {
+    expect(getRebuyLimitChange([], [standard])).toEqual({
+      limit: 1,
+      unlimited: false,
+    });
+  });
+
+  it("initializes the limit when exempt rebuys already exist", () => {
+    expect(getRebuyLimitChange([exempt], [exempt, standard])).toEqual({
+      limit: 1,
+      unlimited: false,
+    });
+  });
+
+  it("preserves the limit when adding another counted rebuy", () => {
+    expect(getRebuyLimitChange([standard], [standard, jBuy])).toBeUndefined();
+  });
+
+  it("preserves the limit while a counted rebuy remains", () => {
+    expect(getRebuyLimitChange([standard, jBuy], [jBuy])).toBeUndefined();
+  });
+
+  it("resets the limit when removing the last counted rebuy", () => {
+    expect(getRebuyLimitChange([standard], [])).toEqual({
+      limit: 0,
+      unlimited: false,
+    });
+  });
+
+  it("resets the limit when only exempt rebuys remain", () => {
+    expect(getRebuyLimitChange([standard, exempt], [exempt])).toEqual({
+      limit: 0,
+      unlimited: false,
+    });
+  });
+
+  it("leaves the limit unchanged when adding an exempt rebuy", () => {
+    expect(getRebuyLimitChange([], [exempt])).toBeUndefined();
   });
 });

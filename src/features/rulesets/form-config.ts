@@ -1,3 +1,4 @@
+import { formOptions } from "@tanstack/react-form";
 import { z } from "zod";
 import { rulesetInputSchema } from "./schemas";
 
@@ -128,3 +129,60 @@ export const rulesetFormSchema = z
   });
 
 export type RulesetFormValues = z.input<typeof rulesetFormSchema>;
+
+const defaultValues: RulesetFormValues = {
+  name: "",
+  description: "",
+
+  playerLimits: {
+    min: null,
+    cap: null,
+    waitlist: 0,
+  },
+
+  buyIn: {
+    amount: null,
+    vipContribution: 0,
+    chips: null,
+  },
+
+  rebuys: {
+    limit: 0,
+    unlimited: false,
+    options: [],
+  },
+
+  addOns: [],
+  bonuses: [],
+  payoutTiers: [],
+};
+
+export const rulesetFormOptions = formOptions({
+  defaultValues,
+  validators: {
+    onSubmit: rulesetFormSchema,
+  },
+});
+
+type RebuyOptions = RulesetFormValues["rebuys"]["options"];
+
+export function hasCountedRebuys(options: RebuyOptions) {
+  return options.some((option) => option.countsToward.tournament);
+}
+
+// Only initialize or reset the limit when crossing between
+// having counted rebuys and having none.
+export function getRebuyLimitChange(
+  previous: RebuyOptions,
+  next: RebuyOptions,
+) {
+  const hadCountedRebuys = hasCountedRebuys(previous);
+  const hasCounted = hasCountedRebuys(next);
+
+  if (hadCountedRebuys === hasCounted) return undefined;
+
+  return {
+    limit: hasCounted ? 1 : 0,
+    unlimited: false,
+  };
+}

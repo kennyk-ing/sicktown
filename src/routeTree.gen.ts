@@ -17,6 +17,7 @@ import { Route as AppRulesetsRouteRouteImport } from './routes/_app/rulesets/rou
 import { Route as AppPlayersIndexRouteImport } from './routes/_app/players/index'
 import { Route as AppPlayersNewRouteImport } from './routes/_app/players/new'
 import { Route as AppRulesetsIndexRouteImport } from './routes/_app/rulesets/index'
+import { Route as AppRulesetsNewRouteImport } from './routes/_app/rulesets/new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AppPlayersPlayerIdIndexRouteImport } from './routes/_app/players/$playerId/index'
 import { Route as AppPlayersPlayerIdEditRouteImport } from './routes/_app/players/$playerId/edit'
@@ -61,6 +62,11 @@ const AppRulesetsIndexRoute = AppRulesetsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRulesetsRouteRoute,
 } as any)
+const AppRulesetsNewRoute = AppRulesetsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppRulesetsRouteRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -89,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/rulesets': typeof AppRulesetsRouteRouteWithChildren
   '/players/new': typeof AppPlayersNewRoute
+  '/rulesets/new': typeof AppRulesetsNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/players/': typeof AppPlayersIndexRoute
   '/rulesets/': typeof AppRulesetsIndexRoute
@@ -101,6 +108,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/': typeof AppIndexRoute
   '/players/new': typeof AppPlayersNewRoute
+  '/rulesets/new': typeof AppRulesetsNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/players': typeof AppPlayersIndexRoute
   '/rulesets': typeof AppRulesetsIndexRoute
@@ -116,6 +124,7 @@ export interface FileRoutesById {
   '/_app/rulesets': typeof AppRulesetsRouteRouteWithChildren
   '/_app/': typeof AppIndexRoute
   '/_app/players/new': typeof AppPlayersNewRoute
+  '/_app/rulesets/new': typeof AppRulesetsNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_app/players/': typeof AppPlayersIndexRoute
   '/_app/rulesets/': typeof AppRulesetsIndexRoute
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/rulesets'
     | '/players/new'
+    | '/rulesets/new'
     | '/api/auth/$'
     | '/players/'
     | '/rulesets/'
@@ -143,6 +153,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/'
     | '/players/new'
+    | '/rulesets/new'
     | '/api/auth/$'
     | '/players'
     | '/rulesets'
@@ -157,6 +168,7 @@ export interface FileRouteTypes {
     | '/_app/rulesets'
     | '/_app/'
     | '/_app/players/new'
+    | '/_app/rulesets/new'
     | '/api/auth/$'
     | '/_app/players/'
     | '/_app/rulesets/'
@@ -230,6 +242,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRulesetsIndexRouteImport
       parentRoute: typeof AppRulesetsRouteRoute
     }
+    '/_app/rulesets/new': {
+      id: '/_app/rulesets/new'
+      path: '/new'
+      fullPath: '/rulesets/new'
+      preLoaderRoute: typeof AppRulesetsNewRouteImport
+      parentRoute: typeof AppRulesetsRouteRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -262,11 +281,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRulesetsRouteRouteChildren {
+  AppRulesetsNewRoute: typeof AppRulesetsNewRoute
   AppRulesetsIndexRoute: typeof AppRulesetsIndexRoute
   AppRulesetsRulesetIdIndexRoute: typeof AppRulesetsRulesetIdIndexRoute
 }
 
 const AppRulesetsRouteRouteChildren: AppRulesetsRouteRouteChildren = {
+  AppRulesetsNewRoute: AppRulesetsNewRoute,
   AppRulesetsIndexRoute: AppRulesetsIndexRoute,
   AppRulesetsRulesetIdIndexRoute: AppRulesetsRulesetIdIndexRoute,
 }
