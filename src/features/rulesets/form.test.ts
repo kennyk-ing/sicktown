@@ -1,0 +1,293 @@
+import { assert, describe, expect, it } from "vitest";
+import { type RulesetFormValues, rulesetFormSchema } from "./form";
+
+const validForm: RulesetFormValues = {
+  name: "Regular",
+  description: "",
+
+  playerLimits: {
+    min: 12,
+    cap: 24,
+    waitlist: 6,
+  },
+
+  buyIn: {
+    amount: 50,
+    vipContribution: 10,
+    chips: 10000,
+  },
+
+  rebuys: {
+    limit: 1,
+    unlimited: false,
+    options: [
+      {
+        name: "Standard",
+        description: "",
+        amount: 40,
+        vipContribution: 0,
+        chips: 10000,
+        countsToward: {
+          tournament: true,
+          season: true,
+        },
+      },
+    ],
+  },
+
+  addOns: [],
+  bonuses: [],
+
+  payoutTiers: [
+    {
+      minPlayers: 12,
+      percentages: [60, 40],
+    },
+  ],
+};
+
+function errorPaths(values: RulesetFormValues) {
+  const result = rulesetFormSchema.safeParse(values);
+
+  assert(!result.success);
+
+  return result.error.issues.map((issue) => issue.path);
+}
+
+describe("rulesetFormSchema", () => {
+  it("normalizes blank descriptions to null", () => {
+    const result = rulesetFormSchema.parse({
+      ...validForm,
+      description: "   ",
+    });
+
+    expect(result.description).toBeNull();
+    expect(result.rebuys.options[0].description).toBeNull();
+  });
+
+  it("preserves a configured rebuy limit", () => {
+    const result = rulesetFormSchema.parse(validForm);
+
+    expect(result.rebuys.limit).toBe(1);
+    expect(result.rebuys).not.toHaveProperty("unlimited");
+  });
+
+  it.each([
+    null,
+    0,
+    3,
+  ])("submits unlimited rebuys when the previous limit is %s", (limit) => {
+    const result = rulesetFormSchema.parse({
+      ...validForm,
+      rebuys: {
+        ...validForm.rebuys,
+        limit,
+        unlimited: true,
+      },
+    });
+
+    expect(result.rebuys.limit).toBeNull();
+  });
+
+  it("rejects a blank rebuy limit unless unlimited is selected", () => {
+    const paths = errorPaths({
+      ...validForm,
+      rebuys: {
+        ...validForm.rebuys,
+        limit: null,
+      },
+    });
+
+    expect(paths).toContainEqual(["rebuys", "limit"]);
+  });
+
+  it("reports multiple blank numeric fields independently", () => {
+    const paths = errorPaths({
+      ...validForm,
+      playerLimits: {
+        ...validForm.playerLimits,
+        min: null,
+      },
+      buyIn: {
+        ...validForm.buyIn,
+        amount: null,
+        chips: null,
+      },
+    });
+
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        ["playerLimits", "min"],
+        ["buyIn", "amount"],
+        ["buyIn", "chips"],
+      ]),
+    );
+  });
+
+  it("converts payout percentages to integer basis points", () => {
+    const result = rulesetFormSchema.parse({
+      ...validForm,
+      payoutTiers: [
+        {
+          minPlayers: 12,
+          percentages: [50, 33.33, 16.38, 0.29],
+        },
+      ],
+    });
+
+    expect(result.payoutTiers).toEqual([
+      {
+        minPlayers: 12,
+        basisPoints: [5000, 3333, 1638, 29],
+      },
+    ]);
+  });
+
+  it("rejects percentages with more than two decimal places", () => {
+    const paths = errorPaths({
+      ...validForm,
+      payoutTiers: [
+        {
+          minPlayers: 12,
+          percentages: [66.666, 33.334],
+        },
+      ],
+    });
+
+    expect(paths).toContainEqual(["payoutTiers", 0, "percentages", 0]);
+  });
+
+  it("reports blank payout percentages against their individual fields", () => {
+    const paths = errorPaths({
+      ...validForm,
+      payoutTiers: [
+        {
+          minPlayers: 12,
+          percentages: [60, null],
+        },
+      ],
+    });
+
+    expect(paths).toContainEqual(["payoutTiers", 0, "percentages", 1]);
+  });
+
+  it("reports payout total errors against the form's percentage field", () => {
+    const paths = errorPaths({
+      ...validForm,
+      payoutTiers: [
+        {
+          minPlayers: 12,
+          percentages: [60, 30],
+        },
+      ],
+    });
+
+    expect(paths).toContainEqual(["payoutTiers", 0, "percentages"]);
+  });
+
+  it("preserves nested business validation error paths", () => {
+    const paths = errorPaths({
+      ...validForm,
+      rebuys: {
+        ...validForm.rebuys,
+        options: [
+          {
+            ...validForm.rebuys.options[0],
+            vipContribution: 100,
+          },
+        ],
+      },
+    });
+
+    expect(paths).toContainEqual(["rebuys", "options", 0, "vipContribution"]);
+  });
+
+  it("reports blank fields and independent business rule violations together", () => {
+    const paths = errorPaths({
+      ...validForm,
+      buyIn: {
+        ...validForm.buyIn,
+        chips: null,
+      },
+      payoutTiers: [
+        {
+          minPlayers: 12,
+          percentages: [60, 30],
+        },
+      ],
+    });
+
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        ["buyIn", "chips"],
+        ["payoutTiers", 0, "percentages"],
+      ]),
+    );
+  });
+
+  it("reports independent cross-field violations when a number is blank", () => {
+    const paths = errorPaths({
+      ...validForm,
+      playerLimits: {
+        ...validForm.playerLimits,
+        cap: 8,
+      },
+      buyIn: {
+        ...validForm.buyIn,
+        chips: null,
+        vipContribution: 60,
+      },
+    });
+
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        ["buyIn", "chips"],
+        ["playerLimits", "cap"],
+        ["buyIn", "vipContribution"],
+      ]),
+    );
+  });
+
+  it("reports percentage precision errors alongside unrelated field errors", () => {
+    const paths = errorPaths({
+      ...validForm,
+      name: "",
+      payoutTiers: [
+        {
+          minPlayers: 12,
+          percentages: [66.666, 33.334],
+        },
+      ],
+    });
+
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        ["name"],
+        ["payoutTiers", 0, "percentages", 0],
+        ["payoutTiers", 0, "percentages", 1],
+      ]),
+    );
+  });
+
+  it("validates purchase amounts when an option's chip amount is blank", () => {
+    const paths = errorPaths({
+      ...validForm,
+      addOns: [
+        {
+          name: "Standard",
+          description: "",
+          amount: 20,
+          vipContribution: 30,
+          chips: null,
+        },
+      ],
+    });
+
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        ["addOns", 0, "chips"],
+        ["addOns", 0, "vipContribution"],
+      ]),
+    );
+  });
+});
