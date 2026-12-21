@@ -86,3 +86,25 @@ test("allows tournament directors to create but not edit players", async ({
 
   await expect(page).toHaveURL(/\/access-denied$/);
 });
+
+test("restricts ruleset management to administrators", async ({
+  page,
+  createAccount,
+}) => {
+  const account = await createAccount({
+    role: "tournamentDirector",
+    linkedPlayer: {
+      firstName: "John",
+      lastName: "Smith",
+    },
+  });
+
+  await authenticate(page, account);
+  await page.goto("/");
+
+  await expect(page.getByRole("link", { name: "Rulesets" })).toHaveCount(0);
+
+  await page.goto("/rulesets");
+
+  await expect(page).toHaveURL(/\/access-denied$/);
+});
