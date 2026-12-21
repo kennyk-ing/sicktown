@@ -1,14 +1,62 @@
-import { PlusIcon, Trash2Icon } from "lucide-react";
-import { Button } from "#/components/ui/button";
 import { FieldGroup, FieldLegend, FieldSet } from "#/components/ui/field";
-import { withForm } from "#/hooks/form";
+import { withFieldGroup, withForm } from "#/hooks/form";
 import {
   getRebuyLimitChange,
   hasCountedRebuys,
   purchaseOptionDefaults,
   rulesetFormOptions,
 } from "../form-config";
-import { PurchaseOptionFields } from "./purchase-option-fields";
+import { CreateOptionButton, OptionCard } from "./option-fields";
+
+// Shared purchase fields
+
+const PurchaseOptionFields = withFieldGroup({
+  defaultValues: purchaseOptionDefaults,
+  render: function PurchaseOptionFields({ group }) {
+    return (
+      <>
+        <group.AppField name="name">
+          {(field) => (
+            <field.TextField label="Name" required autoComplete="off" />
+          )}
+        </group.AppField>
+
+        <group.AppField name="description">
+          {(field) => (
+            <field.TextField
+              label="Description (optional)"
+              autoComplete="off"
+            />
+          )}
+        </group.AppField>
+
+        <FieldGroup className="grid grid-cols-2 sm:grid-cols-3">
+          <group.AppField name="amount">
+            {(field) => (
+              <field.NumberField label="Amount ($)" min={0} required />
+            )}
+          </group.AppField>
+
+          <group.AppField name="vipContribution">
+            {(field) => (
+              <field.NumberField
+                label="VIP contribution ($)"
+                min={0}
+                required
+              />
+            )}
+          </group.AppField>
+
+          <group.AppField name="chips">
+            {(field) => <field.NumberField label="Chips" min={1} required />}
+          </group.AppField>
+        </FieldGroup>
+      </>
+    );
+  },
+});
+
+// Rebuys
 
 export const RebuyFields = withForm({
   ...rulesetFormOptions,
@@ -98,22 +146,12 @@ export const RebuyFields = withForm({
 
                 {/* Individual rebuy options */}
                 {options.map((_, index) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: Unsaved options have no database identifiers.
-                  <FieldSet key={index} className="rounded-lg border p-4">
-                    <div className="flex items-center justify-between gap-4">
-                      <h3 className="font-medium">Rebuy {index + 1}</h3>
-
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Remove rebuy ${index + 1}`}
-                        onClick={() => removeRebuy(index)}
-                      >
-                        <Trash2Icon aria-hidden="true" />
-                      </Button>
-                    </div>
-
+                  <OptionCard
+                    // biome-ignore lint/suspicious/noArrayIndexKey: Unsaved options have no database identifiers.
+                    key={index}
+                    title={`Rebuy ${index + 1}`}
+                    onRemove={() => removeRebuy(index)}
+                  >
                     <PurchaseOptionFields
                       form={form}
                       fields={`rebuys.options[${index}]`}
@@ -144,21 +182,53 @@ export const RebuyFields = withForm({
                         </form.AppField>
                       </FieldGroup>
                     </FieldSet>
-                  </FieldSet>
+                  </OptionCard>
                 ))}
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 self-start"
-                  onClick={addRebuy}
-                >
-                  <PlusIcon aria-hidden="true" data-icon="inline-start" />
-                  Create rebuy
-                </Button>
+                <CreateOptionButton label="Create rebuy" onClick={addRebuy} />
               </FieldGroup>
             );
           }}
+        </form.Field>
+      </FieldSet>
+    );
+  },
+});
+
+// Add-ons
+
+export const AddOnFields = withForm({
+  ...rulesetFormOptions,
+  render: function AddOnFields({ form }) {
+    return (
+      <FieldSet>
+        <FieldLegend className="font-semibold tracking-tight data-[variant=legend]:text-xl">
+          Add-ons
+        </FieldLegend>
+
+        <form.Field name="addOns" mode="array">
+          {(field) => (
+            <FieldGroup>
+              {field.state.value.map((_, index) => (
+                <OptionCard
+                  // biome-ignore lint/suspicious/noArrayIndexKey: Unsaved options have no database identifiers.
+                  key={index}
+                  title={`Add-on ${index + 1}`}
+                  onRemove={() => field.removeValue(index)}
+                >
+                  <PurchaseOptionFields
+                    form={form}
+                    fields={`addOns[${index}]`}
+                  />
+                </OptionCard>
+              ))}
+
+              <CreateOptionButton
+                label="Create add-on"
+                onClick={() => field.pushValue({ ...purchaseOptionDefaults })}
+              />
+            </FieldGroup>
+          )}
         </form.Field>
       </FieldSet>
     );

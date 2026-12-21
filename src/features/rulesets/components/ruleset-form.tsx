@@ -2,9 +2,8 @@ import { useHydrated } from "@tanstack/react-router";
 import { FieldGroup, FieldLegend, FieldSet } from "#/components/ui/field";
 import { withForm } from "#/hooks/form";
 import { rulesetFormOptions } from "../form-config";
-import { AddOnFields } from "./add-on-fields";
 import { BonusFields } from "./bonus-fields";
-import { RebuyFields } from "./rebuy-fields";
+import { AddOnFields, RebuyFields } from "./purchase-fields";
 
 export const RulesetForm = withForm({
   ...rulesetFormOptions,

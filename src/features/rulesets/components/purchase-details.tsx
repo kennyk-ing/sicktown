@@ -1,23 +1,25 @@
+import { CheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { TableCell, TableHead } from "#/components/ui/table";
-import type { PurchaseOption } from "../schemas";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "#/components/ui/table";
+import type { PurchaseOption, RulesetInput } from "../schemas";
+import { EmptyRuleSection } from "./empty-rule-section";
+
+// Shared purchase presentation
 
 type PurchaseHeadersProps = {
   label: string;
   rowSpan?: number;
 };
 
-type PurchaseCellsProps = {
-  option: PurchaseOption;
-};
-
-type PurchaseCardProps = {
-  option: PurchaseOption;
-  children?: ReactNode;
-};
-
-// Shared desktop and tablet column headings.
-export function PurchaseHeaders({ label, rowSpan }: PurchaseHeadersProps) {
+// Desktop and tablet column headings.
+function PurchaseHeaders({ label, rowSpan }: PurchaseHeadersProps) {
   return (
     <>
       <TableHead scope="col" rowSpan={rowSpan}>
@@ -36,8 +38,12 @@ export function PurchaseHeaders({ label, rowSpan }: PurchaseHeadersProps) {
   );
 }
 
-// Shared desktop and tablet purchase details.
-export function PurchaseCells({ option }: PurchaseCellsProps) {
+type PurchaseCellsProps = {
+  option: PurchaseOption;
+};
+
+// Desktop and tablet purchase details.
+function PurchaseCells({ option }: PurchaseCellsProps) {
   return (
     <>
       <TableHead scope="row" className="whitespace-normal">
@@ -57,8 +63,13 @@ export function PurchaseCells({ option }: PurchaseCellsProps) {
   );
 }
 
+type PurchaseCardProps = {
+  option: PurchaseOption;
+  children?: ReactNode;
+};
+
 // Mobile purchase details with optional fields for rebuy limits.
-export function PurchaseCard({ option, children }: PurchaseCardProps) {
+function PurchaseCard({ option, children }: PurchaseCardProps) {
   return (
     <div className="space-y-3 p-4">
       <div>
@@ -83,5 +94,144 @@ export function PurchaseCard({ option, children }: PurchaseCardProps) {
         {children}
       </dl>
     </div>
+  );
+}
+
+// Rebuys
+
+function LimitIndicator({ counts }: { counts: boolean }) {
+  return (
+    <>
+      {counts ? (
+        <CheckIcon aria-hidden="true" className="mx-auto size-4" />
+      ) : (
+        <span aria-hidden="true" className="text-muted-foreground">
+          —
+        </span>
+      )}
+      <span className="sr-only">{counts ? "Counts" : "Exempt"}</span>
+    </>
+  );
+}
+
+type RebuyDetailsProps = Pick<RulesetInput, "rebuys">;
+
+export function RebuyDetails({ rebuys }: RebuyDetailsProps) {
+  if (rebuys.options.length === 0) {
+    return <EmptyRuleSection title="Rebuys" />;
+  }
+
+  return (
+    <section className="space-y-4">
+      <h2 className="text-xl font-semibold tracking-tight">Rebuys</h2>
+
+      {/* A zero limit means all available rebuys are exempt. */}
+      {rebuys.limit !== 0 && (
+        <p className="text-sm">
+          <span className="text-muted-foreground">Tournament limit:</span>{" "}
+          {rebuys.limit === null ? "Unlimited" : `${rebuys.limit} per player`}
+        </p>
+      )}
+
+      {/* Desktop and tablet */}
+      <div className="hidden overflow-hidden rounded-lg border md:block">
+        <Table>
+          <colgroup span={4} />
+          <colgroup span={2} />
+          <TableHeader className="bg-muted/50">
+            <TableRow>
+              <PurchaseHeaders label="Rebuy" rowSpan={2} />
+              <TableHead
+                scope="colgroup"
+                colSpan={2}
+                className="border-l text-center"
+              >
+                Counts toward
+              </TableHead>
+            </TableRow>
+            <TableRow>
+              <TableHead scope="col" className="border-l text-center">
+                Tournament
+              </TableHead>
+              <TableHead scope="col" className="text-center">
+                Season
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+
+          <TableBody>
+            {rebuys.options.map((option) => (
+              <TableRow key={option.name}>
+                <PurchaseCells option={option} />
+                <TableCell className="border-l text-center">
+                  <LimitIndicator counts={option.countsToward.tournament} />
+                </TableCell>
+                <TableCell className="text-center">
+                  <LimitIndicator counts={option.countsToward.season} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Mobile */}
+      <div className="divide-y rounded-lg border md:hidden">
+        {rebuys.options.map((option) => (
+          <PurchaseCard key={option.name} option={option}>
+            <div>
+              <dt className="text-muted-foreground">Tournament limit</dt>
+              <dd>{option.countsToward.tournament ? "Counts" : "Exempt"}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Season limit</dt>
+              <dd>{option.countsToward.season ? "Counts" : "Exempt"}</dd>
+            </div>
+          </PurchaseCard>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// Add-ons
+
+type AddOnDetailsProps = Pick<RulesetInput, "addOns">;
+
+export function AddOnDetails({ addOns }: AddOnDetailsProps) {
+  if (addOns.length === 0) {
+    return <EmptyRuleSection title="Add-ons" />;
+  }
+
+  return (
+    <section className="space-y-4">
+      <h2 className="text-xl font-semibold tracking-tight">Add-ons</h2>
+
+      {/* Desktop and tablet */}
+      <div className="hidden overflow-hidden rounded-lg border md:block">
+        <Table>
+          <TableHeader className="bg-muted/50">
+            <TableRow>
+              <PurchaseHeaders label="Add-on" />
+            </TableRow>
+          </TableHeader>
+
+          <TableBody>
+            {addOns.map((option) => (
+              <TableRow key={option.name}>
+                <PurchaseCells option={option} />
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Mobile */}
+      <div className="divide-y rounded-lg border md:hidden">
+        {addOns.map((option) => (
+          <PurchaseCard key={option.name} option={option} />
+        ))}
+      </div>
+    </section>
   );
 }

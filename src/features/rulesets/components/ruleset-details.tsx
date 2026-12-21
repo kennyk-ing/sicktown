@@ -1,8 +1,7 @@
 import type { RulesetInput } from "../schemas";
-import { AddOnDetails } from "./add-on-details";
 import { BonusDetails } from "./bonus-details";
 import { PayoutDetails } from "./payout-details";
-import { RebuyDetails } from "./rebuy-details";
+import { AddOnDetails, RebuyDetails } from "./purchase-details";
 
 type RulesetDetailsProps = {
   ruleset: RulesetInput;
