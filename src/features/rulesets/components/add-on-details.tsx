@@ -7,10 +7,10 @@ import {
   PurchaseHeaders,
 } from "./purchase-details";
 
-type AddOnDetailsProps = Pick<RulesetInput, "addOnOptions">;
+type AddOnDetailsProps = Pick<RulesetInput, "addOns">;
 
-export function AddOnDetails({ addOnOptions }: AddOnDetailsProps) {
-  if (addOnOptions.length === 0) {
+export function AddOnDetails({ addOns }: AddOnDetailsProps) {
+  if (addOns.length === 0) {
     return <EmptyRuleSection title="Add-ons" />;
   }
 
@@ -28,7 +28,7 @@ export function AddOnDetails({ addOnOptions }: AddOnDetailsProps) {
           </TableHeader>
 
           <TableBody>
-            {addOnOptions.map((option) => (
+            {addOns.map((option) => (
               <TableRow key={option.name}>
                 <PurchaseCells option={option} />
               </TableRow>
@@ -39,7 +39,7 @@ export function AddOnDetails({ addOnOptions }: AddOnDetailsProps) {
 
       {/* Mobile */}
       <div className="divide-y rounded-lg border md:hidden">
-        {addOnOptions.map((option) => (
+        {addOns.map((option) => (
           <PurchaseCard key={option.name} option={option} />
         ))}
       </div>

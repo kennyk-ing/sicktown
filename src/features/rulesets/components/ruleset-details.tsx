@@ -9,6 +9,8 @@ type RulesetDetailsProps = {
 };
 
 export function RulesetDetails({ ruleset }: RulesetDetailsProps) {
+  const { playerLimits, buyIn, rebuys, addOns, bonuses, payoutTiers } = ruleset;
+
   return (
     <div className="flex flex-col gap-8">
       <section className="space-y-4">
@@ -17,18 +19,18 @@ export function RulesetDetails({ ruleset }: RulesetDetailsProps) {
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <div>
             <dt className="text-sm text-muted-foreground">Minimum players</dt>
-            <dd className="font-medium">{ruleset.minimumPlayers}</dd>
+            <dd className="font-medium">{playerLimits.min}</dd>
           </div>
 
           <div>
             <dt className="text-sm text-muted-foreground">Player capacity</dt>
-            <dd className="font-medium">{ruleset.playerCapacity}</dd>
+            <dd className="font-medium">{playerLimits.cap}</dd>
           </div>
 
           <div>
             <dt className="text-sm text-muted-foreground">Waitlist capacity</dt>
             <dd className="font-medium">
-              {ruleset.waitlistCapacity || "Disabled"}
+              {playerLimits.waitlist || "Disabled"}
             </dd>
           </div>
         </dl>
@@ -40,30 +42,27 @@ export function RulesetDetails({ ruleset }: RulesetDetailsProps) {
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <div>
             <dt className="text-sm text-muted-foreground">Amount</dt>
-            <dd className="font-medium">${ruleset.buyInAmount}</dd>
+            <dd className="font-medium">${buyIn.amount}</dd>
           </div>
 
           <div>
             <dt className="text-sm text-muted-foreground">VIP contribution</dt>
-            <dd className="font-medium">${ruleset.buyInVipContribution}</dd>
+            <dd className="font-medium">${buyIn.vipContribution}</dd>
           </div>
 
           <div>
             <dt className="text-sm text-muted-foreground">Starting chips</dt>
             <dd className="font-medium">
-              {ruleset.buyInChips.toLocaleString("en-US")}
+              {buyIn.chips.toLocaleString("en-US")}
             </dd>
           </div>
         </dl>
       </section>
 
-      <RebuyDetails
-        rebuyLimit={ruleset.rebuyLimit}
-        rebuyOptions={ruleset.rebuyOptions}
-      />
-      <AddOnDetails addOnOptions={ruleset.addOnOptions} />
-      <BonusDetails bonusOptions={ruleset.bonusOptions} />
-      <PayoutDetails payoutTiers={ruleset.payoutTiers} />
+      <RebuyDetails rebuys={rebuys} />
+      <AddOnDetails addOns={addOns} />
+      <BonusDetails bonuses={bonuses} />
+      <PayoutDetails payoutTiers={payoutTiers} />
     </div>
   );
 }

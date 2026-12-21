@@ -2,59 +2,56 @@ import { z } from "zod";
 import type {
   AddOnOption as DbAddOnOption,
   BonusOption as DbBonusOption,
-  PayoutTier as DbPayoutTier,
-  RebuyOption as DbRebuyOption,
-  Ruleset as DbRuleset,
 } from "#/db/schema";
 import { idSchema } from "#/lib/validation";
 
-export const baseRulesetInputSchema = z
+// Database-generated fields shared by stored ruleset children.
+const childFields = {
+  id: idSchema,
+  rulesetId: idSchema,
+  createdAt: z.date(),
+  updatedAt: z.date(),
+};
+
+// Player limits
+
+const capacityFields = z.object({
+  min: z.int32().min(2, "Require at least two players"),
+  cap: z.int32().min(2, "Allow at least two players"),
+});
+
+export const playerLimitsSchema = z
   .strictObject({
-    name: z.string().trim().min(1, "Ruleset name is required"),
-    description: z.string().trim().nullable().default(null),
-
-    minimumPlayers: z.int32().min(2, "Require at least two players"),
-    playerCapacity: z.int32().min(2, "Allow at least two players"),
-    waitlistCapacity: z.int32().nonnegative(),
-
-    buyInAmount: z.int32().nonnegative(),
-    buyInVipContribution: z.int32().nonnegative(),
-    buyInChips: z.int32().positive(),
-
-    // Require an explicit null for unlimited rebuys.
-    rebuyLimit: z.int32().nonnegative().nullable(),
+    ...capacityFields.shape,
+    waitlist: z.int32().nonnegative(),
   })
-  .refine((rules) => rules.buyInVipContribution <= rules.buyInAmount, {
-    error: "VIP contribution cannot exceed the buy-in",
-    path: ["buyInVipContribution"],
-  })
-  .refine((rules) => rules.playerCapacity >= rules.minimumPlayers, {
+  .refine((limits) => limits.cap >= limits.min, {
     error: "Player capacity cannot be less than minimum attendance",
-    path: ["playerCapacity"],
+    path: ["cap"],
+    // An incomplete waitlist field shouldn't prevent capacity validation.
+    when: ({ value }) => capacityFields.safeParse(value).success,
   });
 
-export const baseRulesetSchema = z.toZod<DbRuleset>()(
-  baseRulesetInputSchema.safeExtend({
-    id: idSchema,
-    lockedAt: z.date().nullable(),
-    retiredAt: z.date().nullable(),
-    createdAt: z.date(),
-    updatedAt: z.date(),
-  }),
-);
+export type PlayerLimits = z.infer<typeof playerLimitsSchema>;
 
-export type BaseRuleset = z.infer<typeof baseRulesetSchema>;
+// Chip purchases
+
+const purchaseAmounts = z.object({
+  amount: z.int32().nonnegative(),
+  vipContribution: z.int32().nonnegative(),
+});
 
 // Buy-ins, rebuys and add-ons share the same financial rules.
 export const chipPurchaseSchema = z
   .strictObject({
-    amount: z.int32().nonnegative(),
-    vipContribution: z.int32().nonnegative(),
+    ...purchaseAmounts.shape,
     chips: z.int32().positive(),
   })
   .refine((purchase) => purchase.vipContribution <= purchase.amount, {
     error: "VIP contribution cannot exceed the purchase amount",
     path: ["vipContribution"],
+    // An incomplete chip amount shouldn't prevent financial validation.
+    when: ({ value }) => purchaseAmounts.safeParse(value).success,
   });
 
 export type ChipPurchase = z.infer<typeof chipPurchaseSchema>;
@@ -66,70 +63,7 @@ const purchaseOptionSchema = chipPurchaseSchema.safeExtend({
 
 export type PurchaseOption = z.infer<typeof purchaseOptionSchema>;
 
-export const rebuyOptionInputSchema = purchaseOptionSchema.safeExtend({
-  countsTowardTournamentLimit: z.boolean(),
-  countsTowardSeasonLimit: z.boolean(),
-});
-
-export const addOnOptionInputSchema = purchaseOptionSchema;
-
-// Database fields shared by all ruleset child tables.
-const childFields = {
-  id: idSchema,
-  rulesetId: idSchema,
-  createdAt: z.date(),
-  updatedAt: z.date(),
-};
-
-export const rebuyOptionSchema = z.toZod<DbRebuyOption>()(
-  rebuyOptionInputSchema.safeExtend(childFields),
-);
-
-export type RebuyOption = z.infer<typeof rebuyOptionSchema>;
-
-export const addOnOptionSchema = z.toZod<DbAddOnOption>()(
-  addOnOptionInputSchema.safeExtend(childFields),
-);
-
-export type AddOnOption = z.infer<typeof addOnOptionSchema>;
-
-export const bonusOptionInputSchema = z.strictObject({
-  name: z.string().trim().min(1, "Bonus name is required"),
-  chips: z.int32().positive(),
-});
-
-export const bonusOptionSchema = z.toZod<DbBonusOption>()(
-  bonusOptionInputSchema.safeExtend(childFields),
-);
-
-export type BonusOption = z.infer<typeof bonusOptionSchema>;
-
-const fullPayout = 10_000; // 100% in basis points.
-
-const payoutSharesSchema = z
-  .array(z.int32().positive().max(fullPayout))
-  .min(1, "At least one place must be paid")
-  .refine(
-    (shares) => shares.reduce((sum, share) => sum + share, 0) === fullPayout,
-    "Payouts must total 100%",
-  );
-
-export const payoutTierInputSchema = z
-  .strictObject({
-    minimumPlayers: z.int32().min(2, "Require at least two players"),
-    payoutBasisPoints: payoutSharesSchema,
-  })
-  .refine((tier) => tier.payoutBasisPoints.length <= tier.minimumPlayers, {
-    error: "Paid places cannot exceed minimum attendance",
-    path: ["payoutBasisPoints"],
-  });
-
-export const payoutTierSchema = z.toZod<DbPayoutTier>()(
-  payoutTierInputSchema.safeExtend(childFields),
-);
-
-export type PayoutTier = z.infer<typeof payoutTierSchema>;
-
+// Option names must be unique within their own collection.
 function validateUniqueNames(
   options: { name: string }[],
   ctx: z.RefinementCtx,
@@ -151,35 +85,132 @@ function validateUniqueNames(
   });
 }
 
+// Rebuys
+
+export const rebuyOptionInputSchema = purchaseOptionSchema.safeExtend({
+  countsToward: z.strictObject({
+    tournament: z.boolean(),
+    season: z.boolean(),
+  }),
+});
+
+export const rebuyOptionSchema = rebuyOptionInputSchema.safeExtend(childFields);
+
+export type RebuyOption = z.infer<typeof rebuyOptionSchema>;
+
+export const rebuysInputSchema = z
+  .strictObject({
+    // Require an explicit null for unlimited rebuys.
+    limit: z.int32().nonnegative().nullable(),
+    options: z.array(rebuyOptionInputSchema).superRefine(validateUniqueNames),
+  })
+  .superRefine((rebuys, ctx) => {
+    const hasCountedRebuys = rebuys.options.some(
+      (option) => option.countsToward.tournament,
+    );
+
+    if (hasCountedRebuys && rebuys.limit === 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Allow at least one rebuy or remove counted rebuy options",
+        path: ["limit"],
+      });
+    }
+
+    if (!hasCountedRebuys && rebuys.limit !== 0) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "Set the rebuy limit to zero when no rebuy options count toward it",
+        path: ["limit"],
+      });
+    }
+  });
+
+export const rebuysSchema = rebuysInputSchema.safeExtend({
+  options: z.array(rebuyOptionSchema).superRefine(validateUniqueNames),
+});
+
+// Add-ons
+
+export const addOnOptionInputSchema = purchaseOptionSchema;
+
+export const addOnOptionSchema = z.toZod<DbAddOnOption>()(
+  addOnOptionInputSchema.safeExtend(childFields),
+);
+
+export type AddOnOption = z.infer<typeof addOnOptionSchema>;
+
+// Bonuses
+
+export const bonusOptionInputSchema = z.strictObject({
+  name: z.string().trim().min(1, "Bonus name is required"),
+  chips: z.int32().positive(),
+});
+
+export const bonusOptionSchema = z.toZod<DbBonusOption>()(
+  bonusOptionInputSchema.safeExtend(childFields),
+);
+
+export type BonusOption = z.infer<typeof bonusOptionSchema>;
+
+// Payout tiers
+
+const fullPayout = 10_000; // 100% in basis points.
+
+const payoutSharesSchema = z
+  .array(z.int32().positive().max(fullPayout))
+  .min(1, "At least one place must be paid")
+  .refine(
+    (shares) => shares.reduce((sum, share) => sum + share, 0) === fullPayout,
+    "Payouts must total 100%",
+  );
+
+export const payoutTierInputSchema = z
+  .strictObject({
+    minPlayers: z.int32().min(2, "Require at least two players"),
+    basisPoints: payoutSharesSchema,
+  })
+  .refine((tier) => tier.basisPoints.length <= tier.minPlayers, {
+    error: "Paid places cannot exceed minimum attendance",
+    path: ["basisPoints"],
+  });
+
+export const payoutTierSchema = payoutTierInputSchema.safeExtend(childFields);
+
+export type PayoutTier = z.infer<typeof payoutTierSchema>;
+
 function validateUniqueThresholds(
-  tiers: { minimumPlayers: number }[],
+  tiers: { minPlayers: number }[],
   ctx: z.RefinementCtx,
 ) {
   const thresholds = new Set<number>();
 
-  tiers.forEach(({ minimumPlayers }, index) => {
-    if (thresholds.has(minimumPlayers)) {
+  tiers.forEach(({ minPlayers }, index) => {
+    if (thresholds.has(minPlayers)) {
       ctx.addIssue({
         code: "custom",
         message: "Each payout tier must have a unique minimum player count",
-        path: [index, "minimumPlayers"],
+        path: [index, "minPlayers"],
       });
     }
 
-    thresholds.add(minimumPlayers);
+    thresholds.add(minPlayers);
   });
 }
 
-const rulesetInputObject = baseRulesetInputSchema.safeExtend({
-  rebuyOptions: z
-    .array(rebuyOptionInputSchema)
-    .superRefine(validateUniqueNames),
-  addOnOptions: z
-    .array(addOnOptionInputSchema)
-    .superRefine(validateUniqueNames),
-  bonusOptions: z
-    .array(bonusOptionInputSchema)
-    .superRefine(validateUniqueNames),
+// Rulesets
+
+const rulesetInputObject = z.strictObject({
+  name: z.string().trim().min(1, "Ruleset name is required"),
+  description: z.string().trim().nullable().default(null),
+
+  playerLimits: playerLimitsSchema,
+  buyIn: chipPurchaseSchema,
+  rebuys: rebuysInputSchema,
+
+  addOns: z.array(addOnOptionInputSchema).superRefine(validateUniqueNames),
+  bonuses: z.array(bonusOptionInputSchema).superRefine(validateUniqueNames),
   payoutTiers: z
     .array(payoutTierInputSchema)
     .superRefine(validateUniqueThresholds),
@@ -187,46 +218,14 @@ const rulesetInputObject = baseRulesetInputSchema.safeExtend({
 
 export type RulesetInput = z.infer<typeof rulesetInputObject>;
 
-const rulesetObject = baseRulesetSchema.safeExtend({
-  rebuyOptions: z.array(rebuyOptionSchema).superRefine(validateUniqueNames),
-  addOnOptions: z.array(addOnOptionSchema).superRefine(validateUniqueNames),
-  bonusOptions: z.array(bonusOptionSchema).superRefine(validateUniqueNames),
-  payoutTiers: z.array(payoutTierSchema).superRefine(validateUniqueThresholds),
-});
-
-export type Ruleset = z.infer<typeof rulesetObject>;
-
-function validateRebuyLimit(ruleset: RulesetInput, ctx: z.RefinementCtx) {
-  const hasCountedRebuys = ruleset.rebuyOptions.some(
-    (option) => option.countsTowardTournamentLimit,
-  );
-
-  if (hasCountedRebuys && ruleset.rebuyLimit === 0) {
-    ctx.addIssue({
-      code: "custom",
-      message: "Allow at least one rebuy or remove counted rebuy options",
-      path: ["rebuyLimit"],
-    });
-  }
-
-  if (!hasCountedRebuys && ruleset.rebuyLimit !== 0) {
-    ctx.addIssue({
-      code: "custom",
-      message:
-        "Set the rebuy limit to zero when no rebuy options count toward it",
-      path: ["rebuyLimit"],
-    });
-  }
-}
-
 function validatePayoutThresholds(ruleset: RulesetInput, ctx: z.RefinementCtx) {
   if (ruleset.payoutTiers.length === 0) return;
 
   const lowestThreshold = Math.min(
-    ...ruleset.payoutTiers.map((tier) => tier.minimumPlayers),
+    ...ruleset.payoutTiers.map((tier) => tier.minPlayers),
   );
 
-  if (lowestThreshold !== ruleset.minimumPlayers) {
+  if (lowestThreshold !== ruleset.playerLimits.min) {
     ctx.addIssue({
       code: "custom",
       message: "Lowest payout threshold must equal minimum attendance",
@@ -234,12 +233,12 @@ function validatePayoutThresholds(ruleset: RulesetInput, ctx: z.RefinementCtx) {
     });
   }
 
-  ruleset.payoutTiers.forEach(({ minimumPlayers }, index) => {
-    if (minimumPlayers > ruleset.playerCapacity) {
+  ruleset.payoutTiers.forEach(({ minPlayers }, index) => {
+    if (minPlayers > ruleset.playerLimits.cap) {
       ctx.addIssue({
         code: "custom",
         message: "Minimum players cannot exceed tournament capacity",
-        path: ["payoutTiers", index, "minimumPlayers"],
+        path: ["payoutTiers", index, "minPlayers"],
       });
     }
   });
@@ -248,15 +247,16 @@ function validatePayoutThresholds(ruleset: RulesetInput, ctx: z.RefinementCtx) {
 function validatePayoutFunding(ruleset: RulesetInput, ctx: z.RefinementCtx) {
   if (ruleset.payoutTiers.length > 0) return;
 
-  const buyInFundsPrizePool =
-    ruleset.buyInAmount > ruleset.buyInVipContribution;
+  const purchases = [
+    ruleset.buyIn,
+    ...ruleset.rebuys.options,
+    ...ruleset.addOns,
+  ];
 
-  const optionsFundPrizePool = [
-    ...ruleset.rebuyOptions,
-    ...ruleset.addOnOptions,
-  ].some((option) => option.amount > option.vipContribution);
-
-  if (buyInFundsPrizePool || optionsFundPrizePool) {
+  // A satellite may contribute its entire buy-in to the VIP pot.
+  if (
+    purchases.some((purchase) => purchase.amount > purchase.vipContribution)
+  ) {
     ctx.addIssue({
       code: "custom",
       message: "Payout tiers are required when purchases fund the prize pool",
@@ -265,36 +265,45 @@ function validatePayoutFunding(ruleset: RulesetInput, ctx: z.RefinementCtx) {
   }
 }
 
-function validateRulesetOwnership(ruleset: Ruleset, ctx: z.RefinementCtx) {
-  const collections = [
-    "rebuyOptions",
-    "addOnOptions",
-    "bonusOptions",
-    "payoutTiers",
-  ] as const;
+export const rulesetInputSchema = rulesetInputObject
+  .superRefine(validatePayoutThresholds)
+  .superRefine(validatePayoutFunding);
 
-  for (const collection of collections) {
-    ruleset[collection].forEach((child, index) => {
+// Stored rulesets inherit the same configuration validation as new rulesets.
+const rulesetObject = rulesetInputSchema.safeExtend({
+  id: idSchema,
+  lockedAt: z.date().nullable(),
+  retiredAt: z.date().nullable(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+
+  rebuys: rebuysSchema,
+  addOns: z.array(addOnOptionSchema).superRefine(validateUniqueNames),
+  bonuses: z.array(bonusOptionSchema).superRefine(validateUniqueNames),
+  payoutTiers: z.array(payoutTierSchema).superRefine(validateUniqueThresholds),
+});
+
+export type Ruleset = z.infer<typeof rulesetObject>;
+
+function validateRulesetOwnership(ruleset: Ruleset, ctx: z.RefinementCtx) {
+  function validateChildren(children: { rulesetId: string }[], path: string[]) {
+    children.forEach((child, index) => {
       if (child.rulesetId !== ruleset.id) {
         ctx.addIssue({
           code: "custom",
           message: "Record belongs to a different ruleset",
-          path: [collection, index, "rulesetId"],
+          path: [...path, index, "rulesetId"],
         });
       }
     });
   }
+
+  validateChildren(ruleset.rebuys.options, ["rebuys", "options"]);
+  validateChildren(ruleset.addOns, ["addOns"]);
+  validateChildren(ruleset.bonuses, ["bonuses"]);
+  validateChildren(ruleset.payoutTiers, ["payoutTiers"]);
 }
 
-function validateRuleset(ruleset: RulesetInput, ctx: z.RefinementCtx) {
-  validateRebuyLimit(ruleset, ctx);
-  validatePayoutThresholds(ruleset, ctx);
-  validatePayoutFunding(ruleset, ctx);
-}
-
-export const rulesetInputSchema =
-  rulesetInputObject.superRefine(validateRuleset);
-
-export const rulesetSchema = rulesetObject
-  .superRefine(validateRuleset)
-  .superRefine(validateRulesetOwnership);
+export const rulesetSchema = rulesetObject.superRefine(
+  validateRulesetOwnership,
+);

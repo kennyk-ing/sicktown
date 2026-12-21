@@ -8,7 +8,8 @@ import {
   rebuyOptions,
   rulesets,
 } from "#/db/schema";
-import type { RulesetInput } from "./schemas";
+import { toDbRuleset, toRuleset } from "./mapping.server";
+import type { Ruleset, RulesetInput } from "./schemas";
 
 function isRulesetNameTakenError(error: unknown): boolean {
   // Drizzle wraps PostgreSQL errors. Check the original constraint
@@ -42,8 +43,10 @@ export const listRulesets = async () => {
     );
 };
 
-export const findRulesetById = async (rulesetId: string) => {
-  const ruleset = await db.query.rulesets.findFirst({
+export const findRulesetById = async (
+  rulesetId: string,
+): Promise<Ruleset | null> => {
+  const record = await db.query.rulesets.findFirst({
     where: { id: rulesetId },
     with: {
       rebuyOptions: {
@@ -61,16 +64,18 @@ export const findRulesetById = async (rulesetId: string) => {
     },
   });
 
-  return ruleset ?? null;
+  return record ? toRuleset(record) : null;
 };
 
-export const createRuleset = async ({
-  rebuyOptions: rebuys,
-  addOnOptions: addOns,
-  bonusOptions: bonuses,
-  payoutTiers: tiers,
-  ...ruleset
-}: RulesetInput) => {
+export const createRuleset = async (input: RulesetInput) => {
+  const {
+    rebuyOptions: rebuys,
+    addOnOptions: addOns,
+    bonusOptions: bonuses,
+    payoutTiers: tiers,
+    ...ruleset
+  } = toDbRuleset(input);
+
   try {
     return await db.transaction(async (tx) => {
       const [created] = await tx

@@ -5,16 +5,6 @@ import { rulesets } from "#/db/schema";
 import { type RulesetInput, rulesetSchema } from "./schemas";
 import { createRuleset, findRulesetById, listRulesets } from "./service.server";
 
-const baseRuleset = {
-  minimumPlayers: 8,
-  playerCapacity: 20,
-  waitlistCapacity: 0,
-  buyInAmount: 50,
-  buyInVipContribution: 5,
-  buyInChips: 10000,
-  rebuyLimit: 0,
-};
-
 const purchase = {
   description: null,
   amount: 40,
@@ -23,35 +13,56 @@ const purchase = {
 };
 
 const regularRuleset: RulesetInput = {
-  ...baseRuleset,
   name: "Regular",
   description: "Regular season tournament",
-  rebuyLimit: 1,
-  rebuyOptions: [
-    {
-      ...purchase,
-      name: "Standard",
-      countsTowardTournamentLimit: true,
-      countsTowardSeasonLimit: true,
-    },
-    {
-      ...purchase,
-      name: "J-buy",
-      countsTowardTournamentLimit: true,
-      countsTowardSeasonLimit: false,
-    },
-  ],
-  addOnOptions: [
+
+  playerLimits: {
+    min: 8,
+    cap: 20,
+    waitlist: 0,
+  },
+
+  buyIn: {
+    amount: 50,
+    vipContribution: 5,
+    chips: 10000,
+  },
+
+  rebuys: {
+    limit: 1,
+    options: [
+      {
+        ...purchase,
+        name: "Standard",
+        countsToward: {
+          tournament: true,
+          season: true,
+        },
+      },
+      {
+        ...purchase,
+        name: "J-buy",
+        countsToward: {
+          tournament: true,
+          season: false,
+        },
+      },
+    ],
+  },
+
+  addOns: [
     { ...purchase, name: "Small" },
     { ...purchase, name: "Large" },
   ],
-  bonusOptions: [
+
+  bonuses: [
     { name: "High Hand", chips: 1000 },
     { name: "Early Arrival", chips: 500 },
   ],
+
   payoutTiers: [
-    { minimumPlayers: 16, payoutBasisPoints: [5000, 3000, 2000] },
-    { minimumPlayers: 8, payoutBasisPoints: [6000, 4000] },
+    { minPlayers: 16, basisPoints: [5000, 3000, 2000] },
+    { minPlayers: 8, basisPoints: [6000, 4000] },
   ],
 };
 
@@ -62,6 +73,16 @@ describe("listRulesets", () => {
 
   it("lists available rulesets before retired rulesets, alphabetically within each group", async () => {
     const retiredAt = new Date();
+
+    const baseRuleset = {
+      minimumPlayers: 8,
+      playerCapacity: 20,
+      waitlistCapacity: 0,
+      buyInAmount: 50,
+      buyInVipContribution: 5,
+      buyInChips: 10000,
+      rebuyLimit: 0,
+    };
 
     await db.insert(rulesets).values([
       { ...baseRuleset, name: "Winter" },
@@ -78,6 +99,8 @@ describe("listRulesets", () => {
       "spring",
       "Summer",
     ]);
+
+    expect(result[0].buyIn).toEqual({ amount: 50 });
   });
 });
 
@@ -90,14 +113,24 @@ describe("findRulesetById", () => {
 describe("createRuleset", () => {
   it("creates a ruleset without options or payout tiers", async () => {
     const input: RulesetInput = {
-      ...baseRuleset,
       name: "Freeroll",
       description: null,
-      buyInAmount: 0,
-      buyInVipContribution: 0,
-      rebuyOptions: [],
-      addOnOptions: [],
-      bonusOptions: [],
+      playerLimits: {
+        min: 8,
+        cap: 20,
+        waitlist: 0,
+      },
+      buyIn: {
+        amount: 0,
+        vipContribution: 0,
+        chips: 10000,
+      },
+      rebuys: {
+        limit: 0,
+        options: [],
+      },
+      addOns: [],
+      bonuses: [],
       payoutTiers: [],
     };
 
@@ -125,18 +158,15 @@ describe("createRuleset", () => {
       id: created.id,
       lockedAt: null,
       retiredAt: null,
-      rebuyOptions: [
-        regularRuleset.rebuyOptions[1],
-        regularRuleset.rebuyOptions[0],
-      ],
-      addOnOptions: [
-        regularRuleset.addOnOptions[1],
-        regularRuleset.addOnOptions[0],
-      ],
-      bonusOptions: [
-        regularRuleset.bonusOptions[1],
-        regularRuleset.bonusOptions[0],
-      ],
+      rebuys: {
+        limit: regularRuleset.rebuys.limit,
+        options: [
+          regularRuleset.rebuys.options[1],
+          regularRuleset.rebuys.options[0],
+        ],
+      },
+      addOns: [regularRuleset.addOns[1], regularRuleset.addOns[0]],
+      bonuses: [regularRuleset.bonuses[1], regularRuleset.bonuses[0]],
       payoutTiers: [
         regularRuleset.payoutTiers[1],
         regularRuleset.payoutTiers[0],
@@ -160,7 +190,7 @@ describe("createRuleset", () => {
     await expect(
       createRuleset({
         ...regularRuleset,
-        bonusOptions: [
+        bonuses: [
           { name: "High Hand", chips: 1000 },
           { name: "High Hand", chips: 500 },
         ],
@@ -178,7 +208,7 @@ describe("createRuleset", () => {
     await expect(
       createRuleset({
         ...regularRuleset,
-        payoutTiers: [{ minimumPlayers: 8, payoutBasisPoints: [6000, 3000] }],
+        payoutTiers: [{ minPlayers: 8, basisPoints: [6000, 3000] }],
       }),
     ).rejects.toMatchObject({
       cause: {

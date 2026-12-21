@@ -1,8 +1,8 @@
 import { LockIcon } from "lucide-react";
 import { Badge } from "#/components/ui/badge";
-import type { BaseRuleset } from "../schemas";
+import type { Ruleset } from "../schemas";
 
-type RulesetStatusProps = Pick<BaseRuleset, "lockedAt" | "retiredAt">;
+type RulesetStatusProps = Pick<Ruleset, "lockedAt" | "retiredAt">;
 
 export function RulesetStatus({ lockedAt, retiredAt }: RulesetStatusProps) {
   if (!lockedAt && !retiredAt) {

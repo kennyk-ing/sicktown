@@ -15,7 +15,7 @@ import {
   PurchaseHeaders,
 } from "./purchase-details";
 
-type RebuyDetailsProps = Pick<RulesetInput, "rebuyLimit" | "rebuyOptions">;
+type RebuyDetailsProps = Pick<RulesetInput, "rebuys">;
 
 function LimitIndicator({ counts }: { counts: boolean }) {
   return (
@@ -32,8 +32,8 @@ function LimitIndicator({ counts }: { counts: boolean }) {
   );
 }
 
-export function RebuyDetails({ rebuyLimit, rebuyOptions }: RebuyDetailsProps) {
-  if (rebuyOptions.length === 0) {
+export function RebuyDetails({ rebuys }: RebuyDetailsProps) {
+  if (rebuys.options.length === 0) {
     return <EmptyRuleSection title="Rebuys" />;
   }
 
@@ -42,10 +42,10 @@ export function RebuyDetails({ rebuyLimit, rebuyOptions }: RebuyDetailsProps) {
       <h2 className="text-xl font-semibold tracking-tight">Rebuys</h2>
 
       {/* A zero limit means all available rebuys are exempt. */}
-      {rebuyLimit !== 0 && (
+      {rebuys.limit !== 0 && (
         <p className="text-sm">
           <span className="text-muted-foreground">Tournament limit:</span>{" "}
-          {rebuyLimit === null ? "Unlimited" : `${rebuyLimit} per player`}
+          {rebuys.limit === null ? "Unlimited" : `${rebuys.limit} per player`}
         </p>
       )}
 
@@ -76,14 +76,14 @@ export function RebuyDetails({ rebuyLimit, rebuyOptions }: RebuyDetailsProps) {
           </TableHeader>
 
           <TableBody>
-            {rebuyOptions.map((option) => (
+            {rebuys.options.map((option) => (
               <TableRow key={option.name}>
                 <PurchaseCells option={option} />
                 <TableCell className="border-l text-center">
-                  <LimitIndicator counts={option.countsTowardTournamentLimit} />
+                  <LimitIndicator counts={option.countsToward.tournament} />
                 </TableCell>
                 <TableCell className="text-center">
-                  <LimitIndicator counts={option.countsTowardSeasonLimit} />
+                  <LimitIndicator counts={option.countsToward.season} />
                 </TableCell>
               </TableRow>
             ))}
@@ -93,17 +93,15 @@ export function RebuyDetails({ rebuyLimit, rebuyOptions }: RebuyDetailsProps) {
 
       {/* Mobile */}
       <div className="divide-y rounded-lg border md:hidden">
-        {rebuyOptions.map((option) => (
+        {rebuys.options.map((option) => (
           <PurchaseCard key={option.name} option={option}>
             <div>
               <dt className="text-muted-foreground">Tournament limit</dt>
-              <dd>
-                {option.countsTowardTournamentLimit ? "Counts" : "Exempt"}
-              </dd>
+              <dd>{option.countsToward.tournament ? "Counts" : "Exempt"}</dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Season limit</dt>
-              <dd>{option.countsTowardSeasonLimit ? "Counts" : "Exempt"}</dd>
+              <dd>{option.countsToward.season ? "Counts" : "Exempt"}</dd>
             </div>
           </PurchaseCard>
         ))}

@@ -56,13 +56,9 @@ export function PayoutDetails({ payoutTiers }: PayoutDetailsProps) {
   }
 
   // Form previews may contain tiers in a different order.
-  const tiers = [...payoutTiers].sort(
-    (a, b) => a.minimumPlayers - b.minimumPlayers,
-  );
+  const tiers = [...payoutTiers].sort((a, b) => a.minPlayers - b.minPlayers);
 
-  const paidPlaces = Math.max(
-    ...tiers.map((tier) => tier.payoutBasisPoints.length),
-  );
+  const paidPlaces = Math.max(...tiers.map((tier) => tier.basisPoints.length));
 
   const places = Array.from({ length: paidPlaces }, (_, index) => index + 1);
 
@@ -85,16 +81,16 @@ export function PayoutDetails({ payoutTiers }: PayoutDetailsProps) {
 
           <TableBody>
             {tiers.map((tier, index) => (
-              <TableRow key={tier.minimumPlayers}>
+              <TableRow key={tier.minPlayers}>
                 <TableHead scope="row">
                   {formatPlayerRange(
-                    tier.minimumPlayers,
-                    tiers[index + 1]?.minimumPlayers,
+                    tier.minPlayers,
+                    tiers[index + 1]?.minPlayers,
                   )}
                 </TableHead>
 
                 {places.map((place) => {
-                  const share = tier.payoutBasisPoints[place - 1];
+                  const share = tier.basisPoints[place - 1];
 
                   return (
                     <TableCell key={place} className="text-right">

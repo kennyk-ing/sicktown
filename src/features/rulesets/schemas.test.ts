@@ -1,141 +1,185 @@
 import { describe, expect, it } from "vitest";
 import {
   addOnOptionInputSchema,
-  baseRulesetInputSchema,
+  chipPurchaseSchema,
   payoutTierInputSchema,
+  playerLimitsSchema,
+  type RulesetInput,
   rebuyOptionInputSchema,
+  rebuysInputSchema,
   rulesetInputSchema,
   rulesetSchema,
 } from "./schemas";
 
-describe("baseRulesetInputSchema", () => {
-  const rules = {
-    name: "Standard",
-    minimumPlayers: 2,
-    playerCapacity: 20,
-    waitlistCapacity: 0,
-    buyInAmount: 50,
-    buyInVipContribution: 5,
-    buyInChips: 10000,
-    rebuyLimit: 1,
-  };
+const purchase = {
+  amount: 40,
+  vipContribution: 5,
+  chips: 10000,
+};
 
-  it("accepts valid rules and defaults the description to null", () => {
-    expect(baseRulesetInputSchema.parse(rules)).toEqual({
-      ...rules,
+const standardRebuy = {
+  ...purchase,
+  name: "Standard",
+  description: null,
+  countsToward: {
+    tournament: true,
+    season: true,
+  },
+};
+
+const royaltyRebuy = {
+  ...purchase,
+  name: "Royalty Rebuy",
+  description: null,
+  countsToward: {
+    tournament: false,
+    season: false,
+  },
+};
+
+const ruleset: RulesetInput = {
+  name: "Regular",
+  description: null,
+  playerLimits: {
+    min: 12,
+    cap: 24,
+    waitlist: 6,
+  },
+  buyIn: purchase,
+  rebuys: {
+    limit: 1,
+    options: [standardRebuy],
+  },
+  addOns: [
+    {
+      ...purchase,
+      name: "Double Stack",
       description: null,
-    });
-  });
+    },
+  ],
+  bonuses: [{ name: "High Hand", chips: 500 }],
+  payoutTiers: [
+    { minPlayers: 12, basisPoints: [6000, 4000] },
+    { minPlayers: 16, basisPoints: [5000, 3000, 2000] },
+  ],
+};
 
-  it("trims surrounding whitespace", () => {
-    const result = baseRulesetInputSchema.parse({
-      ...rules,
-      name: "  Standard  ",
-      description: "  Regular season  ",
-    });
+describe("playerLimitsSchema", () => {
+  it("allows fixed attendance at the two-player minimum", () => {
+    const limits = { min: 2, cap: 2, waitlist: 0 };
 
-    expect(result.name).toBe("Standard");
-    expect(result.description).toBe("Regular season");
-  });
-
-  it("rejects a blank name", () => {
-    const result = baseRulesetInputSchema.safeParse({
-      ...rules,
-      name: "   ",
-    });
-
-    expect(result.success).toBe(false);
-  });
-
-  it("rejects a VIP contribution exceeding the buy-in", () => {
-    const result = baseRulesetInputSchema.safeParse({
-      ...rules,
-      buyInVipContribution: 51,
-    });
-
-    expect(result.success).toBe(false);
-  });
-
-  it("allows the entire buy-in to fund the VIP pot", () => {
-    const result = baseRulesetInputSchema.safeParse({
-      ...rules,
-      buyInVipContribution: rules.buyInAmount,
-    });
-
-    expect(result.success).toBe(true);
-  });
-
-  it.each([
-    { capacity: 1, valid: false },
-    { capacity: 2, valid: true },
-  ])("validates a capacity of $capacity", ({ capacity, valid }) => {
-    const result = baseRulesetInputSchema.safeParse({
-      ...rules,
-      playerCapacity: capacity,
-    });
-
-    expect(result.success).toBe(valid);
+    expect(playerLimitsSchema.parse(limits)).toEqual(limits);
   });
 
   it("rejects minimum attendance below two players", () => {
-    const result = baseRulesetInputSchema.safeParse({
-      ...rules,
-      minimumPlayers: 1,
+    const result = playerLimitsSchema.safeParse({
+      min: 1,
+      cap: 20,
+      waitlist: 0,
     });
 
     expect(result.error?.issues).toContainEqual(
-      expect.objectContaining({ path: ["minimumPlayers"] }),
+      expect.objectContaining({ path: ["min"] }),
     );
   });
 
   it("rejects capacity below minimum attendance", () => {
-    const result = baseRulesetInputSchema.safeParse({
-      ...rules,
-      minimumPlayers: 12,
-      playerCapacity: 11,
+    const result = playerLimitsSchema.safeParse({
+      min: 12,
+      cap: 10,
+      waitlist: 0,
     });
 
     expect(result.error?.issues).toContainEqual(
-      expect.objectContaining({ path: ["playerCapacity"] }),
+      expect.objectContaining({ path: ["cap"] }),
     );
   });
 
-  it("allows fixed attendance", () => {
-    const result = baseRulesetInputSchema.safeParse({
-      ...rules,
-      minimumPlayers: 10,
-      playerCapacity: 10,
+  it("rejects a negative waitlist capacity", () => {
+    const result = playerLimitsSchema.safeParse({
+      min: 12,
+      cap: 20,
+      waitlist: -1,
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["waitlist"] }),
+    );
+  });
+
+  it("checks capacity even when waitlist capacity is missing", () => {
+    const result = playerLimitsSchema.safeParse({
+      min: 12,
+      cap: 10,
+      waitlist: null,
+    });
+
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual(
+      expect.arrayContaining([["cap"], ["waitlist"]]),
+    );
+  });
+});
+
+describe("chipPurchaseSchema", () => {
+  it("allows free purchases", () => {
+    const freePurchase = {
+      amount: 0,
+      vipContribution: 0,
+      chips: 10000,
+    };
+
+    expect(chipPurchaseSchema.parse(freePurchase)).toEqual(freePurchase);
+  });
+
+  it("allows the entire purchase to fund the VIP pot", () => {
+    const result = chipPurchaseSchema.safeParse({
+      ...purchase,
+      vipContribution: purchase.amount,
     });
 
     expect(result.success).toBe(true);
   });
 
-  it.each([null, 0])("preserves a rebuy limit of %j", (rebuyLimit) => {
-    const result = baseRulesetInputSchema.parse({
-      ...rules,
-      rebuyLimit,
+  it("rejects a VIP contribution exceeding the purchase amount", () => {
+    const result = chipPurchaseSchema.safeParse({
+      ...purchase,
+      vipContribution: purchase.amount + 1,
     });
 
-    expect(result.rebuyLimit).toBe(rebuyLimit);
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["vipContribution"] }),
+    );
   });
 
-  it("requires an explicit rebuy limit", () => {
-    const result = baseRulesetInputSchema.safeParse({
-      ...rules,
-      rebuyLimit: undefined,
+  it.each([
+    { field: "amount", value: -1 },
+    { field: "vipContribution", value: -1 },
+    { field: "chips", value: 0 },
+  ])("rejects $field of $value", ({ field, value }) => {
+    const result = chipPurchaseSchema.safeParse({
+      ...purchase,
+      [field]: value,
     });
 
-    expect(result.success).toBe(false);
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: [field] }),
+    );
+  });
+
+  it("checks VIP contributions even when the chip amount is missing", () => {
+    const result = chipPurchaseSchema.safeParse({
+      ...purchase,
+      vipContribution: purchase.amount + 1,
+      chips: null,
+    });
+
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual(
+      expect.arrayContaining([["chips"], ["vipContribution"]]),
+    );
   });
 });
 
-describe("chip purchases", () => {
-  const purchase = {
-    amount: 20,
-    vipContribution: 5,
-    chips: 5000,
-  };
-
+describe("purchase options", () => {
   it("accepts an add-on without rebuy limits", () => {
     const result = addOnOptionInputSchema.safeParse({
       ...purchase,
@@ -154,36 +198,124 @@ describe("chip purchases", () => {
     tournament,
     season,
   }) => {
-    const rebuyOption = {
+    const option = {
       ...purchase,
       name,
-      countsTowardTournamentLimit: tournament,
-      countsTowardSeasonLimit: season,
+      countsToward: { tournament, season },
     };
 
-    expect(rebuyOptionInputSchema.parse(rebuyOption)).toMatchObject(
-      rebuyOption,
+    expect(rebuyOptionInputSchema.parse(option)).toMatchObject(option);
+  });
+
+  it("enforces shared purchase validation on rebuys", () => {
+    const result = rebuyOptionInputSchema.safeParse({
+      ...standardRebuy,
+      vipContribution: standardRebuy.amount + 1,
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["vipContribution"] }),
+    );
+  });
+});
+
+describe("rebuysInputSchema", () => {
+  it("requires an explicit rebuy limit", () => {
+    const result = rebuysInputSchema.safeParse({
+      options: [standardRebuy],
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["limit"] }),
     );
   });
 
-  it("rejects a VIP contribution exceeding the rebuy price", () => {
-    const result = rebuyOptionInputSchema.safeParse({
-      ...purchase,
-      name: "Standard",
-      vipContribution: purchase.amount + 1,
-      countsTowardTournamentLimit: true,
-      countsTowardSeasonLimit: true,
+  it.each([1, null])("allows a limit of %j with counted rebuys", (limit) => {
+    const rebuys = {
+      limit,
+      options: [standardRebuy],
+    };
+
+    expect(rebuysInputSchema.parse(rebuys)).toEqual(rebuys);
+  });
+
+  it("rejects a zero limit with counted rebuys", () => {
+    const result = rebuysInputSchema.safeParse({
+      limit: 0,
+      options: [standardRebuy],
     });
 
-    expect(result.success).toBe(false);
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["limit"] }),
+    );
+  });
+
+  it("allows a zero limit without rebuy options", () => {
+    const rebuys = { limit: 0, options: [] };
+
+    expect(rebuysInputSchema.parse(rebuys)).toEqual(rebuys);
+  });
+
+  it.each([1, null])("rejects a limit of %j without rebuy options", (limit) => {
+    const result = rebuysInputSchema.safeParse({
+      limit,
+      options: [],
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["limit"] }),
+    );
+  });
+
+  it("allows a zero limit with only exempt rebuys", () => {
+    const rebuys = {
+      limit: 0,
+      options: [royaltyRebuy],
+    };
+
+    expect(rebuysInputSchema.parse(rebuys)).toEqual(rebuys);
+  });
+
+  it.each([
+    1,
+    null,
+  ])("rejects a limit of %j with only exempt rebuys", (limit) => {
+    const result = rebuysInputSchema.safeParse({
+      limit,
+      options: [royaltyRebuy],
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["limit"] }),
+    );
+  });
+
+  it("allows a mix of counted and exempt rebuys", () => {
+    const rebuys = {
+      limit: 1,
+      options: [standardRebuy, royaltyRebuy],
+    };
+
+    expect(rebuysInputSchema.parse(rebuys)).toEqual(rebuys);
+  });
+
+  it("rejects case-insensitive duplicate option names", () => {
+    const result = rebuysInputSchema.safeParse({
+      limit: 1,
+      options: [standardRebuy, { ...standardRebuy, name: "STANDARD" }],
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["options", 1, "name"] }),
+    );
   });
 });
 
 describe("payoutTierInputSchema", () => {
   it("allows a winner-take-all payout", () => {
     const tier = {
-      minimumPlayers: 2,
-      payoutBasisPoints: [10000],
+      minPlayers: 2,
+      basisPoints: [10000],
     };
 
     expect(payoutTierInputSchema.parse(tier)).toEqual(tier);
@@ -191,8 +323,8 @@ describe("payoutTierInputSchema", () => {
 
   it("allows every player at the minimum attendance to be paid", () => {
     const tier = {
-      minimumPlayers: 3,
-      payoutBasisPoints: [5000, 3000, 2000],
+      minPlayers: 3,
+      basisPoints: [5000, 3000, 2000],
     };
 
     expect(payoutTierInputSchema.parse(tier)).toEqual(tier);
@@ -200,11 +332,13 @@ describe("payoutTierInputSchema", () => {
 
   it("rejects more paid places than minimum attendance", () => {
     const result = payoutTierInputSchema.safeParse({
-      minimumPlayers: 2,
-      payoutBasisPoints: [5000, 3000, 2000],
+      minPlayers: 2,
+      basisPoints: [5000, 3000, 2000],
     });
 
-    expect(result.success).toBe(false);
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["basisPoints"] }),
+    );
   });
 
   it.each([
@@ -212,8 +346,8 @@ describe("payoutTierInputSchema", () => {
     { total: 10001, shares: [6000, 4001] },
   ])("rejects a payout total of $total basis points", ({ shares }) => {
     const result = payoutTierInputSchema.safeParse({
-      minimumPlayers: 8,
-      payoutBasisPoints: shares,
+      minPlayers: 8,
+      basisPoints: shares,
     });
 
     expect(result.success).toBe(false);
@@ -221,107 +355,71 @@ describe("payoutTierInputSchema", () => {
 
   it("rejects a zero share even when payouts total 100%", () => {
     const result = payoutTierInputSchema.safeParse({
-      minimumPlayers: 8,
-      payoutBasisPoints: [6000, 4000, 0],
+      minPlayers: 8,
+      basisPoints: [6000, 4000, 0],
     });
 
     expect(result.success).toBe(false);
   });
 });
 
-const ruleset = {
-  name: "Standard",
-  minimumPlayers: 12,
-  playerCapacity: 20,
-  waitlistCapacity: 0,
-  buyInAmount: 50,
-  buyInVipContribution: 5,
-  buyInChips: 10000,
-  rebuyLimit: 1,
-  rebuyOptions: [
-    {
-      name: "Standard",
-      amount: 20,
-      vipContribution: 5,
-      chips: 5000,
-      countsTowardTournamentLimit: true,
-      countsTowardSeasonLimit: true,
-    },
-  ],
-  addOnOptions: [],
-  bonusOptions: [{ name: "High Hand", chips: 500 }],
-  payoutTiers: [
-    { minimumPlayers: 12, payoutBasisPoints: [6000, 4000] },
-    { minimumPlayers: 16, payoutBasisPoints: [5000, 3000, 2000] },
-  ],
-};
-
 describe("rulesetInputSchema", () => {
-  it("accepts a valid ruleset", () => {
-    const result = rulesetInputSchema.safeParse(ruleset);
-
-    expect(result.success).toBe(true);
+  it("accepts a complete ruleset", () => {
+    expect(rulesetInputSchema.parse(ruleset)).toEqual(ruleset);
   });
 
-  it("rejects case-insensitive duplicate rebuy option names", () => {
+  it("defaults an omitted description to null", () => {
+    const result = rulesetInputSchema.parse({
+      ...ruleset,
+      description: undefined,
+    });
+
+    expect(result.description).toBeNull();
+  });
+
+  it("trims surrounding whitespace", () => {
+    const result = rulesetInputSchema.parse({
+      ...ruleset,
+      name: "  Standard  ",
+      description: "  Regular season  ",
+    });
+
+    expect(result.name).toBe("Standard");
+    expect(result.description).toBe("Regular season");
+  });
+
+  it("rejects a blank name", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      rebuyOptions: [
-        ...ruleset.rebuyOptions,
-        { ...ruleset.rebuyOptions[0], name: "STANDARD" },
-      ],
+      name: "   ",
     });
 
     expect(result.error?.issues).toContainEqual(
-      expect.objectContaining({
-        path: ["rebuyOptions", 1, "name"],
-      }),
+      expect.objectContaining({ path: ["name"] }),
     );
   });
 
-  it("rejects case-insensitive duplicate add-on option names", () => {
-    const addOn = {
-      name: "Double Stack",
-      amount: 10,
-      vipContribution: 2,
-      chips: 3000,
-    };
+  it.each([
+    "addOns",
+    "bonuses",
+  ] as const)("rejects case-insensitive duplicate names in %s", (collection) => {
+    const option = ruleset[collection][0];
 
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      addOnOptions: [addOn, { ...addOn, name: "DOUBLE STACK" }],
+      [collection]: [option, { ...option, name: option.name.toUpperCase() }],
     });
 
     expect(result.error?.issues).toContainEqual(
-      expect.objectContaining({
-        path: ["addOnOptions", 1, "name"],
-      }),
-    );
-  });
-
-  it("rejects case-insensitive duplicate chip bonus option names", () => {
-    const result = rulesetInputSchema.safeParse({
-      ...ruleset,
-      bonusOptions: [
-        ...ruleset.bonusOptions,
-        { name: "HIGH HAND", chips: 1000 },
-      ],
-    });
-
-    expect(result.error?.issues).toContainEqual(
-      expect.objectContaining({
-        path: ["bonusOptions", 1, "name"],
-      }),
+      expect.objectContaining({ path: [collection, 1, "name"] }),
     );
   });
 
   it("allows identical names across different option collections", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      addOnOptions: [
-        { name: "Standard", amount: 10, vipContribution: 2, chips: 3000 },
-      ],
-      bonusOptions: [{ name: "Standard", chips: 500 }],
+      addOns: [{ ...purchase, name: standardRebuy.name }],
+      bonuses: [{ name: standardRebuy.name, chips: 500 }],
     });
 
     expect(result.success).toBe(true);
@@ -331,113 +429,23 @@ describe("rulesetInputSchema", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
       payoutTiers: [
-        { minimumPlayers: 12, payoutBasisPoints: [6000, 4000] },
-        { minimumPlayers: 12, payoutBasisPoints: [5000, 3000, 2000] },
+        { minPlayers: 12, basisPoints: [6000, 4000] },
+        { minPlayers: 12, basisPoints: [5000, 3000, 2000] },
       ],
     });
 
     expect(result.error?.issues).toContainEqual(
-      expect.objectContaining({
-        path: ["payoutTiers", 1, "minimumPlayers"],
-      }),
+      expect.objectContaining({ path: ["payoutTiers", 1, "minPlayers"] }),
     );
   });
 
-  it.each([
-    1,
-    null,
-  ])("accepts a rebuy limit of %j with counted rebuys", (rebuyLimit) => {
+  it("allows a payout threshold equal to player capacity", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      rebuyLimit,
-    });
-
-    expect(result.success).toBe(true);
-  });
-
-  it("rejects a zero limit with counted rebuys", () => {
-    const result = rulesetInputSchema.safeParse({
-      ...ruleset,
-      rebuyLimit: 0,
-    });
-
-    expect(result.error?.issues).toContainEqual(
-      expect.objectContaining({ path: ["rebuyLimit"] }),
-    );
-  });
-
-  it("accepts a zero limit without rebuy options", () => {
-    const result = rulesetInputSchema.safeParse({
-      ...ruleset,
-      rebuyLimit: 0,
-      rebuyOptions: [],
-    });
-
-    expect(result.success).toBe(true);
-  });
-
-  it.each([
-    1,
-    null,
-  ])("rejects a rebuy limit of %j without rebuy options", (rebuyLimit) => {
-    const result = rulesetInputSchema.safeParse({
-      ...ruleset,
-      rebuyLimit,
-      rebuyOptions: [],
-    });
-
-    expect(result.error?.issues).toContainEqual(
-      expect.objectContaining({ path: ["rebuyLimit"] }),
-    );
-  });
-
-  const royaltyRebuy = {
-    name: "Royalty Rebuy",
-    amount: 20,
-    vipContribution: 5,
-    chips: 5000,
-    countsTowardTournamentLimit: false,
-    countsTowardSeasonLimit: false,
-  };
-
-  it("accepts a zero limit with only exempt rebuys", () => {
-    const result = rulesetInputSchema.safeParse({
-      ...ruleset,
-      rebuyLimit: 0,
-      rebuyOptions: [royaltyRebuy],
-    });
-
-    expect(result.success).toBe(true);
-  });
-
-  it.each([
-    1,
-    null,
-  ])("rejects a rebuy limit of %j with only exempt rebuys", (rebuyLimit) => {
-    const result = rulesetInputSchema.safeParse({
-      ...ruleset,
-      rebuyLimit,
-      rebuyOptions: [royaltyRebuy],
-    });
-
-    expect(result.error?.issues).toContainEqual(
-      expect.objectContaining({ path: ["rebuyLimit"] }),
-    );
-  });
-
-  it("accepts a mix of counted and exempt rebuys", () => {
-    const result = rulesetInputSchema.safeParse({
-      ...ruleset,
-      rebuyOptions: [...ruleset.rebuyOptions, royaltyRebuy],
-    });
-
-    expect(result.success).toBe(true);
-  });
-
-  it("accepts a payout threshold equal to player capacity", () => {
-    const result = rulesetInputSchema.safeParse({
-      ...ruleset,
-      playerCapacity: 16,
+      payoutTiers: [
+        ...ruleset.payoutTiers,
+        { minPlayers: 24, basisPoints: [5000, 3000, 2000] },
+      ],
     });
 
     expect(result.success).toBe(true);
@@ -446,22 +454,23 @@ describe("rulesetInputSchema", () => {
   it("rejects payout thresholds exceeding player capacity", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      playerCapacity: 15,
+      payoutTiers: [
+        ...ruleset.payoutTiers,
+        { minPlayers: 25, basisPoints: [5000, 3000, 2000] },
+      ],
     });
 
     expect(result.error?.issues).toContainEqual(
-      expect.objectContaining({
-        path: ["payoutTiers", 1, "minimumPlayers"],
-      }),
+      expect.objectContaining({ path: ["payoutTiers", 2, "minPlayers"] }),
     );
   });
 
   it.each([
     11, 13,
-  ])("rejects minimum attendance of %i when the lowest payout threshold is 12", (minimumPlayers) => {
+  ])("rejects minimum attendance of %i when the lowest payout threshold is 12", (min) => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      minimumPlayers,
+      playerLimits: { ...ruleset.playerLimits, min },
     });
 
     expect(result.error?.issues).toContainEqual(
@@ -481,8 +490,8 @@ describe("rulesetInputSchema", () => {
   it("requires payout tiers when the buy-in funds the prize pool", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      rebuyLimit: 0,
-      rebuyOptions: [],
+      rebuys: { limit: 0, options: [] },
+      addOns: [],
       payoutTiers: [],
     });
 
@@ -494,7 +503,8 @@ describe("rulesetInputSchema", () => {
   it("requires payout tiers when rebuys fund the prize pool", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      buyInVipContribution: ruleset.buyInAmount,
+      buyIn: { ...purchase, vipContribution: purchase.amount },
+      addOns: [],
       payoutTiers: [],
     });
 
@@ -506,12 +516,8 @@ describe("rulesetInputSchema", () => {
   it("requires payout tiers when add-ons fund the prize pool", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      buyInVipContribution: ruleset.buyInAmount,
-      rebuyLimit: 0,
-      rebuyOptions: [],
-      addOnOptions: [
-        { name: "Double Stack", amount: 10, vipContribution: 2, chips: 3000 },
-      ],
+      buyIn: { ...purchase, vipContribution: purchase.amount },
+      rebuys: { limit: 0, options: [] },
       payoutTiers: [],
     });
 
@@ -523,9 +529,9 @@ describe("rulesetInputSchema", () => {
   it("allows a satellite with all buy-in money going to the VIP pot", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      buyInVipContribution: ruleset.buyInAmount,
-      rebuyLimit: 0,
-      rebuyOptions: [],
+      buyIn: { ...purchase, vipContribution: purchase.amount },
+      rebuys: { limit: 0, options: [] },
+      addOns: [],
       payoutTiers: [],
     });
 
@@ -535,10 +541,9 @@ describe("rulesetInputSchema", () => {
   it("allows a freeroll without payout tiers", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      buyInAmount: 0,
-      buyInVipContribution: 0,
-      rebuyLimit: 0,
-      rebuyOptions: [],
+      buyIn: { ...purchase, amount: 0, vipContribution: 0 },
+      rebuys: { limit: 0, options: [] },
+      addOns: [],
       payoutTiers: [],
     });
 
@@ -548,10 +553,9 @@ describe("rulesetInputSchema", () => {
   it("allows payout tiers without purchase contributions", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      buyInAmount: 0,
-      buyInVipContribution: 0,
-      rebuyLimit: 0,
-      rebuyOptions: [],
+      buyIn: { ...purchase, amount: 0, vipContribution: 0 },
+      rebuys: { limit: 0, options: [] },
+      addOns: [],
     });
 
     expect(result.success).toBe(true);
@@ -577,20 +581,18 @@ describe("rulesetSchema", () => {
     retiredAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
-    rebuyOptions: ruleset.rebuyOptions.map((option) => ({
+    rebuys: {
+      ...ruleset.rebuys,
+      options: ruleset.rebuys.options.map((option) => ({
+        ...option,
+        ...childFields(),
+      })),
+    },
+    addOns: ruleset.addOns.map((option) => ({
       ...option,
       ...childFields(),
     })),
-    addOnOptions: [
-      {
-        name: "Double Stack",
-        amount: 10,
-        vipContribution: 2,
-        chips: 3000,
-        ...childFields(),
-      },
-    ],
-    bonusOptions: ruleset.bonusOptions.map((option) => ({
+    bonuses: ruleset.bonuses.map((option) => ({
       ...option,
       ...childFields(),
     })),
@@ -601,15 +603,33 @@ describe("rulesetSchema", () => {
   };
 
   it("accepts a valid stored ruleset", () => {
-    const result = rulesetSchema.safeParse(storedRuleset);
+    expect(rulesetSchema.parse(storedRuleset)).toEqual(storedRuleset);
+  });
 
-    expect(result.success).toBe(true);
+  it("rejects a rebuy belonging to another ruleset", () => {
+    const result = rulesetSchema.safeParse({
+      ...storedRuleset,
+      rebuys: {
+        ...storedRuleset.rebuys,
+        options: [
+          {
+            ...storedRuleset.rebuys.options[0],
+            rulesetId: crypto.randomUUID(),
+          },
+        ],
+      },
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ["rebuys", "options", 0, "rulesetId"],
+      }),
+    );
   });
 
   it.each([
-    "rebuyOptions",
-    "addOnOptions",
-    "bonusOptions",
+    "addOns",
+    "bonuses",
     "payoutTiers",
   ] as const)("rejects %s belonging to another ruleset", (collection) => {
     const result = rulesetSchema.safeParse({
@@ -626,14 +646,28 @@ describe("rulesetSchema", () => {
     );
   });
 
-  it("enforces shared ruleset validation on stored records", () => {
+  it("enforces rebuy limit validation on stored records", () => {
     const result = rulesetSchema.safeParse({
       ...storedRuleset,
-      rebuyLimit: 0,
+      rebuys: {
+        ...storedRuleset.rebuys,
+        limit: 0,
+      },
     });
 
     expect(result.error?.issues).toContainEqual(
-      expect.objectContaining({ path: ["rebuyLimit"] }),
+      expect.objectContaining({ path: ["rebuys", "limit"] }),
+    );
+  });
+
+  it("enforces payout funding validation on stored records", () => {
+    const result = rulesetSchema.safeParse({
+      ...storedRuleset,
+      payoutTiers: [],
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["payoutTiers"] }),
     );
   });
 });
