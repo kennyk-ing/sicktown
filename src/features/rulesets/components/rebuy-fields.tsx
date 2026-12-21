@@ -5,8 +5,10 @@ import { withForm } from "#/hooks/form";
 import {
   getRebuyLimitChange,
   hasCountedRebuys,
+  purchaseOptionDefaults,
   rulesetFormOptions,
 } from "../form-config";
+import { PurchaseOptionFields } from "./purchase-option-fields";
 
 export const RebuyFields = withForm({
   ...rulesetFormOptions,
@@ -36,11 +38,7 @@ export const RebuyFields = withForm({
 
             function addRebuy() {
               optionsField.pushValue({
-                name: "",
-                description: "",
-                amount: null,
-                vipContribution: 0,
-                chips: null,
+                ...purchaseOptionDefaults,
                 countsToward: {
                   tournament: true,
                   season: true,
@@ -116,56 +114,10 @@ export const RebuyFields = withForm({
                       </Button>
                     </div>
 
-                    <form.AppField name={`rebuys.options[${index}].name`}>
-                      {(field) => (
-                        <field.TextField
-                          label="Name"
-                          required
-                          autoComplete="off"
-                        />
-                      )}
-                    </form.AppField>
-
-                    <form.AppField
-                      name={`rebuys.options[${index}].description`}
-                    >
-                      {(field) => (
-                        <field.TextField
-                          label="Description (optional)"
-                          autoComplete="off"
-                        />
-                      )}
-                    </form.AppField>
-
-                    <FieldGroup className="grid grid-cols-2 sm:grid-cols-3">
-                      <form.AppField name={`rebuys.options[${index}].amount`}>
-                        {(field) => (
-                          <field.NumberField
-                            label="Amount ($)"
-                            min={0}
-                            required
-                          />
-                        )}
-                      </form.AppField>
-
-                      <form.AppField
-                        name={`rebuys.options[${index}].vipContribution`}
-                      >
-                        {(field) => (
-                          <field.NumberField
-                            label="VIP contribution ($)"
-                            min={0}
-                            required
-                          />
-                        )}
-                      </form.AppField>
-
-                      <form.AppField name={`rebuys.options[${index}].chips`}>
-                        {(field) => (
-                          <field.NumberField label="Chips" min={1} required />
-                        )}
-                      </form.AppField>
-                    </FieldGroup>
+                    <PurchaseOptionFields
+                      form={form}
+                      fields={`rebuys.options[${index}]`}
+                    />
 
                     {/* Tournament and season limits are independent. */}
                     <FieldSet>
@@ -202,7 +154,7 @@ export const RebuyFields = withForm({
                   onClick={addRebuy}
                 >
                   <PlusIcon aria-hidden="true" data-icon="inline-start" />
-                  Add rebuy
+                  Create rebuy
                 </Button>
               </FieldGroup>
             );

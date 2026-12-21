@@ -130,6 +130,14 @@ export const rulesetFormSchema = z
 
 export type RulesetFormValues = z.input<typeof rulesetFormSchema>;
 
+export const purchaseOptionDefaults: RulesetFormValues["addOns"][number] = {
+  name: "",
+  description: "",
+  amount: null,
+  vipContribution: 0,
+  chips: null,
+};
+
 const defaultValues: RulesetFormValues = {
   name: "",
   description: "",

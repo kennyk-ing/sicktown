@@ -2,6 +2,8 @@ import { useHydrated } from "@tanstack/react-router";
 import { FieldGroup, FieldLegend, FieldSet } from "#/components/ui/field";
 import { withForm } from "#/hooks/form";
 import { rulesetFormOptions } from "../form-config";
+import { AddOnFields } from "./add-on-fields";
+import { BonusFields } from "./bonus-fields";
 import { RebuyFields } from "./rebuy-fields";
 
 export const RulesetForm = withForm({
@@ -116,8 +118,9 @@ export const RulesetForm = withForm({
                 </FieldGroup>
               </FieldSet>
 
-              {/* Rebuys */}
               <RebuyFields form={form} />
+              <AddOnFields form={form} />
+              <BonusFields form={form} />
             </fieldset>
           )}
         </form.Subscribe>
