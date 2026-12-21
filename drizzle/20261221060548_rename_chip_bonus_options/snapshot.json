@@ -1,0 +1,126 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b6933afc-ad93-4a9b-953b-a96308d71942",
+  "prevIds": [
+    "dda03233-5cdc-4784-9cdb-a929c540a336"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "chip_bonus_options"
+      ],
+      "writes": [
+        "s|tbl|public.chip_bonus_options",
+        "n|tbl|public.chip_bonus_options",
+        "n|rel|public.chip_bonus_options",
+        "n|type|public.chip_bonus_options",
+        "s|tbl|public.bonus_options",
+        "n|tbl|public.bonus_options",
+        "n|rel|public.bonus_options",
+        "n|type|public.bonus_options"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_constraint",
+      "statementTarget": [
+        "table",
+        "public",
+        "bonus_options"
+      ],
+      "writes": [
+        "s|ck|public.bonus_options.chip_bonus_options_name",
+        "n|ck|public.bonus_options.chip_bonus_options_name",
+        "n|con|public.bonus_options.chip_bonus_options_name",
+        "s|ck|public.bonus_options.bonus_options_name",
+        "n|ck|public.bonus_options.bonus_options_name",
+        "n|con|public.bonus_options.bonus_options_name"
+      ],
+      "reads": [
+        "n|tbl|public.bonus_options",
+        "n|sch|public",
+        "e|col|public.bonus_options.name"
+      ]
+    },
+    {
+      "statementType": "rename_constraint",
+      "statementTarget": [
+        "table",
+        "public",
+        "bonus_options"
+      ],
+      "writes": [
+        "s|ck|public.bonus_options.chip_bonus_options_chips",
+        "n|ck|public.bonus_options.chip_bonus_options_chips",
+        "n|con|public.bonus_options.chip_bonus_options_chips",
+        "s|ck|public.bonus_options.bonus_options_chips",
+        "n|ck|public.bonus_options.bonus_options_chips",
+        "n|con|public.bonus_options.bonus_options_chips"
+      ],
+      "reads": [
+        "n|tbl|public.bonus_options",
+        "n|sch|public",
+        "e|col|public.bonus_options.chips"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bonus_options",
+        "chip_bonus_options_ruleset_id_name_lower_unique"
+      ],
+      "writes": [
+        "s|idx|public.chip_bonus_options_ruleset_id_name_lower_unique",
+        "n|idx|public.chip_bonus_options_ruleset_id_name_lower_unique",
+        "n|rel|public.chip_bonus_options_ruleset_id_name_lower_unique",
+        "s|idx|public.bonus_options_ruleset_id_name_lower_unique",
+        "n|idx|public.bonus_options_ruleset_id_name_lower_unique",
+        "n|rel|public.bonus_options_ruleset_id_name_lower_unique"
+      ],
+      "reads": [
+        "e|tbl|public.bonus_options",
+        "n|sch|public",
+        "e|col|public.bonus_options.ruleset_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "tables\u0000[\"public\",\"chip_bonus_options\"]",
+      "set": {
+        "name": "bonus_options"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "checks\u0000[\"public\",\"bonus_options\",\"chip_bonus_options_name\"]",
+      "set": {
+        "name": "bonus_options_name"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "checks\u0000[\"public\",\"bonus_options\",\"chip_bonus_options_chips\"]",
+      "set": {
+        "name": "bonus_options_chips"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"chip_bonus_options_ruleset_id_name_lower_unique\"]",
+      "set": {
+        "name": "bonus_options_ruleset_id_name_lower_unique"
+      }
+    }
+  ]
+}

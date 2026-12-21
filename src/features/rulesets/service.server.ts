@@ -3,7 +3,7 @@ import { DatabaseError } from "pg";
 import { db } from "#/db/index.server";
 import {
   addOnOptions,
-  chipBonusOptions,
+  bonusOptions,
   payoutTiers,
   rebuyOptions,
   rulesets,
@@ -52,7 +52,7 @@ export const findRulesetById = async (rulesetId: string) => {
       addOnOptions: {
         orderBy: (t) => asc(sql`lower(${t.name})`),
       },
-      chipBonusOptions: {
+      bonusOptions: {
         orderBy: (t) => asc(sql`lower(${t.name})`),
       },
       payoutTiers: {
@@ -67,7 +67,7 @@ export const findRulesetById = async (rulesetId: string) => {
 export const createRuleset = async ({
   rebuyOptions: rebuys,
   addOnOptions: addOns,
-  chipBonusOptions: bonuses,
+  bonusOptions: bonuses,
   payoutTiers: tiers,
   ...ruleset
 }: RulesetInput) => {
@@ -94,7 +94,7 @@ export const createRuleset = async ({
 
       if (bonuses.length > 0) {
         await tx
-          .insert(chipBonusOptions)
+          .insert(bonusOptions)
           .values(bonuses.map((option) => ({ ...option, rulesetId })));
       }
 

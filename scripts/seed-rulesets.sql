@@ -50,7 +50,7 @@ BEGIN
     VALUES
       (regular_id, 'Standard', 20, 5, 5000);
 
-    INSERT INTO chip_bonus_options (ruleset_id, name, chips)
+    INSERT INTO bonus_options (ruleset_id, name, chips)
     VALUES
       (regular_id, 'Early Arrival', 500),
       (regular_id, 'High Hand', 1000);

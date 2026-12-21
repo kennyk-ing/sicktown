@@ -45,7 +45,7 @@ const regularRuleset: RulesetInput = {
     { ...purchase, name: "Small" },
     { ...purchase, name: "Large" },
   ],
-  chipBonusOptions: [
+  bonusOptions: [
     { name: "High Hand", chips: 1000 },
     { name: "Early Arrival", chips: 500 },
   ],
@@ -97,7 +97,7 @@ describe("createRuleset", () => {
       buyInVipContribution: 0,
       rebuyOptions: [],
       addOnOptions: [],
-      chipBonusOptions: [],
+      bonusOptions: [],
       payoutTiers: [],
     };
 
@@ -133,9 +133,9 @@ describe("createRuleset", () => {
         regularRuleset.addOnOptions[1],
         regularRuleset.addOnOptions[0],
       ],
-      chipBonusOptions: [
-        regularRuleset.chipBonusOptions[1],
-        regularRuleset.chipBonusOptions[0],
+      bonusOptions: [
+        regularRuleset.bonusOptions[1],
+        regularRuleset.bonusOptions[0],
       ],
       payoutTiers: [
         regularRuleset.payoutTiers[1],
@@ -160,7 +160,7 @@ describe("createRuleset", () => {
     await expect(
       createRuleset({
         ...regularRuleset,
-        chipBonusOptions: [
+        bonusOptions: [
           { name: "High Hand", chips: 1000 },
           { name: "High Hand", chips: 500 },
         ],
@@ -168,7 +168,7 @@ describe("createRuleset", () => {
     ).rejects.toMatchObject({
       cause: {
         code: "23505",
-        constraint: "chip_bonus_options_ruleset_id_name_lower_unique",
+        constraint: "bonus_options_ruleset_id_name_lower_unique",
       },
     });
   });

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "#/db/index.server";
-import { chipBonusOptions, rulesets } from "#/db/schema";
+import { bonusOptions, rulesets } from "#/db/schema";
 
 async function createRuleset(name = "Test Rules") {
   const [ruleset] = await db
@@ -178,8 +178,8 @@ const childTables = [
     change: "amount = 15",
   },
   {
-    table: "chip_bonus_options",
-    insert: `INSERT INTO chip_bonus_options (ruleset_id, name, chips)
+    table: "bonus_options",
+    insert: `INSERT INTO bonus_options (ruleset_id, name, chips)
       VALUES ($1, 'High Hand', 500)`,
     change: "chips = 750",
   },
@@ -297,7 +297,7 @@ describe("ruleset concurrency", () => {
     const { id } = await createRuleset();
 
     await db.transaction(async (tx) => {
-      await tx.insert(chipBonusOptions).values({
+      await tx.insert(bonusOptions).values({
         rulesetId: id,
         name: "High Hand",
         chips: 500,

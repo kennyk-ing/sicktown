@@ -5,7 +5,7 @@ import type { db } from "#/db/index.server";
 import {
   addOnOptions,
   auditLogs,
-  chipBonusOptions,
+  bonusOptions,
   payoutTiers,
   players,
   rebuyOptions,
@@ -37,7 +37,7 @@ export async function resetTestDatabase(database: typeof db) {
     ${rulesets},
     ${rebuyOptions},
     ${addOnOptions},
-    ${chipBonusOptions},
+    ${bonusOptions},
     ${payoutTiers},
     ${players},
     ${account},

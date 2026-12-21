@@ -249,7 +249,7 @@ const ruleset = {
     },
   ],
   addOnOptions: [],
-  chipBonusOptions: [{ name: "High Hand", chips: 500 }],
+  bonusOptions: [{ name: "High Hand", chips: 500 }],
   payoutTiers: [
     { minimumPlayers: 12, payoutBasisPoints: [6000, 4000] },
     { minimumPlayers: 16, payoutBasisPoints: [5000, 3000, 2000] },
@@ -302,15 +302,15 @@ describe("rulesetInputSchema", () => {
   it("rejects case-insensitive duplicate chip bonus option names", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      chipBonusOptions: [
-        ...ruleset.chipBonusOptions,
+      bonusOptions: [
+        ...ruleset.bonusOptions,
         { name: "HIGH HAND", chips: 1000 },
       ],
     });
 
     expect(result.error?.issues).toContainEqual(
       expect.objectContaining({
-        path: ["chipBonusOptions", 1, "name"],
+        path: ["bonusOptions", 1, "name"],
       }),
     );
   });
@@ -321,7 +321,7 @@ describe("rulesetInputSchema", () => {
       addOnOptions: [
         { name: "Standard", amount: 10, vipContribution: 2, chips: 3000 },
       ],
-      chipBonusOptions: [{ name: "Standard", chips: 500 }],
+      bonusOptions: [{ name: "Standard", chips: 500 }],
     });
 
     expect(result.success).toBe(true);
@@ -590,7 +590,7 @@ describe("rulesetSchema", () => {
         ...childFields(),
       },
     ],
-    chipBonusOptions: ruleset.chipBonusOptions.map((option) => ({
+    bonusOptions: ruleset.bonusOptions.map((option) => ({
       ...option,
       ...childFields(),
     })),
@@ -609,7 +609,7 @@ describe("rulesetSchema", () => {
   it.each([
     "rebuyOptions",
     "addOnOptions",
-    "chipBonusOptions",
+    "bonusOptions",
     "payoutTiers",
   ] as const)("rejects %s belonging to another ruleset", (collection) => {
     const result = rulesetSchema.safeParse({

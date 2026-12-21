@@ -8,7 +8,7 @@ import {
 } from "./auth-schema";
 import {
   addOnOptions,
-  chipBonusOptions,
+  bonusOptions,
   payoutTiers,
   players,
   rebuyOptions,
@@ -26,7 +26,7 @@ export const relations = {
       rulesets,
       rebuyOptions,
       addOnOptions,
-      chipBonusOptions,
+      bonusOptions,
       payoutTiers,
     },
     (r) => ({
@@ -39,9 +39,9 @@ export const relations = {
           from: r.rulesets.id,
           to: r.addOnOptions.rulesetId,
         }),
-        chipBonusOptions: r.many.chipBonusOptions({
+        bonusOptions: r.many.bonusOptions({
           from: r.rulesets.id,
-          to: r.chipBonusOptions.rulesetId,
+          to: r.bonusOptions.rulesetId,
         }),
         payoutTiers: r.many.payoutTiers({
           from: r.rulesets.id,

@@ -62,7 +62,7 @@ export function RulesetDetails({ ruleset }: RulesetDetailsProps) {
         rebuyOptions={ruleset.rebuyOptions}
       />
       <AddOnDetails addOnOptions={ruleset.addOnOptions} />
-      <BonusDetails chipBonusOptions={ruleset.chipBonusOptions} />
+      <BonusDetails bonusOptions={ruleset.bonusOptions} />
       <PayoutDetails payoutTiers={ruleset.payoutTiers} />
     </div>
   );

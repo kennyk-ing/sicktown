@@ -9,10 +9,10 @@ import {
 import type { RulesetInput } from "../schemas";
 import { EmptyRuleSection } from "./empty-rule-section";
 
-type BonusDetailsProps = Pick<RulesetInput, "chipBonusOptions">;
+type BonusDetailsProps = Pick<RulesetInput, "bonusOptions">;
 
-export function BonusDetails({ chipBonusOptions }: BonusDetailsProps) {
-  if (chipBonusOptions.length === 0) {
+export function BonusDetails({ bonusOptions }: BonusDetailsProps) {
+  if (bonusOptions.length === 0) {
     return <EmptyRuleSection title="Bonuses" />;
   }
 
@@ -32,7 +32,7 @@ export function BonusDetails({ chipBonusOptions }: BonusDetailsProps) {
           </TableHeader>
 
           <TableBody>
-            {chipBonusOptions.map((option) => (
+            {bonusOptions.map((option) => (
               <TableRow key={option.name}>
                 <TableHead scope="row" className="whitespace-normal">
                   {option.name}

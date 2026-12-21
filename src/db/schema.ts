@@ -232,8 +232,8 @@ export const addOnOptions = snakeCase.table(
 
 export type AddOnOption = typeof addOnOptions.$inferSelect;
 
-export const chipBonusOptions = snakeCase.table(
-  "chip_bonus_options",
+export const bonusOptions = snakeCase.table(
+  "bonus_options",
   {
     id: primaryKey(),
 
@@ -249,20 +249,20 @@ export const chipBonusOptions = snakeCase.table(
   },
   (t) => [
     // Bonus names must be unique within each ruleset, regardless of capitalization.
-    uniqueIndex("chip_bonus_options_ruleset_id_name_lower_unique").on(
+    uniqueIndex("bonus_options_ruleset_id_name_lower_unique").on(
       t.rulesetId,
       sql`lower(${t.name})`,
     ),
 
     // Prevent empty or space-only bonus names.
-    check("chip_bonus_options_name", sql`btrim(${t.name}) <> ''`),
+    check("bonus_options_name", sql`btrim(${t.name}) <> ''`),
 
     // Each award must add chips to the player's stack.
-    check("chip_bonus_options_chips", sql`${t.chips} > 0`),
+    check("bonus_options_chips", sql`${t.chips} > 0`),
   ],
 );
 
-export type ChipBonusOption = typeof chipBonusOptions.$inferSelect;
+export type BonusOption = typeof bonusOptions.$inferSelect;
 
 export const payoutTiers = snakeCase.table(
   "payout_tiers",

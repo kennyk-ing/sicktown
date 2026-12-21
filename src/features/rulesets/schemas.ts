@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type {
   AddOnOption as DbAddOnOption,
-  ChipBonusOption as DbChipBonusOption,
+  BonusOption as DbBonusOption,
   PayoutTier as DbPayoutTier,
   RebuyOption as DbRebuyOption,
   Ruleset as DbRuleset,
@@ -93,16 +93,16 @@ export const addOnOptionSchema = z.toZod<DbAddOnOption>()(
 
 export type AddOnOption = z.infer<typeof addOnOptionSchema>;
 
-export const chipBonusOptionInputSchema = z.strictObject({
+export const bonusOptionInputSchema = z.strictObject({
   name: z.string().trim().min(1, "Bonus name is required"),
   chips: z.int32().positive(),
 });
 
-export const chipBonusOptionSchema = z.toZod<DbChipBonusOption>()(
-  chipBonusOptionInputSchema.safeExtend(childFields),
+export const bonusOptionSchema = z.toZod<DbBonusOption>()(
+  bonusOptionInputSchema.safeExtend(childFields),
 );
 
-export type ChipBonusOption = z.infer<typeof chipBonusOptionSchema>;
+export type BonusOption = z.infer<typeof bonusOptionSchema>;
 
 const fullPayout = 10_000; // 100% in basis points.
 
@@ -177,8 +177,8 @@ const rulesetInputObject = baseRulesetInputSchema.safeExtend({
   addOnOptions: z
     .array(addOnOptionInputSchema)
     .superRefine(validateUniqueNames),
-  chipBonusOptions: z
-    .array(chipBonusOptionInputSchema)
+  bonusOptions: z
+    .array(bonusOptionInputSchema)
     .superRefine(validateUniqueNames),
   payoutTiers: z
     .array(payoutTierInputSchema)
@@ -190,9 +190,7 @@ export type RulesetInput = z.infer<typeof rulesetInputObject>;
 const rulesetObject = baseRulesetSchema.safeExtend({
   rebuyOptions: z.array(rebuyOptionSchema).superRefine(validateUniqueNames),
   addOnOptions: z.array(addOnOptionSchema).superRefine(validateUniqueNames),
-  chipBonusOptions: z
-    .array(chipBonusOptionSchema)
-    .superRefine(validateUniqueNames),
+  bonusOptions: z.array(bonusOptionSchema).superRefine(validateUniqueNames),
   payoutTiers: z.array(payoutTierSchema).superRefine(validateUniqueThresholds),
 });
 
@@ -271,7 +269,7 @@ function validateRulesetOwnership(ruleset: Ruleset, ctx: z.RefinementCtx) {
   const collections = [
     "rebuyOptions",
     "addOnOptions",
-    "chipBonusOptions",
+    "bonusOptions",
     "payoutTiers",
   ] as const;
 
