@@ -1,15 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 import { db } from "#/db/index.server";
-import {
-  addOnOptions,
-  chipBonusOptions,
-  payoutTiers,
-  rebuyOptions,
-  rulesets,
-} from "#/db/schema";
-import { rulesetSchema } from "./schemas";
-import { findRulesetById, listRulesets } from "./service.server";
+import { rulesets } from "#/db/schema";
+import { type RulesetInput, rulesetSchema } from "./schemas";
+import { createRuleset, findRulesetById, listRulesets } from "./service.server";
 
 const baseRuleset = {
   minimumPlayers: 8,
@@ -19,6 +13,46 @@ const baseRuleset = {
   buyInVipContribution: 5,
   buyInChips: 10000,
   rebuyLimit: 0,
+};
+
+const purchase = {
+  description: null,
+  amount: 40,
+  vipContribution: 5,
+  chips: 10000,
+};
+
+const regularRuleset: RulesetInput = {
+  ...baseRuleset,
+  name: "Regular",
+  description: "Regular season tournament",
+  rebuyLimit: 1,
+  rebuyOptions: [
+    {
+      ...purchase,
+      name: "Standard",
+      countsTowardTournamentLimit: true,
+      countsTowardSeasonLimit: true,
+    },
+    {
+      ...purchase,
+      name: "J-buy",
+      countsTowardTournamentLimit: true,
+      countsTowardSeasonLimit: false,
+    },
+  ],
+  addOnOptions: [
+    { ...purchase, name: "Small" },
+    { ...purchase, name: "Large" },
+  ],
+  chipBonusOptions: [
+    { name: "High Hand", chips: 1000 },
+    { name: "Early Arrival", chips: 500 },
+  ],
+  payoutTiers: [
+    { minimumPlayers: 16, payoutBasisPoints: [5000, 3000, 2000] },
+    { minimumPlayers: 8, payoutBasisPoints: [6000, 4000] },
+  ],
 };
 
 describe("listRulesets", () => {
@@ -51,95 +85,108 @@ describe("findRulesetById", () => {
   it("returns null for a nonexistent ruleset", async () => {
     expect(await findRulesetById(randomUUID())).toBeNull();
   });
+});
 
-  it("returns empty collections when no options or payout tiers exist", async () => {
-    const [ruleset] = await db
-      .insert(rulesets)
-      .values({
-        ...baseRuleset,
-        name: "Freeroll",
-        buyInAmount: 0,
-        buyInVipContribution: 0,
-      })
-      .returning();
-
-    expect(await findRulesetById(ruleset.id)).toEqual({
-      ...ruleset,
+describe("createRuleset", () => {
+  it("creates a ruleset without options or payout tiers", async () => {
+    const input: RulesetInput = {
+      ...baseRuleset,
+      name: "Freeroll",
+      description: null,
+      buyInAmount: 0,
+      buyInVipContribution: 0,
       rebuyOptions: [],
       addOnOptions: [],
       chipBonusOptions: [],
       payoutTiers: [],
+    };
+
+    const created = await createRuleset(input);
+
+    assert(created.status === "created");
+
+    expect(await findRulesetById(created.id)).toMatchObject({
+      ...input,
+      id: created.id,
+      lockedAt: null,
+      retiredAt: null,
     });
   });
 
-  it("returns a complete ruleset with ordered options and payout tiers", async () => {
-    const [ruleset] = await db
-      .insert(rulesets)
-      .values({
-        ...baseRuleset,
-        name: "Regular",
-        rebuyLimit: 1,
-      })
-      .returning();
+  it("creates a complete ruleset and retrieves its ordered collections", async () => {
+    const created = await createRuleset(regularRuleset);
 
-    const rulesetId = ruleset.id;
+    assert(created.status === "created");
 
-    const purchase = {
-      rulesetId,
-      amount: 40,
-      vipContribution: 5,
-      chips: 10000,
-    };
-
-    await db.insert(rebuyOptions).values([
-      {
-        ...purchase,
-        name: "Standard",
-        countsTowardTournamentLimit: true,
-        countsTowardSeasonLimit: true,
-      },
-      {
-        ...purchase,
-        name: "J-buy",
-        countsTowardTournamentLimit: false,
-        countsTowardSeasonLimit: false,
-      },
-    ]);
-
-    await db.insert(addOnOptions).values([
-      { ...purchase, name: "Small" },
-      { ...purchase, name: "Large" },
-    ]);
-
-    await db.insert(chipBonusOptions).values([
-      { rulesetId, name: "High Hand", chips: 1000 },
-      { rulesetId, name: "Early Arrival", chips: 500 },
-    ]);
-
-    await db.insert(payoutTiers).values([
-      {
-        rulesetId,
-        minimumPlayers: 16,
-        payoutBasisPoints: [5000, 3000, 2000],
-      },
-      {
-        rulesetId,
-        minimumPlayers: 8,
-        payoutBasisPoints: [6000, 4000],
-      },
-    ]);
-
-    const result = rulesetSchema.parse(await findRulesetById(rulesetId));
+    const result = rulesetSchema.parse(await findRulesetById(created.id));
 
     expect(result).toMatchObject({
-      ...ruleset,
-      rebuyOptions: [{ name: "J-buy" }, { name: "Standard" }],
-      addOnOptions: [{ name: "Large" }, { name: "Small" }],
-      chipBonusOptions: [{ name: "Early Arrival" }, { name: "High Hand" }],
+      ...regularRuleset,
+      id: created.id,
+      lockedAt: null,
+      retiredAt: null,
+      rebuyOptions: [
+        regularRuleset.rebuyOptions[1],
+        regularRuleset.rebuyOptions[0],
+      ],
+      addOnOptions: [
+        regularRuleset.addOnOptions[1],
+        regularRuleset.addOnOptions[0],
+      ],
+      chipBonusOptions: [
+        regularRuleset.chipBonusOptions[1],
+        regularRuleset.chipBonusOptions[0],
+      ],
       payoutTiers: [
-        { minimumPlayers: 8, payoutBasisPoints: [6000, 4000] },
-        { minimumPlayers: 16, payoutBasisPoints: [5000, 3000, 2000] },
+        regularRuleset.payoutTiers[1],
+        regularRuleset.payoutTiers[0],
       ],
     });
+  });
+
+  it("returns name-taken for a case-insensitive duplicate name", async () => {
+    await createRuleset(regularRuleset);
+
+    const result = await createRuleset({
+      ...regularRuleset,
+      name: "REGULAR",
+    });
+
+    expect(result).toEqual({ status: "name-taken" });
+    expect(await listRulesets()).toHaveLength(1);
+  });
+
+  it("does not mistake duplicate option names for a duplicate ruleset name", async () => {
+    await expect(
+      createRuleset({
+        ...regularRuleset,
+        chipBonusOptions: [
+          { name: "High Hand", chips: 1000 },
+          { name: "High Hand", chips: 500 },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      cause: {
+        code: "23505",
+        constraint: "chip_bonus_options_ruleset_id_name_lower_unique",
+      },
+    });
+  });
+
+  it("rolls back the entire ruleset when a child insertion fails", async () => {
+    // Invalid payouts fail after the other collections have been inserted.
+    await expect(
+      createRuleset({
+        ...regularRuleset,
+        payoutTiers: [{ minimumPlayers: 8, payoutBasisPoints: [6000, 3000] }],
+      }),
+    ).rejects.toMatchObject({
+      cause: {
+        code: "23514",
+        constraint: "payout_tiers_total",
+      },
+    });
+
+    expect(await db.select().from(rulesets)).toHaveLength(0);
   });
 });
