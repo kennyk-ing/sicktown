@@ -465,16 +465,27 @@ describe("rulesetInputSchema", () => {
     );
   });
 
-  it.each([
-    11, 13,
-  ])("rejects minimum attendance of %i when the lowest payout threshold is 12", (min) => {
+  it("rejects payout structures that do not cover minimum attendance", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
-      playerLimits: { ...ruleset.playerLimits, min },
+      playerLimits: { ...ruleset.playerLimits, min: 11 },
     });
 
     expect(result.error?.issues).toContainEqual(
       expect.objectContaining({ path: ["payoutTiers"] }),
+    );
+  });
+
+  it("reports payout thresholds below minimum attendance against their fields", () => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      playerLimits: { ...ruleset.playerLimits, min: 13 },
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ["payoutTiers", 0, "minPlayers"],
+      }),
     );
   });
 

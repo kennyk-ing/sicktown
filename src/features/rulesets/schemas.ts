@@ -219,13 +219,12 @@ const rulesetInputObject = z.strictObject({
 export type RulesetInput = z.infer<typeof rulesetInputObject>;
 
 function validatePayoutThresholds(ruleset: RulesetInput, ctx: z.RefinementCtx) {
-  if (ruleset.payoutTiers.length === 0) return;
+  const { playerLimits, payoutTiers } = ruleset;
 
-  const lowestThreshold = Math.min(
-    ...ruleset.payoutTiers.map((tier) => tier.minPlayers),
-  );
+  if (payoutTiers.length === 0) return;
 
-  if (lowestThreshold !== ruleset.playerLimits.min) {
+  // The payout structure must cover minimum attendance.
+  if (payoutTiers.every((tier) => tier.minPlayers > playerLimits.min)) {
     ctx.addIssue({
       code: "custom",
       message: "Lowest payout threshold must equal minimum attendance",
@@ -233,8 +232,16 @@ function validatePayoutThresholds(ruleset: RulesetInput, ctx: z.RefinementCtx) {
     });
   }
 
-  ruleset.payoutTiers.forEach(({ minPlayers }, index) => {
-    if (minPlayers > ruleset.playerLimits.cap) {
+  payoutTiers.forEach(({ minPlayers }, index) => {
+    if (minPlayers < playerLimits.min) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Minimum players cannot be below minimum attendance",
+        path: ["payoutTiers", index, "minPlayers"],
+      });
+    }
+
+    if (minPlayers > playerLimits.cap) {
       ctx.addIssue({
         code: "custom",
         message: "Minimum players cannot exceed tournament capacity",

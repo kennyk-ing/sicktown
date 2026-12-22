@@ -359,7 +359,7 @@ describe("rulesetFormSchema", () => {
       ],
     });
 
-    expect(paths).toContainEqual(["payoutTiers"]);
+    expect(paths).toContainEqual(["payoutTiers", 1, "minPlayers"]);
   });
 });
 

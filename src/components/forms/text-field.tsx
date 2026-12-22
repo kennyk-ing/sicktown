@@ -26,7 +26,9 @@ export function TextField({
 
   return (
     <Field data-invalid={isInvalid}>
-      <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+      <FieldLabel htmlFor={field.name} required={required}>
+        {label}
+      </FieldLabel>
       <Input
         type={type}
         className="h-11"

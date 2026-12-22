@@ -35,7 +35,9 @@ export function NumberField({
 
   return (
     <Field data-invalid={isInvalid} data-disabled={disabled}>
-      <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+      <FieldLabel htmlFor={field.name} required={required && !disabled}>
+        {label}
+      </FieldLabel>
 
       <NumberFieldPrimitive.Root
         id={field.name}

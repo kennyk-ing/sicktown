@@ -1,5 +1,8 @@
-import { useHydrated } from "@tanstack/react-router";
+import { Link, useHydrated } from "@tanstack/react-router";
+import { cn } from "cn";
+import { Button, buttonVariants } from "#/components/ui/button";
 import { FieldGroup, FieldLegend, FieldSet } from "#/components/ui/field";
+import { Spinner } from "#/components/ui/spinner";
 import { withForm } from "#/hooks/form";
 import { rulesetFormOptions } from "../form-config";
 import { BonusFields } from "./bonus-fields";
@@ -8,11 +11,16 @@ import { AddOnFields, RebuyFields } from "./purchase-fields";
 
 export const RulesetForm = withForm({
   ...rulesetFormOptions,
-  render: function RulesetForm({ form }) {
+  props: {
+    takenName: "",
+    submitError: "",
+  },
+  render: function RulesetForm({ form, takenName, submitError }) {
     const hydrated = useHydrated();
 
     return (
       <form
+        id="ruleset-form"
         method="post"
         noValidate
         onSubmit={(event) => {
@@ -27,13 +35,29 @@ export const RulesetForm = withForm({
               className="flex min-w-0 flex-col gap-8"
             >
               {/* General information */}
+              <p className="text-sm text-muted-foreground">
+                <span aria-hidden="true" className="text-destructive">
+                  *
+                </span>{" "}
+                Required field
+              </p>
               <FieldGroup>
                 <form.AppField name="name">
                   {(field) => (
-                    <field.TextField label="Name" required autoComplete="off" />
+                    <field.TextField
+                      label="Name"
+                      required
+                      autoComplete="off"
+                      serverError={
+                        takenName &&
+                        field.state.value.trim().toLowerCase() ===
+                          takenName.toLowerCase()
+                          ? "A ruleset with this name already exists"
+                          : undefined
+                      }
+                    />
                   )}
                 </form.AppField>
-
                 <form.AppField name="description">
                   {(field) => (
                     <field.TextField
@@ -122,6 +146,39 @@ export const RulesetForm = withForm({
               <AddOnFields form={form} />
               <BonusFields form={form} />
               <PayoutFields form={form} />
+              {/* Submission feedback */}
+              {submitError && (
+                <p role="alert" className="text-destructive">
+                  {submitError}
+                </p>
+              )}
+
+              {/* Form actions */}
+              <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+                <Link
+                  to="/rulesets"
+                  disabled={isSubmitting}
+                  className={cn(
+                    buttonVariants({
+                      variant: "outline",
+                      className: "min-h-11 px-4",
+                    }),
+                  )}
+                >
+                  Cancel
+                </Link>
+
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="min-h-11 px-4"
+                >
+                  {isSubmitting && (
+                    <Spinner aria-hidden="true" data-icon="inline-start" />
+                  )}
+                  {isSubmitting ? "Creating..." : "Create ruleset"}
+                </Button>
+              </div>
             </fieldset>
           )}
         </form.Subscribe>

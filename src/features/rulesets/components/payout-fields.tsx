@@ -28,29 +28,35 @@ type PaidPlacesProps = {
 function PaidPlaces({ id, count, minimumPlayers, onCommit }: PaidPlacesProps) {
   // Undefined uses the committed count. Null represents an empty input.
   const [draft, setDraft] = useState<number | null>();
-  const [error, setError] = useState<string | null>(null);
 
   // Each paid place must receive at least one basis point.
   const maximum = Math.min(minimumPlayers ?? 10_000, 10_000);
+  const value = draft === undefined ? count : draft;
+
+  function validateCount(value: number | null) {
+    if (value === null) return null;
+
+    if (!Number.isInteger(value) || value < 1) {
+      return "Enter a positive whole number";
+    }
+
+    if (value > maximum) {
+      return `Paid places cannot exceed ${maximum}`;
+    }
+
+    return null;
+  }
+
+  const error = validateCount(value);
 
   function commitCount(value: number | null) {
     setDraft(undefined);
 
-    if (value === null || !Number.isInteger(value) || value < 1) {
-      setError("Enter a positive whole number");
+    if (value === null || validateCount(value) || value === count) {
       return;
     }
 
-    if (value > maximum) {
-      setError(`Paid places cannot exceed ${maximum}`);
-      return;
-    }
-
-    setError(null);
-
-    if (value !== count) {
-      onCommit(value);
-    }
+    onCommit(value);
   }
 
   const buttonClassName = cn(
@@ -67,17 +73,14 @@ function PaidPlaces({ id, count, minimumPlayers, onCommit }: PaidPlacesProps) {
 
       <NumberField.Root
         id={id}
-        value={draft === undefined ? count : draft}
+        value={value}
         min={1}
         max={maximum}
         step={1}
         smallStep={1}
         largeStep={1}
         allowOutOfRange
-        onValueChange={(value) => {
-          setDraft(value);
-          setError(null);
-        }}
+        onValueChange={setDraft}
         onValueCommitted={commitCount}
       >
         <NumberField.Group className="flex items-center">
@@ -265,16 +268,17 @@ export const PayoutFields = withForm({
                         </FieldGroup>
 
                         <PayoutTotal percentages={places.state.value} />
-
-                        <FieldError errors={places.state.meta.errors} />
+                        <FieldError
+                          tabIndex={-1}
+                          errors={places.state.meta.errors}
+                        />
                       </FieldGroup>
                     )}
                   </form.Field>
                 </OptionCard>
               ))}
 
-              <FieldError errors={tiers.state.meta.errors} />
-
+              <FieldError tabIndex={-1} errors={tiers.state.meta.errors} />
               <CreateOptionButton
                 label="Create payout tier"
                 onClick={() =>
