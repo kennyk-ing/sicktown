@@ -69,6 +69,60 @@ describe("rulesetFormSchema", () => {
     expect(result.rebuys.options[0].description).toBeNull();
   });
 
+  it("submits a satellite with no local prize pool or optional purchases", () => {
+    const result = rulesetFormSchema.parse({
+      ...validForm,
+      buyIn: { amount: 50, vipContribution: 50, chips: 10000 },
+      rebuys: { limit: 0, unlimited: false, options: [] },
+      payoutTiers: [],
+    });
+
+    expect(result.rebuys).toEqual({ limit: 0, options: [] });
+    expect(result.payoutTiers).toEqual([]);
+  });
+
+  it("keeps a blank trailing place on the correct tier even when the others total 100%", () => {
+    const paths = errorPaths({
+      ...validForm,
+      payoutTiers: [
+        ...validForm.payoutTiers,
+        { minPlayers: 20, percentages: [65, 35, null] },
+      ],
+    });
+
+    expect(paths).toContainEqual(["payoutTiers", 1, "percentages", 2]);
+  });
+
+  it("distinguishes a zero percentage from a missing place", () => {
+    const paths = errorPaths({
+      ...validForm,
+      payoutTiers: [{ minPlayers: null, percentages: [100, 0] }],
+    });
+
+    expect(paths).toContainEqual(["payoutTiers", 0, "percentages", 1]);
+  });
+
+  it("attaches duplicate option errors to the later name in the correct collection", () => {
+    const option = {
+      name: "Extra",
+      description: "",
+      amount: 10,
+      vipContribution: 0,
+      chips: 500,
+    };
+    const paths = errorPaths({
+      ...validForm,
+      addOns: [option, { ...option, name: " extra " }],
+      bonuses: [
+        { name: "Early", chips: 500 },
+        { name: "EARLY", chips: 1000 },
+      ],
+    });
+
+    expect(paths).toContainEqual(["addOns", 1, "name"]);
+    expect(paths).toContainEqual(["bonuses", 1, "name"]);
+  });
+
   it("preserves a configured rebuy limit", () => {
     const result = rulesetFormSchema.parse(validForm);
 

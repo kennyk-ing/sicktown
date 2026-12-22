@@ -1,4 +1,4 @@
-import { formOptions } from "@tanstack/react-form";
+import { formOptions, revalidateLogic } from "@tanstack/react-form";
 import { z } from "zod";
 import { rulesetInputSchema } from "./schemas";
 
@@ -168,8 +168,9 @@ const defaultValues: RulesetFormValues = {
 
 export const rulesetFormOptions = formOptions({
   defaultValues,
+  validationLogic: revalidateLogic(),
   validators: {
-    onSubmit: rulesetFormSchema,
+    onDynamic: rulesetFormSchema,
   },
 });
 

@@ -53,6 +53,39 @@ async function insertTier(shares: number[]) {
 }
 
 describe("payout tier constraints", () => {
+  it.each([
+    { shares: [10000, 0], constraint: "payout_tiers_shares" },
+    { shares: [10000, null], constraint: "payout_tiers_shares" },
+    {
+      shares: [2000, ...Array<number>(8).fill(1000)],
+      constraint: "payout_tiers_places",
+    },
+    { shares: [[6000, 4000]], constraint: "payout_tiers_dimensions" },
+  ])("rejects malformed payout arrays via $constraint ($shares)", async ({
+    shares,
+    constraint,
+  }) => {
+    const { id } = await createRuleset();
+    await expect(
+      db.$client.query(
+        "INSERT INTO payout_tiers (ruleset_id, minimum_players, payout_basis_points) VALUES ($1, 8, $2)",
+        [id, shares],
+      ),
+    ).rejects.toMatchObject({ code: "23514", constraint });
+  });
+
+  it("rejects duplicate attendance thresholds within a ruleset", async () => {
+    const { id } = await createRuleset();
+    const query =
+      "INSERT INTO payout_tiers (ruleset_id, minimum_players, payout_basis_points) VALUES ($1, 8, $2)";
+    await db.$client.query(query, [id, [10000]]);
+    await expect(
+      db.$client.query(query, [id, [6000, 4000]]),
+    ).rejects.toMatchObject({
+      code: "23505",
+    });
+  });
+
   it("preserves finishing order for a valid 100% payout", async () => {
     const shares = [5000, 3250, 1750];
     const result = await insertTier(shares);
@@ -130,6 +163,14 @@ describe("ruleset immutability", () => {
   });
 
   it.each([
+    {
+      action: "renaming the ruleset",
+      query: "UPDATE rulesets SET name = 'Renamed' WHERE id = $1",
+    },
+    {
+      action: "editing the description",
+      query: "UPDATE rulesets SET description = 'Changed' WHERE id = $1",
+    },
     {
       action: "editing the buy-in",
       query: "UPDATE rulesets SET buy_in_amount = 60 WHERE id = $1",

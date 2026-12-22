@@ -368,6 +368,40 @@ describe("rulesetInputSchema", () => {
     expect(rulesetInputSchema.parse(ruleset)).toEqual(ruleset);
   });
 
+  it.each([
+    "id",
+    "lockedAt",
+    "retiredAt",
+    "createdAt",
+    "updatedAt",
+  ])("rejects attempts to set %s during creation", (field) => {
+    const value = field === "id" ? crypto.randomUUID() : new Date();
+    expect(
+      rulesetInputSchema.safeParse({ ...ruleset, [field]: value }).success,
+    ).toBe(false);
+  });
+
+  it("does not accept a parent ID on a new option", () => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      bonuses: [{ ...ruleset.bonuses[0], rulesetId: crypto.randomUUID() }],
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts the smallest positive payout share", () => {
+    const tier = { minPlayers: 2, basisPoints: [9999, 1] };
+    expect(payoutTierInputSchema.parse(tier)).toEqual(tier);
+  });
+
+  it("rejects a payout tier without a paid place", () => {
+    expect(
+      payoutTierInputSchema.safeParse({ minPlayers: 2, basisPoints: [] })
+        .success,
+    ).toBe(false);
+  });
+
   it("defaults an omitted description to null", () => {
     const result = rulesetInputSchema.parse({
       ...ruleset,

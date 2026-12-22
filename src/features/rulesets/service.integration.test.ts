@@ -186,6 +186,48 @@ describe("createRuleset", () => {
     expect(await listRulesets()).toHaveLength(1);
   });
 
+  it("creates only one complete ruleset when two administrators submit the same name", async () => {
+    const results = await Promise.all([
+      createRuleset(regularRuleset),
+      createRuleset({ ...regularRuleset, name: "REGULAR" }),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([
+      "created",
+      "name-taken",
+    ]);
+    const winner = results.find((result) => result.status === "created");
+    assert(winner?.status === "created");
+    expect(await listRulesets()).toHaveLength(1);
+    const stored = rulesetSchema.parse(await findRulesetById(winner.id));
+    expect(stored.rebuys.options).toHaveLength(2);
+    expect(stored.addOns).toHaveLength(2);
+    expect(stored.bonuses).toHaveLength(2);
+    expect(stored.payoutTiers).toHaveLength(2);
+  });
+
+  it("keeps identically named options and distinct limits isolated across rulesets", async () => {
+    const first = await createRuleset(regularRuleset);
+    const second = await createRuleset({
+      ...regularRuleset,
+      name: "Special",
+      rebuys: { ...regularRuleset.rebuys, limit: null },
+      bonuses: [{ name: "High Hand", chips: 2500 }],
+    });
+    assert(first.status === "created" && second.status === "created");
+    const regular = rulesetSchema.parse(await findRulesetById(first.id));
+    const special = rulesetSchema.parse(await findRulesetById(second.id));
+
+    expect(regular.rebuys.limit).toBe(1);
+    expect(special.rebuys.limit).toBeNull();
+    expect(regular.bonuses).toContainEqual(
+      expect.objectContaining({ name: "High Hand", chips: 1000 }),
+    );
+    expect(special.bonuses).toEqual([
+      expect.objectContaining({ name: "High Hand", chips: 2500 }),
+    ]);
+  });
+
   it("does not mistake duplicate option names for a duplicate ruleset name", async () => {
     await expect(
       createRuleset({
