@@ -141,6 +141,7 @@ describe("createRuleset", () => {
     expect(await findRulesetById(created.id)).toMatchObject({
       ...input,
       id: created.id,
+      version: 1,
       lockedAt: null,
       retiredAt: null,
     });

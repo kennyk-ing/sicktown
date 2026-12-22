@@ -22,7 +22,7 @@ type ChildInput<T> = Omit<T, GeneratedFields | "rulesetId">;
 
 export type DbRulesetInput = Omit<
   DbRuleset,
-  GeneratedFields | "lockedAt" | "retiredAt"
+  GeneratedFields | "version" | "lockedAt" | "retiredAt"
 > & {
   rebuyOptions: ChildInput<DbRebuyOption>[];
   addOnOptions: ChildInput<DbAddOnOption>[];
@@ -77,6 +77,7 @@ export function toRuleset(record: DbRulesetRecord): Ruleset {
       }),
     ),
 
+    version: record.version,
     lockedAt: record.lockedAt,
     retiredAt: record.retiredAt,
     createdAt: record.createdAt,

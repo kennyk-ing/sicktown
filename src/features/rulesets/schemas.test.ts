@@ -9,6 +9,7 @@ import {
   rebuysInputSchema,
   rulesetInputSchema,
   rulesetSchema,
+  updateRulesetSchema,
 } from "./schemas";
 
 const purchase = {
@@ -381,6 +382,15 @@ describe("rulesetInputSchema", () => {
     ).toBe(false);
   });
 
+  it("rejects a caller-supplied version during creation", () => {
+    const result = rulesetInputSchema.safeParse({
+      ...ruleset,
+      version: 1,
+    });
+
+    expect(result.success).toBe(false);
+  });
+
   it("does not accept a parent ID on a new option", () => {
     const result = rulesetInputSchema.safeParse({
       ...ruleset,
@@ -607,6 +617,49 @@ describe("rulesetInputSchema", () => {
   });
 });
 
+describe("updateRulesetSchema", () => {
+  const update = {
+    ...ruleset,
+    id: crypto.randomUUID(),
+    version: 3,
+  };
+
+  it("accepts a complete ruleset update", () => {
+    expect(updateRulesetSchema.parse(update)).toEqual(update);
+  });
+
+  it("requires the original ruleset version", () => {
+    const result = updateRulesetSchema.safeParse({
+      ...update,
+      version: undefined,
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects attempts to change lifecycle fields", () => {
+    for (const field of ["lockedAt", "retiredAt"]) {
+      const result = updateRulesetSchema.safeParse({
+        ...update,
+        [field]: new Date(),
+      });
+
+      expect(result.success).toBe(false);
+    }
+  });
+
+  it("enforces payout funding rules during updates", () => {
+    const result = updateRulesetSchema.safeParse({
+      ...update,
+      payoutTiers: [],
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["payoutTiers"] }),
+    );
+  });
+});
+
 describe("rulesetSchema", () => {
   const rulesetId = crypto.randomUUID();
 
@@ -622,6 +675,7 @@ describe("rulesetSchema", () => {
   const storedRuleset = {
     ...ruleset,
     id: rulesetId,
+    version: 1,
     lockedAt: null,
     retiredAt: null,
     createdAt: new Date(),

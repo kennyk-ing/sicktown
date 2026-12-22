@@ -276,9 +276,20 @@ export const rulesetInputSchema = rulesetInputObject
   .superRefine(validatePayoutThresholds)
   .superRefine(validatePayoutFunding);
 
+const versionSchema = z.int32().positive();
+
+// Updates must identify the ruleset and the version originally loaded.
+export const updateRulesetSchema = rulesetInputSchema.safeExtend({
+  id: idSchema,
+  version: versionSchema,
+});
+
+export type UpdateRulesetInput = z.infer<typeof updateRulesetSchema>;
+
 // Stored rulesets inherit the same configuration validation as new rulesets.
 const rulesetObject = rulesetInputSchema.safeExtend({
   id: idSchema,
+  version: versionSchema,
   lockedAt: z.date().nullable(),
   retiredAt: z.date().nullable(),
   createdAt: z.date(),

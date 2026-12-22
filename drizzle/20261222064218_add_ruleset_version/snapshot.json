@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dc60cd61-442d-4843-9615-a228eb78426d",
+  "prevIds": [
+    "b6933afc-ad93-4a9b-953b-a96308d71942"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "rulesets",
+        "version"
+      ],
+      "writes": [
+        "s|col|public.rulesets.version",
+        "n|col|public.rulesets.version",
+        "e|col|public.rulesets.version"
+      ],
+      "reads": [
+        "n|tbl|public.rulesets",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "rulesets"
+      ],
+      "writes": [
+        "s|ck|public.rulesets.rulesets_version",
+        "n|ck|public.rulesets.rulesets_version",
+        "e|ck|public.rulesets.rulesets_version",
+        "n|con|public.rulesets.rulesets_version"
+      ],
+      "reads": [
+        "n|tbl|public.rulesets",
+        "n|sch|public",
+        "n|col|public.rulesets.version"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rulesets",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rulesets",
+        "name": "rulesets_version",
+        "value": "\"version\" >= 1",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

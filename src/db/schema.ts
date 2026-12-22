@@ -95,6 +95,9 @@ export const rulesets = snakeCase.table(
 
     rebuyLimit: integer(),
 
+    // Prevent stale edits from overwriting newer configuration changes.
+    version: integer().default(1).notNull(),
+
     lockedAt: timestamp({ withTimezone: true }),
     retiredAt: timestamp({ withTimezone: true }),
     ...timestamps,
@@ -132,6 +135,8 @@ export const rulesets = snakeCase.table(
     // NULL allows unlimited rebuys. Zero prohibits counted rebuys.
     // Exempt rebuy options do not count toward this limit.
     check("rulesets_rebuy_limit", sql`${t.rebuyLimit} >= 0`),
+
+    check("rulesets_version", sql`${t.version} >= 1`),
   ],
 );
 
