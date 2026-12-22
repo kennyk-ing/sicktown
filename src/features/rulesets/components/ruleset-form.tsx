@@ -3,6 +3,7 @@ import { FieldGroup, FieldLegend, FieldSet } from "#/components/ui/field";
 import { withForm } from "#/hooks/form";
 import { rulesetFormOptions } from "../form-config";
 import { BonusFields } from "./bonus-fields";
+import { PayoutFields } from "./payout-fields";
 import { AddOnFields, RebuyFields } from "./purchase-fields";
 
 export const RulesetForm = withForm({
@@ -120,6 +121,7 @@ export const RulesetForm = withForm({
               <RebuyFields form={form} />
               <AddOnFields form={form} />
               <BonusFields form={form} />
+              <PayoutFields form={form} />
             </fieldset>
           )}
         </form.Subscribe>

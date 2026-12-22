@@ -294,6 +294,73 @@ describe("rulesetFormSchema", () => {
       ]),
     );
   });
+
+  it("derives the first payout threshold from minimum attendance", () => {
+    const result = rulesetFormSchema.parse({
+      ...validForm,
+      playerLimits: {
+        ...validForm.playerLimits,
+        min: 8,
+      },
+      payoutTiers: [
+        {
+          minPlayers: null,
+          percentages: [60, 40],
+        },
+      ],
+    });
+
+    expect(result.payoutTiers[0].minPlayers).toBe(8);
+  });
+
+  it("updates the first payout threshold without changing subsequent tiers", () => {
+    const result = rulesetFormSchema.parse({
+      ...validForm,
+      playerLimits: {
+        ...validForm.playerLimits,
+        min: 10,
+      },
+      payoutTiers: [
+        {
+          minPlayers: 12,
+          percentages: [60, 40],
+        },
+        {
+          minPlayers: 16,
+          percentages: [50, 30, 20],
+        },
+      ],
+    });
+
+    expect(result.payoutTiers).toEqual([
+      {
+        minPlayers: 10,
+        basisPoints: [6000, 4000],
+      },
+      {
+        minPlayers: 16,
+        basisPoints: [5000, 3000, 2000],
+      },
+    ]);
+  });
+
+  it("rejects subsequent payout thresholds below minimum attendance", () => {
+    const paths = errorPaths({
+      ...validForm,
+      payoutTiers: [
+        {
+          minPlayers: null,
+          percentages: [60, 40],
+        },
+        {
+          minPlayers: 8,
+          percentages: [50, 30, 20],
+        },
+      ],
+    });
+
+    expect(paths).toContainEqual(["payoutTiers"]);
+  });
 });
 
 describe("getRebuyLimitChange", () => {

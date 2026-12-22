@@ -52,6 +52,7 @@ export function NumberField({
         <NumberFieldPrimitive.Input
           render={<Input className="h-11" />}
           inputMode={inputMode}
+          onFocus={(event) => event.currentTarget.select()}
           onBlur={field.handleBlur}
           aria-invalid={isInvalid}
           aria-describedby={isInvalid ? `${field.name}-error` : undefined}

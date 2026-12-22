@@ -66,7 +66,8 @@ export const rulesetFormSchema = z
     const limit = rebuys.unlimited ? null : (rebuys.limit ?? undefined);
 
     const tiers = payoutTiers.map(({ minPlayers, percentages }, tierIndex) => ({
-      minPlayers,
+      // The first payout tier always starts at minimum attendance.
+      minPlayers: tierIndex === 0 ? values.playerLimits.min : minPlayers,
       basisPoints: percentages.map((percentage, placeIndex) => {
         if (percentage === null) return null;
 
