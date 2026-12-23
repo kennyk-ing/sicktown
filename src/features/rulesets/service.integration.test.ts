@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { assert, describe, expect, it } from "vitest";
 import { db } from "#/db/index.server";
 import { rulesets } from "#/db/schema";
 import { type RulesetInput, rulesetSchema } from "./schemas";
-import { createRuleset, findRulesetById, listRulesets } from "./service.server";
+import {
+  createRuleset,
+  findRulesetById,
+  listRulesets,
+  updateRuleset,
+} from "./service.server";
 
 const purchase = {
   description: null,
@@ -197,10 +203,15 @@ describe("createRuleset", () => {
       "created",
       "name-taken",
     ]);
+
     const winner = results.find((result) => result.status === "created");
+
     assert(winner?.status === "created");
+
     expect(await listRulesets()).toHaveLength(1);
+
     const stored = rulesetSchema.parse(await findRulesetById(winner.id));
+
     expect(stored.rebuys.options).toHaveLength(2);
     expect(stored.addOns).toHaveLength(2);
     expect(stored.bonuses).toHaveLength(2);
@@ -215,15 +226,19 @@ describe("createRuleset", () => {
       rebuys: { ...regularRuleset.rebuys, limit: null },
       bonuses: [{ name: "High Hand", chips: 2500 }],
     });
+
     assert(first.status === "created" && second.status === "created");
+
     const regular = rulesetSchema.parse(await findRulesetById(first.id));
     const special = rulesetSchema.parse(await findRulesetById(second.id));
 
     expect(regular.rebuys.limit).toBe(1);
     expect(special.rebuys.limit).toBeNull();
+
     expect(regular.bonuses).toContainEqual(
       expect.objectContaining({ name: "High Hand", chips: 1000 }),
     );
+
     expect(special.bonuses).toEqual([
       expect.objectContaining({ name: "High Hand", chips: 2500 }),
     ]);
@@ -261,5 +276,186 @@ describe("createRuleset", () => {
     });
 
     expect(await db.select().from(rulesets)).toHaveLength(0);
+  });
+});
+
+describe("updateRuleset", () => {
+  async function setup() {
+    const result = await createRuleset(regularRuleset);
+
+    assert(result.status === "created");
+
+    const original = rulesetSchema.parse(await findRulesetById(result.id));
+
+    const input = {
+      ...regularRuleset,
+      id: result.id,
+      version: original.version,
+    };
+
+    return { original, input };
+  }
+
+  it("replaces all collections and advances the version once", async () => {
+    const { input } = await setup();
+
+    const next = {
+      ...input,
+      name: "Final",
+      rebuys: { limit: 0, options: [] },
+      addOns: [{ ...purchase, name: "Extra" }],
+      bonuses: [],
+      payoutTiers: [{ minPlayers: 8, basisPoints: [10000] }],
+    };
+
+    expect(await updateRuleset(next)).toEqual({
+      status: "updated",
+      id: input.id,
+      version: 2,
+    });
+
+    expect(await findRulesetById(input.id)).toMatchObject({
+      ...next,
+      version: 2,
+    });
+  });
+
+  it("preserves timestamps and child IDs when only collection order differs", async () => {
+    const { original, input } = await setup();
+
+    // The fixture lists the higher attendance tier first. Reads sort tiers.
+    expect(await updateRuleset(input)).toEqual({
+      status: "unchanged",
+      id: input.id,
+      version: 1,
+    });
+
+    expect(await findRulesetById(input.id)).toEqual(original);
+  });
+
+  it("treats finishing order as meaningful and rejects a stale retry", async () => {
+    const { input } = await setup();
+
+    const changed = {
+      ...input,
+      payoutTiers: input.payoutTiers.map((tier) => ({
+        ...tier,
+        basisPoints: [...tier.basisPoints].reverse(),
+      })),
+    };
+
+    expect(await updateRuleset(changed)).toMatchObject({
+      status: "updated",
+      version: 2,
+    });
+
+    const saved = rulesetSchema.parse(await findRulesetById(input.id));
+
+    expect(saved.payoutTiers[0].basisPoints).toEqual([4000, 6000]);
+
+    expect(await updateRuleset(changed)).toEqual({ status: "stale" });
+    expect(await updateRuleset(input)).toEqual({ status: "stale" });
+
+    expect(await findRulesetById(input.id)).toEqual(saved);
+  });
+
+  it("allows only one concurrent save and keeps its parent and children together", async () => {
+    const { input } = await setup();
+
+    const drafts = ["Alpha", "Beta"].map((name) => ({
+      ...input,
+      name,
+      bonuses: [{ name, chips: 500 }],
+    }));
+
+    const results = await Promise.all(drafts.map(updateRuleset));
+
+    expect(results.map((result) => result.status).sort()).toEqual([
+      "stale",
+      "updated",
+    ]);
+
+    const winner =
+      drafts[results.findIndex((result) => result.status === "updated")];
+
+    expect(await findRulesetById(input.id)).toMatchObject({
+      name: winner.name,
+      bonuses: winner.bonuses,
+      version: 2,
+    });
+  });
+
+  it("reports a deleted ruleset", async () => {
+    expect(
+      await updateRuleset({
+        ...regularRuleset,
+        id: randomUUID(),
+        version: 1,
+      }),
+    ).toEqual({ status: "not-found" });
+  });
+
+  it.each([
+    "locked",
+    "retired",
+  ] as const)("rejects edits after a ruleset becomes %s", async (status) => {
+    const { input } = await setup();
+
+    await db
+      .update(rulesets)
+      .set(
+        status === "locked"
+          ? { lockedAt: new Date() }
+          : { retiredAt: new Date() },
+      )
+      .where(eq(rulesets.id, input.id));
+
+    const before = await findRulesetById(input.id);
+
+    expect(await updateRuleset({ ...input, name: "Changed" })).toEqual({
+      status,
+    });
+
+    expect(await findRulesetById(input.id)).toEqual(before);
+  });
+
+  it("leaves both rulesets intact after a name conflict", async () => {
+    const { original, input } = await setup();
+
+    const other = await createRuleset({
+      ...regularRuleset,
+      name: "Special",
+    });
+
+    assert(other.status === "created");
+
+    const before = await findRulesetById(other.id);
+
+    expect(
+      await updateRuleset({ ...input, name: "SPECIAL", bonuses: [] }),
+    ).toEqual({ status: "name-taken" });
+
+    expect(await findRulesetById(input.id)).toEqual(original);
+    expect(await findRulesetById(other.id)).toEqual(before);
+  });
+
+  it("rolls back the version, parent and original children after a late failure", async () => {
+    const { original, input } = await setup();
+
+    await expect(
+      updateRuleset({
+        ...input,
+        name: "Changed",
+        bonuses: [],
+        payoutTiers: [{ minPlayers: 8, basisPoints: [6000, 3000] }],
+      }),
+    ).rejects.toMatchObject({
+      cause: {
+        code: "23514",
+        constraint: "payout_tiers_total",
+      },
+    });
+
+    expect(await findRulesetById(input.id)).toEqual(original);
   });
 });

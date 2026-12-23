@@ -1,4 +1,5 @@
-import { asc, DrizzleQueryError, sql } from "drizzle-orm";
+import { isDeepStrictEqual } from "node:util";
+import { asc, DrizzleQueryError, eq, sql } from "drizzle-orm";
 import { DatabaseError } from "pg";
 import { db } from "#/db/index.server";
 import {
@@ -8,8 +9,10 @@ import {
   rebuyOptions,
   rulesets,
 } from "#/db/schema";
-import { toDbRuleset, toRuleset } from "./mapping.server";
-import type { Ruleset, RulesetInput } from "./schemas";
+import { type DbRulesetInput, toDbRuleset, toRuleset } from "./mapping.server";
+import type { Ruleset, RulesetInput, UpdateRulesetInput } from "./schemas";
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 function isRulesetNameTakenError(error: unknown): boolean {
   // Drizzle wraps PostgreSQL errors. Check the original constraint
@@ -43,10 +46,14 @@ export const listRulesets = async () => {
     );
 };
 
-export const findRulesetById = async (
+export const findRulesetById = (rulesetId: string) =>
+  readRuleset(db, rulesetId);
+
+async function readRuleset(
+  client: Pick<typeof db, "query">,
   rulesetId: string,
-): Promise<Ruleset | null> => {
-  const record = await db.query.rulesets.findFirst({
+): Promise<Ruleset | null> {
+  const record = await client.query.rulesets.findFirst({
     where: { id: rulesetId },
     with: {
       rebuyOptions: {
@@ -65,51 +72,147 @@ export const findRulesetById = async (
   });
 
   return record ? toRuleset(record) : null;
-};
+}
 
-export const createRuleset = async (input: RulesetInput) => {
+type Collections = Pick<
+  DbRulesetInput,
+  "rebuyOptions" | "addOnOptions" | "bonusOptions" | "payoutTiers"
+>;
+
+function splitRuleset(input: DbRulesetInput) {
+  const { rebuyOptions, addOnOptions, bonusOptions, payoutTiers, ...parent } =
+    input;
+
+  return {
+    parent,
+    children: { rebuyOptions, addOnOptions, bonusOptions, payoutTiers },
+  };
+}
+
+async function insertChildren(
+  tx: Transaction,
+  rulesetId: string,
+  children: Collections,
+) {
   const {
     rebuyOptions: rebuys,
     addOnOptions: addOns,
     bonusOptions: bonuses,
     payoutTiers: tiers,
-    ...ruleset
-  } = toDbRuleset(input);
+  } = children;
+
+  if (rebuys.length > 0) {
+    await tx
+      .insert(rebuyOptions)
+      .values(rebuys.map((option) => ({ ...option, rulesetId })));
+  }
+
+  if (addOns.length > 0) {
+    await tx
+      .insert(addOnOptions)
+      .values(addOns.map((option) => ({ ...option, rulesetId })));
+  }
+
+  if (bonuses.length > 0) {
+    await tx
+      .insert(bonusOptions)
+      .values(bonuses.map((option) => ({ ...option, rulesetId })));
+  }
+
+  if (tiers.length > 0) {
+    await tx
+      .insert(payoutTiers)
+      .values(tiers.map((tier) => ({ ...tier, rulesetId })));
+  }
+}
+
+export const createRuleset = async (input: RulesetInput) => {
+  const { parent, children } = splitRuleset(toDbRuleset(input));
 
   try {
     return await db.transaction(async (tx) => {
       const [created] = await tx
         .insert(rulesets)
-        .values(ruleset)
+        .values(parent)
         .returning({ id: rulesets.id });
 
-      const rulesetId = created.id;
+      await insertChildren(tx, created.id, children);
 
-      if (rebuys.length > 0) {
-        await tx
-          .insert(rebuyOptions)
-          .values(rebuys.map((option) => ({ ...option, rulesetId })));
+      return { status: "created", id: created.id } as const;
+    });
+  } catch (error) {
+    if (isRulesetNameTakenError(error)) {
+      return { status: "name-taken" } as const;
+    }
+
+    throw error;
+  }
+};
+
+// Options and tiers have no stored display order. Shares within each tier
+// must stay in finishing order. Only sort freshly mapped arrays.
+function comparableRuleset(input: RulesetInput) {
+  const config = toDbRuleset(input);
+
+  const byName = (a: { name: string }, b: { name: string }) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+
+  config.rebuyOptions.sort(byName);
+  config.addOnOptions.sort(byName);
+  config.bonusOptions.sort(byName);
+  config.payoutTiers.sort((a, b) => a.minimumPlayers - b.minimumPlayers);
+
+  return config;
+}
+
+export const updateRuleset = async (input: UpdateRulesetInput) => {
+  const { id, version } = input;
+
+  try {
+    return await db.transaction(async (tx) => {
+      // Hold the parent row only while saving. A competing save waits here
+      // and then checks the version committed by the previous writer.
+      const [current] = await tx
+        .select({
+          version: rulesets.version,
+          lockedAt: rulesets.lockedAt,
+          retiredAt: rulesets.retiredAt,
+        })
+        .from(rulesets)
+        .where(eq(rulesets.id, id))
+        .for("update");
+
+      if (!current) return { status: "not-found" } as const;
+      if (current.lockedAt) return { status: "locked" } as const;
+      if (current.retiredAt) return { status: "retired" } as const;
+      if (current.version !== version) return { status: "stale" } as const;
+
+      const stored = await readRuleset(tx, id);
+
+      if (!stored) return { status: "not-found" } as const;
+
+      const proposed = comparableRuleset(input);
+
+      if (isDeepStrictEqual(comparableRuleset(stored), proposed)) {
+        return { status: "unchanged", id, version } as const;
       }
 
-      if (addOns.length > 0) {
-        await tx
-          .insert(addOnOptions)
-          .values(addOns.map((option) => ({ ...option, rulesetId })));
-      }
+      const { parent, children } = splitRuleset(proposed);
 
-      if (bonuses.length > 0) {
-        await tx
-          .insert(bonusOptions)
-          .values(bonuses.map((option) => ({ ...option, rulesetId })));
-      }
+      const [updated] = await tx
+        .update(rulesets)
+        .set({ ...parent, version: version + 1 })
+        .where(eq(rulesets.id, id))
+        .returning({ version: rulesets.version });
 
-      if (tiers.length > 0) {
-        await tx
-          .insert(payoutTiers)
-          .values(tiers.map((tier) => ({ ...tier, rulesetId })));
-      }
+      await tx.delete(rebuyOptions).where(eq(rebuyOptions.rulesetId, id));
+      await tx.delete(addOnOptions).where(eq(addOnOptions.rulesetId, id));
+      await tx.delete(bonusOptions).where(eq(bonusOptions.rulesetId, id));
+      await tx.delete(payoutTiers).where(eq(payoutTiers.rulesetId, id));
 
-      return { status: "created", id: rulesetId } as const;
+      await insertChildren(tx, id, children);
+
+      return { status: "updated", id, version: updated.version } as const;
     });
   } catch (error) {
     if (isRulesetNameTakenError(error)) {
