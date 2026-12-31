@@ -3,6 +3,7 @@ import { cn } from "cn";
 import { ArrowLeftIcon } from "lucide-react";
 import { buttonVariants } from "#/components/ui/button";
 import { RulesetDetails } from "#/features/rulesets/components/ruleset-details";
+import { RulesetRetirementControl } from "#/features/rulesets/components/ruleset-retirement-control";
 import { RulesetStatus } from "#/features/rulesets/components/ruleset-status";
 import { loadRuleset } from "#/features/rulesets/load-ruleset";
 
@@ -84,6 +85,12 @@ function RouteComponent() {
             >
               Duplicate ruleset
             </Link>
+
+            <RulesetRetirementControl
+              rulesetId={ruleset.id}
+              name={ruleset.name}
+              retired={ruleset.retiredAt !== null}
+            />
           </div>
         </div>
       </header>

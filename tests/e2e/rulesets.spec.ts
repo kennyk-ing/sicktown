@@ -926,3 +926,252 @@ test("cancelling duplication leaves normal creation blank", async ({
 
   expect(await database.select().from(rulesets)).toHaveLength(1);
 });
+
+test("retires and restores a ruleset through its detail page", async ({
+  page,
+  database,
+}) => {
+  const [ruleset] = await database
+    .insert(rulesets)
+    .values(freeroll)
+    .returning();
+
+  await page.goto(`/rulesets/${ruleset.id}`);
+
+  const edit = page.getByRole("link", { name: "Edit ruleset" });
+  const duplicate = page.getByRole("link", {
+    name: "Duplicate ruleset",
+  });
+
+  const retiredBadge = page.getByText("Retired", { exact: true });
+
+  await expect(edit).toBeVisible();
+  await expect(retiredBadge).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Retire ruleset" }).click();
+
+  const dialog = page.getByRole("alertdialog");
+
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(ruleset.name);
+
+  await dialog.getByRole("button", { name: "Retire ruleset" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(retiredBadge).toBeVisible();
+  await expect(edit).toHaveCount(0);
+  await expect(duplicate).toBeVisible();
+
+  // The list must also reflect the updated status.
+  await page.getByRole("link", { name: "Back to rulesets" }).click();
+
+  const entry = page.getByRole("link", { name: /Freeroll/ });
+
+  await expect(entry.getByText("Retired")).toBeVisible();
+
+  await entry.click();
+
+  await page.getByRole("button", { name: "Restore ruleset" }).click();
+
+  await expect(edit).toBeVisible();
+  await expect(retiredBadge).toHaveCount(0);
+
+  await expect(
+    page.getByRole("button", { name: "Retire ruleset" }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Back to rulesets" }).click();
+
+  await expect(entry).toBeVisible();
+  await expect(entry.getByText("Retired")).toHaveCount(0);
+});
+
+test("cancelling retirement leaves the ruleset unchanged", async ({
+  page,
+  database,
+}) => {
+  const [ruleset] = await database
+    .insert(rulesets)
+    .values(freeroll)
+    .returning();
+
+  await page.goto(`/rulesets/${ruleset.id}`);
+
+  await page.getByRole("button", { name: "Retire ruleset" }).click();
+
+  const dialog = page.getByRole("alertdialog");
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await expect(dialog).toBeHidden();
+
+  await expect(page.getByRole("link", { name: "Edit ruleset" })).toBeVisible();
+
+  await expect(page.getByText("Retired", { exact: true })).toHaveCount(0);
+
+  const [stored] = await database
+    .select()
+    .from(rulesets)
+    .where(eq(rulesets.id, ruleset.id));
+
+  expect(stored).toEqual(ruleset);
+});
+
+test("restoring a locked ruleset does not make it editable", async ({
+  page,
+  database,
+}) => {
+  const [ruleset] = await database
+    .insert(rulesets)
+    .values({
+      ...freeroll,
+      lockedAt: new Date(),
+    })
+    .returning();
+
+  await page.goto(`/rulesets/${ruleset.id}`);
+
+  const lockedBadge = page.getByText("Locked", { exact: true });
+  const retiredBadge = page.getByText("Retired", { exact: true });
+  const edit = page.getByRole("link", { name: "Edit ruleset" });
+
+  await expect(lockedBadge).toBeVisible();
+  await expect(edit).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Retire ruleset" }).click();
+
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Retire ruleset" })
+    .click();
+
+  await expect(retiredBadge).toBeVisible();
+  await expect(lockedBadge).toBeVisible();
+
+  await page.getByRole("button", { name: "Restore ruleset" }).click();
+
+  await expect(retiredBadge).toHaveCount(0);
+  await expect(lockedBadge).toBeVisible();
+  await expect(edit).toHaveCount(0);
+
+  await expect(
+    page.getByRole("link", { name: "Duplicate ruleset" }),
+  ).toBeVisible();
+});
+
+test("protects retirement and restoration on the server", async ({
+  page,
+  request,
+  requestFor,
+  database,
+  createAccount,
+}) => {
+  const [ruleset] = await database
+    .insert(rulesets)
+    .values(freeroll)
+    .returning();
+
+  await page.goto(`/rulesets/${ruleset.id}`);
+
+  await page.getByRole("button", { name: "Retire ruleset" }).click();
+
+  const retirement = waitForServerFunction(
+    page,
+    "POST",
+    (req) => req.postData()?.includes(ruleset.id) === true,
+  );
+
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Retire ruleset" })
+    .click();
+
+  const retired = await retirement;
+
+  expect(retired.ok()).toBe(true);
+
+  const restore = page.getByRole("button", {
+    name: "Restore ruleset",
+  });
+
+  await expect(restore).toBeVisible();
+
+  const restoration = waitForServerFunction(
+    page,
+    "POST",
+    (req) => req.postData()?.includes(ruleset.id) === true,
+  );
+
+  await restore.click();
+
+  const restored = await restoration;
+
+  expect(restored.ok()).toBe(true);
+
+  await expect(
+    page.getByRole("button", { name: "Retire ruleset" }),
+  ).toBeVisible();
+
+  const clients = [
+    {
+      role: "anonymous",
+      client: request,
+      expectedStatus: 401,
+    },
+  ];
+
+  for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
+    const account = await createAccount({
+      role,
+      linkedPlayer: {
+        firstName: "Test",
+        lastName: role,
+      },
+    });
+
+    clients.push({
+      role,
+      client: await requestFor(account),
+      expectedStatus: 403,
+    });
+  }
+
+  // Each request must be valid for the current database state.
+  for (const operation of [
+    {
+      name: "retirement",
+      original: retired.request(),
+      retiredAt: null,
+    },
+    {
+      name: "restoration",
+      original: restored.request(),
+      retiredAt: new Date(),
+    },
+  ]) {
+    await database
+      .update(rulesets)
+      .set({ retiredAt: operation.retiredAt })
+      .where(eq(rulesets.id, ruleset.id));
+
+    const [before] = await database
+      .select()
+      .from(rulesets)
+      .where(eq(rulesets.id, ruleset.id));
+
+    for (const { role, client, expectedStatus } of clients) {
+      await test.step(`rejects ${operation.name} by ${role}`, async () => {
+        const response = await replayServerFunction(client, operation.original);
+
+        expect(response.status()).toBe(expectedStatus);
+
+        const [after] = await database
+          .select()
+          .from(rulesets)
+          .where(eq(rulesets.id, ruleset.id));
+
+        expect(after).toEqual(before);
+      });
+    }
+  }
+});

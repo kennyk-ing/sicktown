@@ -10,7 +10,12 @@ import {
   rulesets,
 } from "#/db/schema";
 import { type DbRulesetInput, toDbRuleset, toRuleset } from "./mapping.server";
-import type { Ruleset, RulesetInput, UpdateRulesetInput } from "./schemas";
+import type {
+  Ruleset,
+  RulesetInput,
+  SetRulesetRetiredInput,
+  UpdateRulesetInput,
+} from "./schemas";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -221,4 +226,43 @@ export const updateRuleset = async (input: UpdateRulesetInput) => {
 
     throw error;
   }
+};
+
+export const setRulesetRetired = async ({
+  id,
+  retired,
+}: SetRulesetRetiredInput) => {
+  return db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({
+        retiredAt: rulesets.retiredAt,
+      })
+      .from(rulesets)
+      .where(eq(rulesets.id, id))
+      .for("update");
+
+    if (!current) {
+      return { status: "not-found" } as const;
+    }
+
+    const alreadyRetired = current.retiredAt !== null;
+
+    if (alreadyRetired === retired) {
+      return { status: "unchanged" } as const;
+    }
+
+    // TODO: Prevent retirement while assigned to an active tournament
+    // or used as the default for an upcoming or active season.
+
+    await tx
+      .update(rulesets)
+      .set({
+        retiredAt: retired ? new Date() : null,
+      })
+      .where(eq(rulesets.id, id));
+
+    return retired
+      ? ({ status: "retired" } as const)
+      : ({ status: "restored" } as const);
+  });
 };

@@ -8,6 +8,7 @@ import {
   createRuleset,
   findRulesetById,
   listRulesets,
+  setRulesetRetired,
   updateRuleset,
 } from "./service.server";
 
@@ -570,5 +571,149 @@ describe("updateRuleset", () => {
 
     expect(second.rebuys.limit).toBe(3);
     expect(second.version).toBe(3);
+  });
+});
+
+describe("setRulesetRetired", () => {
+  async function setup() {
+    const result = await createRuleset(regularRuleset);
+
+    assert(result.status === "created");
+
+    return rulesetSchema.parse(await findRulesetById(result.id));
+  }
+
+  it("retires and restores a ruleset without changing its configuration", async () => {
+    const original = await setup();
+    const { id } = original;
+
+    expect(await setRulesetRetired({ id, retired: true })).toEqual({
+      status: "retired",
+    });
+
+    const retired = rulesetSchema.parse(await findRulesetById(id));
+
+    expect(retired).toEqual({
+      ...original,
+      retiredAt: expect.any(Date),
+      updatedAt: expect.any(Date),
+    });
+
+    expect(await setRulesetRetired({ id, retired: false })).toEqual({
+      status: "restored",
+    });
+
+    const restored = rulesetSchema.parse(await findRulesetById(id));
+
+    expect(restored).toEqual({
+      ...original,
+      updatedAt: expect.any(Date),
+    });
+  });
+
+  it("preserves the permanent lock through retirement and restoration", async () => {
+    const { id } = await setup();
+    const lockedAt = new Date();
+
+    await db.update(rulesets).set({ lockedAt }).where(eq(rulesets.id, id));
+
+    const original = rulesetSchema.parse(await findRulesetById(id));
+
+    expect(await setRulesetRetired({ id, retired: true })).toEqual({
+      status: "retired",
+    });
+
+    expect(await findRulesetById(id)).toEqual({
+      ...original,
+      retiredAt: expect.any(Date),
+      updatedAt: expect.any(Date),
+    });
+
+    expect(await setRulesetRetired({ id, retired: false })).toEqual({
+      status: "restored",
+    });
+
+    expect(await findRulesetById(id)).toEqual({
+      ...original,
+      updatedAt: expect.any(Date),
+    });
+  });
+
+  it("preserves the original retirement timestamp on repeated requests", async () => {
+    const { id } = await setup();
+
+    await setRulesetRetired({ id, retired: true });
+
+    const before = await findRulesetById(id);
+
+    expect(await setRulesetRetired({ id, retired: true })).toEqual({
+      status: "unchanged",
+    });
+
+    expect(await findRulesetById(id)).toEqual(before);
+  });
+
+  it("leaves an active ruleset untouched when restoration is requested", async () => {
+    const original = await setup();
+
+    expect(
+      await setRulesetRetired({
+        id: original.id,
+        retired: false,
+      }),
+    ).toEqual({ status: "unchanged" });
+
+    expect(await findRulesetById(original.id)).toEqual(original);
+  });
+
+  it.each([
+    true,
+    false,
+  ])("reports a missing ruleset when retired is %s", async (retired) => {
+    expect(
+      await setRulesetRetired({
+        id: randomUUID(),
+        retired,
+      }),
+    ).toEqual({ status: "not-found" });
+  });
+
+  it("applies concurrent retirement requests only once", async () => {
+    const { id } = await setup();
+
+    const results = await Promise.all([
+      setRulesetRetired({ id, retired: true }),
+      setRulesetRetired({ id, retired: true }),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([
+      "retired",
+      "unchanged",
+    ]);
+
+    const stored = rulesetSchema.parse(await findRulesetById(id));
+
+    expect(stored.retiredAt).toBeInstanceOf(Date);
+    expect(stored.version).toBe(1);
+  });
+
+  it("allows editing again after restoring an unlocked ruleset", async () => {
+    const { id, version } = await setup();
+
+    await setRulesetRetired({ id, retired: true });
+    await setRulesetRetired({ id, retired: false });
+
+    const result = await updateRuleset({
+      ...regularRuleset,
+      id,
+      version,
+      name: "Updated rules",
+    });
+
+    expect(result).toEqual({
+      status: "updated",
+      id,
+      version: 2,
+    });
   });
 });
