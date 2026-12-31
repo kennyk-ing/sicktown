@@ -3,6 +3,7 @@ import {
   getRebuyLimitChange,
   type RulesetFormValues,
   rulesetFormSchema,
+  toRulesetFormValues,
 } from "./form-config";
 
 const validForm: RulesetFormValues = {
@@ -414,6 +415,143 @@ describe("rulesetFormSchema", () => {
     });
 
     expect(paths).toContainEqual(["payoutTiers", 1, "minPlayers"]);
+  });
+});
+
+describe("toRulesetFormValues", () => {
+  it("restores editable values from a submitted configuration", () => {
+    const input = rulesetFormSchema.parse(validForm);
+
+    expect(toRulesetFormValues(input)).toEqual(validForm);
+  });
+
+  it("restores unlimited rebuys", () => {
+    const input = rulesetFormSchema.parse({
+      ...validForm,
+      rebuys: {
+        ...validForm.rebuys,
+        unlimited: true,
+      },
+    });
+
+    const values = toRulesetFormValues(input);
+
+    expect(values.rebuys.limit).toBeNull();
+    expect(values.rebuys.unlimited).toBe(true);
+    expect(rulesetFormSchema.parse(values)).toEqual(input);
+  });
+
+  it("preserves add-ons, bonuses and optional descriptions", () => {
+    const input = rulesetFormSchema.parse({
+      ...validForm,
+      addOns: [
+        {
+          name: "Extra Stack",
+          description: "",
+          amount: 20,
+          vipContribution: 5,
+          chips: 5000,
+        },
+      ],
+      bonuses: [
+        {
+          name: "Early Arrival",
+          chips: 500,
+        },
+      ],
+    });
+
+    const values = toRulesetFormValues(input);
+
+    expect(values.addOns[0].description).toBe("");
+    expect(values.bonuses).toEqual(input.bonuses);
+    expect(rulesetFormSchema.parse(values)).toEqual(input);
+  });
+
+  it("preserves fractional payout percentages and finishing order", () => {
+    const input = rulesetFormSchema.parse(validForm);
+
+    input.payoutTiers = [
+      {
+        minPlayers: 12,
+        basisPoints: [5000, 3333, 1638, 29],
+      },
+    ];
+
+    const values = toRulesetFormValues(input);
+
+    expect(values.payoutTiers).toEqual([
+      {
+        minPlayers: 12,
+        percentages: [50, 33.33, 16.38, 0.29],
+      },
+    ]);
+
+    expect(rulesetFormSchema.parse(values)).toEqual(input);
+  });
+
+  it("places the lowest payout threshold first without changing the source", () => {
+    const input = rulesetFormSchema.parse(validForm);
+
+    input.payoutTiers = [
+      { minPlayers: 20, basisPoints: [5000, 3000, 2000] },
+      { minPlayers: 12, basisPoints: [6000, 4000] },
+    ];
+
+    const values = toRulesetFormValues(input);
+
+    expect(values.payoutTiers).toEqual([
+      { minPlayers: 12, percentages: [60, 40] },
+      { minPlayers: 20, percentages: [50, 30, 20] },
+    ]);
+
+    expect(input.payoutTiers[0].minPlayers).toBe(20);
+
+    expect(rulesetFormSchema.parse(values).payoutTiers).toEqual([
+      input.payoutTiers[1],
+      input.payoutTiers[0],
+    ]);
+  });
+
+  it("excludes stored identifiers and lifecycle fields", () => {
+    const input = rulesetFormSchema.parse(validForm);
+    const id = crypto.randomUUID();
+
+    const stored = {
+      ...input,
+      id,
+      version: 3,
+      lockedAt: new Date(),
+      retiredAt: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      rebuys: {
+        ...input.rebuys,
+        options: input.rebuys.options.map((option) => ({
+          ...option,
+          id: crypto.randomUUID(),
+          rulesetId: id,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })),
+      },
+    };
+
+    expect(toRulesetFormValues(stored)).toEqual(validForm);
+  });
+
+  it("allows editing without modifying the original configuration", () => {
+    const input = rulesetFormSchema.parse(validForm);
+    const original = structuredClone(input);
+
+    const values = toRulesetFormValues(input);
+
+    values.playerLimits.cap = 30;
+    values.buyIn.amount = 75;
+    values.rebuys.options[0].countsToward.season = false;
+    values.payoutTiers[0].percentages[0] = 75;
+
+    expect(input).toEqual(original);
   });
 });
 

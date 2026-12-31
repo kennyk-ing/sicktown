@@ -9,14 +9,34 @@ import { BonusFields } from "./bonus-fields";
 import { PayoutFields } from "./payout-fields";
 import { AddOnFields, RebuyFields } from "./purchase-fields";
 
+function revealConflict(element: HTMLDivElement | null) {
+  element?.scrollIntoView({ block: "nearest" });
+}
+
 export const RulesetForm = withForm({
   ...rulesetFormOptions,
   props: {
+    editingId: null as string | null,
     takenName: "",
     submitError: "",
+    stale: false,
   },
-  render: function RulesetForm({ form, takenName, submitError }) {
+  render: function RulesetForm({
+    form,
+    editingId,
+    takenName,
+    submitError,
+    stale,
+  }) {
     const hydrated = useHydrated();
+    const editing = editingId !== null;
+
+    const cancelClassName = cn(
+      buttonVariants({
+        variant: "outline",
+        className: "min-h-11 px-4",
+      }),
+    );
 
     return (
       <form
@@ -41,6 +61,7 @@ export const RulesetForm = withForm({
                 </span>{" "}
                 Required field
               </p>
+
               <FieldGroup>
                 <form.AppField name="name">
                   {(field) => (
@@ -58,6 +79,7 @@ export const RulesetForm = withForm({
                     />
                   )}
                 </form.AppField>
+
                 <form.AppField name="description">
                   {(field) => (
                     <field.TextField
@@ -146,6 +168,7 @@ export const RulesetForm = withForm({
               <AddOnFields form={form} />
               <BonusFields form={form} />
               <PayoutFields form={form} />
+
               {/* Submission feedback */}
               {submitError && (
                 <p role="alert" className="text-destructive">
@@ -153,31 +176,81 @@ export const RulesetForm = withForm({
                 </p>
               )}
 
+              {stale && (
+                <div
+                  ref={revealConflict}
+                  className="space-y-3 rounded-lg border border-destructive p-4"
+                >
+                  <div role="alert" className="space-y-2">
+                    <h2 className="font-semibold text-destructive">
+                      This ruleset has changed
+                    </h2>
+
+                    <p className="text-sm">
+                      Someone has updated this ruleset since you opened it. Your
+                      changes have not been saved.
+                    </p>
+
+                    <p className="text-sm">
+                      Reloading will discard your unsaved changes and load the
+                      latest version.
+                    </p>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => window.location.reload()}
+                  >
+                    Reload ruleset
+                  </Button>
+                </div>
+              )}
+
               {/* Form actions */}
               <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
-                <Link
-                  to="/rulesets"
-                  disabled={isSubmitting}
-                  className={cn(
-                    buttonVariants({
-                      variant: "outline",
-                      className: "min-h-11 px-4",
-                    }),
-                  )}
-                >
-                  Cancel
-                </Link>
+                {editingId !== null ? (
+                  <Link
+                    to="/rulesets/$rulesetId"
+                    params={{ rulesetId: editingId }}
+                    disabled={isSubmitting}
+                    className={cancelClassName}
+                  >
+                    Cancel
+                  </Link>
+                ) : (
+                  <Link
+                    to="/rulesets"
+                    disabled={isSubmitting}
+                    className={cancelClassName}
+                  >
+                    Cancel
+                  </Link>
+                )}
 
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="min-h-11 px-4"
-                >
-                  {isSubmitting && (
-                    <Spinner aria-hidden="true" data-icon="inline-start" />
+                <form.Subscribe selector={(state) => state.isDefaultValue}>
+                  {(isDefaultValue) => (
+                    <Button
+                      type="submit"
+                      disabled={
+                        isSubmitting || stale || (editing && isDefaultValue)
+                      }
+                      className="min-h-11 px-4"
+                    >
+                      {isSubmitting && (
+                        <Spinner aria-hidden="true" data-icon="inline-start" />
+                      )}
+
+                      {editing
+                        ? isSubmitting
+                          ? "Saving..."
+                          : "Save changes"
+                        : isSubmitting
+                          ? "Creating..."
+                          : "Create ruleset"}
+                    </Button>
                   )}
-                  {isSubmitting ? "Creating..." : "Create ruleset"}
-                </Button>
+                </form.Subscribe>
               </div>
             </fieldset>
           )}

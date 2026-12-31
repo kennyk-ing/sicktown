@@ -193,6 +193,10 @@ describe("ruleset immutability", () => {
       action: "deleting the ruleset",
       query: "DELETE FROM rulesets WHERE id = $1",
     },
+    {
+      action: "incrementing the configuration version",
+      query: "UPDATE rulesets SET version = version + 1 WHERE id = $1",
+    },
   ])("rejects $action after locking", async ({ query }) => {
     const { id } = await createLockedRuleset();
 

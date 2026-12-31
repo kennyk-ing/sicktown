@@ -1,6 +1,10 @@
 import { formOptions, revalidateLogic } from "@tanstack/react-form";
 import { z } from "zod";
-import { rulesetInputSchema } from "./schemas";
+import {
+  type PurchaseOption,
+  type RulesetInput,
+  rulesetInputSchema,
+} from "./schemas";
 
 // Number fields are null while empty.
 const numericField = z.number().nullable();
@@ -130,6 +134,53 @@ export const rulesetFormSchema = z
   });
 
 export type RulesetFormValues = z.input<typeof rulesetFormSchema>;
+
+// Rebuys and add-ons share the same purchase fields.
+function toPurchaseFormValues(option: PurchaseOption) {
+  return {
+    name: option.name,
+    description: option.description ?? "",
+    amount: option.amount,
+    vipContribution: option.vipContribution,
+    chips: option.chips,
+  };
+}
+
+// Populate the form for editing or duplicating an existing ruleset.
+// Only include editable fields and create independent nested values.
+export function toRulesetFormValues(ruleset: RulesetInput): RulesetFormValues {
+  return {
+    name: ruleset.name,
+    description: ruleset.description ?? "",
+
+    playerLimits: { ...ruleset.playerLimits },
+    buyIn: { ...ruleset.buyIn },
+
+    rebuys: {
+      limit: ruleset.rebuys.limit,
+      unlimited: ruleset.rebuys.limit === null,
+      options: ruleset.rebuys.options.map((option) => ({
+        ...toPurchaseFormValues(option),
+        countsToward: { ...option.countsToward },
+      })),
+    },
+
+    addOns: ruleset.addOns.map(toPurchaseFormValues),
+
+    bonuses: ruleset.bonuses.map(({ name, chips }) => ({
+      name,
+      chips,
+    })),
+
+    // The form derives the first tier's threshold from minimum attendance.
+    payoutTiers: [...ruleset.payoutTiers]
+      .sort((a, b) => a.minPlayers - b.minPlayers)
+      .map(({ minPlayers, basisPoints }) => ({
+        minPlayers,
+        percentages: basisPoints.map((share) => share / 100),
+      })),
+  };
+}
 
 export const purchaseOptionDefaults: RulesetFormValues["addOns"][number] = {
   name: "",

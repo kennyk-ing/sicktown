@@ -458,4 +458,117 @@ describe("updateRuleset", () => {
 
     expect(await findRulesetById(input.id)).toEqual(original);
   });
+
+  it("updates parent properties while preserving the existing configuration", async () => {
+    const { original, input } = await setup();
+
+    const next = {
+      ...input,
+      name: "Friday Night",
+      description: "Friday night tournament",
+      playerLimits: {
+        ...input.playerLimits,
+        cap: 30,
+        waitlist: 5,
+      },
+    };
+
+    expect(await updateRuleset(next)).toEqual({
+      status: "updated",
+      id: input.id,
+      version: 2,
+    });
+
+    const saved = rulesetSchema.parse(await findRulesetById(input.id));
+
+    expect(saved).toMatchObject({
+      name: next.name,
+      description: next.description,
+      playerLimits: next.playerLimits,
+      buyIn: original.buyIn,
+      version: 2,
+    });
+
+    expect(saved.rebuys.options).toMatchObject([
+      input.rebuys.options[1],
+      input.rebuys.options[0],
+    ]);
+
+    expect(saved.addOns).toMatchObject([input.addOns[1], input.addOns[0]]);
+
+    expect(saved.bonuses).toMatchObject([input.bonuses[1], input.bonuses[0]]);
+
+    expect(saved.payoutTiers).toMatchObject([
+      input.payoutTiers[1],
+      input.payoutTiers[0],
+    ]);
+  });
+
+  it("leaves unrelated rulesets and their child records untouched", async () => {
+    const { input } = await setup();
+
+    const other = await createRuleset({
+      ...regularRuleset,
+      name: "Other Rules",
+    });
+
+    assert(other.status === "created");
+
+    const before = rulesetSchema.parse(await findRulesetById(other.id));
+
+    const result = await updateRuleset({
+      ...input,
+      rebuys: {
+        limit: 0,
+        options: [],
+      },
+      addOns: [],
+      bonuses: [],
+      payoutTiers: [
+        {
+          minPlayers: 8,
+          basisPoints: [10000],
+        },
+      ],
+    });
+
+    expect(result.status).toBe("updated");
+
+    expect(await findRulesetById(other.id)).toEqual(before);
+  });
+
+  it("switches between limited and unlimited rebuys", async () => {
+    const { input } = await setup();
+
+    const unlimited = await updateRuleset({
+      ...input,
+      rebuys: {
+        ...input.rebuys,
+        limit: null,
+      },
+    });
+
+    assert(unlimited.status === "updated");
+
+    const first = rulesetSchema.parse(await findRulesetById(input.id));
+
+    expect(first.rebuys.limit).toBeNull();
+    expect(first.version).toBe(2);
+
+    const limited = await updateRuleset({
+      ...input,
+      version: unlimited.version,
+      rebuys: {
+        ...input.rebuys,
+        limit: 3,
+      },
+    });
+
+    assert(limited.status === "updated");
+
+    const second = rulesetSchema.parse(await findRulesetById(input.id));
+
+    expect(second.rebuys.limit).toBe(3);
+    expect(second.version).toBe(3);
+  });
 });

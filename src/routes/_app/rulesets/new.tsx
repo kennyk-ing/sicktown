@@ -6,6 +6,7 @@ import { buttonVariants } from "#/components/ui/button";
 import { toast } from "#/components/ui/toast";
 import * as rulesetsApi from "#/features/rulesets/api";
 import { RulesetForm } from "#/features/rulesets/components/ruleset-form";
+import { focusFirstError } from "#/features/rulesets/focus-first-error";
 import {
   rulesetFormOptions,
   rulesetFormSchema,
@@ -18,19 +19,6 @@ export const Route = createFileRoute("/_app/rulesets/new")({
     meta: [{ title: "Create ruleset | Sicktown Poker" }],
   }),
 });
-
-function focusFirstError() {
-  // Wait for validation messages to render and the fieldset to be enabled.
-  requestAnimationFrame(() => {
-    const form = document.getElementById("ruleset-form");
-
-    const firstError = form?.querySelector<HTMLElement>(
-      '[aria-invalid="true"]:not(:disabled), [data-slot="field-error"][tabindex="-1"]',
-    );
-
-    firstError?.focus();
-  });
-}
 
 function RouteComponent() {
   const router = useRouter();
@@ -102,8 +90,10 @@ function RouteComponent() {
 
       <RulesetForm
         form={form}
+        editingId={null}
         takenName={takenName}
         submitError={submitError}
+        stale={false}
       />
     </div>
   );

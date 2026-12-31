@@ -22,6 +22,7 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AppPlayersPlayerIdIndexRouteImport } from './routes/_app/players/$playerId/index'
 import { Route as AppPlayersPlayerIdEditRouteImport } from './routes/_app/players/$playerId/edit'
 import { Route as AppRulesetsRulesetIdIndexRouteImport } from './routes/_app/rulesets/$rulesetId/index'
+import { Route as AppRulesetsRulesetIdEditRouteImport } from './routes/_app/rulesets/$rulesetId/edit'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -88,6 +89,12 @@ const AppRulesetsRulesetIdIndexRoute =
     path: '/$rulesetId/',
     getParentRoute: () => AppRulesetsRouteRoute,
   } as any)
+const AppRulesetsRulesetIdEditRoute =
+  AppRulesetsRulesetIdEditRouteImport.update({
+    id: '/$rulesetId/edit',
+    path: '/$rulesetId/edit',
+    getParentRoute: () => AppRulesetsRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/players/': typeof AppPlayersIndexRoute
   '/rulesets/': typeof AppRulesetsIndexRoute
   '/players/$playerId/edit': typeof AppPlayersPlayerIdEditRoute
+  '/rulesets/$rulesetId/edit': typeof AppRulesetsRulesetIdEditRoute
   '/players/$playerId/': typeof AppPlayersPlayerIdIndexRoute
   '/rulesets/$rulesetId/': typeof AppRulesetsRulesetIdIndexRoute
 }
@@ -113,6 +121,7 @@ export interface FileRoutesByTo {
   '/players': typeof AppPlayersIndexRoute
   '/rulesets': typeof AppRulesetsIndexRoute
   '/players/$playerId/edit': typeof AppPlayersPlayerIdEditRoute
+  '/rulesets/$rulesetId/edit': typeof AppRulesetsRulesetIdEditRoute
   '/players/$playerId': typeof AppPlayersPlayerIdIndexRoute
   '/rulesets/$rulesetId': typeof AppRulesetsRulesetIdIndexRoute
 }
@@ -129,6 +138,7 @@ export interface FileRoutesById {
   '/_app/players/': typeof AppPlayersIndexRoute
   '/_app/rulesets/': typeof AppRulesetsIndexRoute
   '/_app/players/$playerId/edit': typeof AppPlayersPlayerIdEditRoute
+  '/_app/rulesets/$rulesetId/edit': typeof AppRulesetsRulesetIdEditRoute
   '/_app/players/$playerId/': typeof AppPlayersPlayerIdIndexRoute
   '/_app/rulesets/$rulesetId/': typeof AppRulesetsRulesetIdIndexRoute
 }
@@ -145,6 +155,7 @@ export interface FileRouteTypes {
     | '/players/'
     | '/rulesets/'
     | '/players/$playerId/edit'
+    | '/rulesets/$rulesetId/edit'
     | '/players/$playerId/'
     | '/rulesets/$rulesetId/'
   fileRoutesByTo: FileRoutesByTo
@@ -158,6 +169,7 @@ export interface FileRouteTypes {
     | '/players'
     | '/rulesets'
     | '/players/$playerId/edit'
+    | '/rulesets/$rulesetId/edit'
     | '/players/$playerId'
     | '/rulesets/$rulesetId'
   id:
@@ -173,6 +185,7 @@ export interface FileRouteTypes {
     | '/_app/players/'
     | '/_app/rulesets/'
     | '/_app/players/$playerId/edit'
+    | '/_app/rulesets/$rulesetId/edit'
     | '/_app/players/$playerId/'
     | '/_app/rulesets/$rulesetId/'
   fileRoutesById: FileRoutesById
@@ -277,18 +290,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRulesetsRulesetIdIndexRouteImport
       parentRoute: typeof AppRulesetsRouteRoute
     }
+    '/_app/rulesets/$rulesetId/edit': {
+      id: '/_app/rulesets/$rulesetId/edit'
+      path: '/$rulesetId/edit'
+      fullPath: '/rulesets/$rulesetId/edit'
+      preLoaderRoute: typeof AppRulesetsRulesetIdEditRouteImport
+      parentRoute: typeof AppRulesetsRouteRoute
+    }
   }
 }
 
 interface AppRulesetsRouteRouteChildren {
   AppRulesetsNewRoute: typeof AppRulesetsNewRoute
   AppRulesetsIndexRoute: typeof AppRulesetsIndexRoute
+  AppRulesetsRulesetIdEditRoute: typeof AppRulesetsRulesetIdEditRoute
   AppRulesetsRulesetIdIndexRoute: typeof AppRulesetsRulesetIdIndexRoute
 }
 
 const AppRulesetsRouteRouteChildren: AppRulesetsRouteRouteChildren = {
   AppRulesetsNewRoute: AppRulesetsNewRoute,
   AppRulesetsIndexRoute: AppRulesetsIndexRoute,
+  AppRulesetsRulesetIdEditRoute: AppRulesetsRulesetIdEditRoute,
   AppRulesetsRulesetIdIndexRoute: AppRulesetsRulesetIdIndexRoute,
 }
 

@@ -658,6 +658,17 @@ describe("updateRulesetSchema", () => {
       expect.objectContaining({ path: ["payoutTiers"] }),
     );
   });
+
+  it.each([0, -1])("rejects version %i", (version) => {
+    const result = updateRulesetSchema.safeParse({
+      ...update,
+      version,
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: ["version"] }),
+    );
+  });
 });
 
 describe("rulesetSchema", () => {
