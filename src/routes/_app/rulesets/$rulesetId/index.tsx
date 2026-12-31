@@ -25,6 +25,13 @@ function RouteComponent() {
 
   const canEdit = !ruleset.lockedAt && !ruleset.retiredAt;
 
+  const actionClassName = cn(
+    buttonVariants({
+      variant: "outline",
+      className: "min-h-11 px-4",
+    }),
+  );
+
   return (
     <div className="flex flex-col gap-6">
       <header className="space-y-4">
@@ -42,7 +49,7 @@ function RouteComponent() {
         </Link>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="wrap-break-word text-2xl font-semibold tracking-tight">
                 {ruleset.name}
@@ -59,20 +66,25 @@ function RouteComponent() {
             )}
           </div>
 
-          {canEdit && (
+          <div className="flex flex-wrap items-center gap-2">
+            {canEdit && (
+              <Link
+                to="/rulesets/$rulesetId/edit"
+                params={{ rulesetId: ruleset.id }}
+                className={actionClassName}
+              >
+                Edit ruleset
+              </Link>
+            )}
+
             <Link
-              to="/rulesets/$rulesetId/edit"
-              params={{ rulesetId: ruleset.id }}
-              className={cn(
-                buttonVariants({
-                  variant: "outline",
-                  className: "min-h-11 px-4",
-                }),
-              )}
+              to="/rulesets/new"
+              search={{ duplicateFrom: ruleset.id }}
+              className={actionClassName}
             >
-              Edit ruleset
+              Duplicate ruleset
             </Link>
-          )}
+          </div>
         </div>
       </header>
 

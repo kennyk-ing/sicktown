@@ -2,6 +2,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowLeftIcon } from "lucide-react";
 import { useState } from "react";
+import { z } from "zod";
 import { buttonVariants } from "#/components/ui/button";
 import { toast } from "#/components/ui/toast";
 import * as rulesetsApi from "#/features/rulesets/api";
@@ -10,24 +11,73 @@ import { focusFirstError } from "#/features/rulesets/focus-first-error";
 import {
   rulesetFormOptions,
   rulesetFormSchema,
+  toRulesetFormValues,
 } from "#/features/rulesets/form-config";
+import { loadRuleset } from "#/features/rulesets/load-ruleset";
+import type { Ruleset } from "#/features/rulesets/schemas";
 import { useAppForm } from "#/hooks/form";
 
 export const Route = createFileRoute("/_app/rulesets/new")({
+  validateSearch: z.object({
+    duplicateFrom: z.string().optional(),
+  }),
+  loaderDeps: ({ search }) => ({
+    duplicateFrom: search.duplicateFrom,
+  }),
+  loader: {
+    staleReloadMode: "blocking",
+    handler: async ({ deps }) => {
+      if (deps.duplicateFrom === undefined) {
+        return null;
+      }
+
+      return loadRuleset(deps.duplicateFrom);
+    },
+  },
   component: RouteComponent,
-  head: () => ({
-    meta: [{ title: "Create ruleset | Sicktown Poker" }],
+  head: ({ loaderData }) => ({
+    meta: [
+      {
+        title: loaderData
+          ? "Duplicate ruleset | Sicktown Poker"
+          : "Create ruleset | Sicktown Poker",
+      },
+    ],
   }),
 });
 
 function RouteComponent() {
+  const source = Route.useLoaderData();
+
+  return <RulesetCreator key={source?.id ?? "new"} source={source} />;
+}
+
+type RulesetCreatorProps = {
+  source: Ruleset | null;
+};
+
+function RulesetCreator({ source }: RulesetCreatorProps) {
   const router = useRouter();
+
+  // Keep the initial configuration while the administrator works on the draft.
+  const [initial] = useState(() =>
+    source
+      ? {
+          name: source.name,
+          values: {
+            ...toRulesetFormValues(source),
+            name: "",
+          },
+        }
+      : null,
+  );
 
   const [takenName, setTakenName] = useState("");
   const [submitError, setSubmitError] = useState("");
 
   const form = useAppForm({
     ...rulesetFormOptions,
+    defaultValues: initial?.values ?? rulesetFormOptions.defaultValues,
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) => {
       setTakenName("");
@@ -57,13 +107,13 @@ function RouteComponent() {
         title: "Ruleset created",
       });
 
-      await router.invalidate();
-
       await router.navigate({
         to: "/rulesets/$rulesetId",
         params: { rulesetId: result.id },
         replace: true,
       });
+
+      await router.invalidate();
     },
   });
 
@@ -83,9 +133,21 @@ function RouteComponent() {
           Back to rulesets
         </Link>
 
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Create ruleset
-        </h1>
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {initial ? "Duplicate ruleset" : "Create ruleset"}
+          </h1>
+
+          {initial && (
+            <p className="text-sm text-muted-foreground">
+              Creating a new ruleset based on{" "}
+              <strong className="font-medium text-foreground">
+                {initial.name}
+              </strong>
+              . Changes will not affect the original.
+            </p>
+          )}
+        </div>
       </header>
 
       <RulesetForm
