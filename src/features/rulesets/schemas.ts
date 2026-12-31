@@ -5,6 +5,19 @@ import type {
 } from "#/db/schema";
 import { idSchema } from "#/lib/validation";
 
+const maximumNameLength = 100;
+
+function nameSchema(requiredMessage: string) {
+  return z
+    .string()
+    .trim()
+    .min(1, requiredMessage)
+    .max(
+      maximumNameLength,
+      `Name cannot exceed ${maximumNameLength} characters`,
+    );
+}
+
 // Database-generated fields shared by stored ruleset children.
 const childFields = {
   id: idSchema,
@@ -57,7 +70,7 @@ export const chipPurchaseSchema = z
 export type ChipPurchase = z.infer<typeof chipPurchaseSchema>;
 
 const purchaseOptionSchema = chipPurchaseSchema.safeExtend({
-  name: z.string().trim().min(1, "Name is required"),
+  name: nameSchema("Name is required"),
   description: z.string().trim().nullable().default(null),
 });
 
@@ -144,7 +157,7 @@ export type AddOnOption = z.infer<typeof addOnOptionSchema>;
 // Bonuses
 
 export const bonusOptionInputSchema = z.strictObject({
-  name: z.string().trim().min(1, "Bonus name is required"),
+  name: nameSchema("Bonus name is required"),
   chips: z.int32().positive(),
 });
 
@@ -202,7 +215,7 @@ function validateUniqueThresholds(
 // Rulesets
 
 const rulesetInputObject = z.strictObject({
-  name: z.string().trim().min(1, "Ruleset name is required"),
+  name: nameSchema("Ruleset name is required"),
   description: z.string().trim().nullable().default(null),
 
   playerLimits: playerLimitsSchema,

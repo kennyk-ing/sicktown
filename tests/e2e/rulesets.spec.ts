@@ -192,26 +192,67 @@ test("resets the tournament limit only when the last counted rebuy disappears", 
   page,
 }) => {
   await page.goto("/rulesets/new");
+
   const add = page.getByRole("button", { name: "Create rebuy" });
   const unlimited = page.getByRole("checkbox", { name: "Unlimited" });
   const limit = page
     .getByLabel("Tournament limit")
     .and(page.locator("input:not([type=checkbox])"));
+
+  const first = page.getByRole("group", {
+    name: "Rebuy 1",
+    exact: true,
+  });
+
+  const second = page.getByRole("group", {
+    name: "Rebuy 2",
+    exact: true,
+  });
+
   await expect(unlimited).toBeDisabled();
+
   await add.click();
+
   await expect(limit).toHaveValue("1");
+
+  await first
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill("Standard");
+
   await limit.fill("3");
+
   await add.click();
-  await page.getByRole("button", { name: "Remove rebuy 1" }).click();
+
+  await second
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill("Royalty");
+
+  await first.getByRole("button", { name: "Remove rebuy 1" }).click();
+
+  await expect(second).toHaveCount(0);
+
+  await expect(
+    first.getByRole("textbox", { name: "Name", exact: true }),
+  ).toHaveValue("Royalty");
+
   await expect(limit).toHaveValue("3");
+
   await unlimited.click();
+
   await expect(limit).toBeDisabled();
-  const counted = page.getByRole("checkbox", { name: "Tournament limit" });
+
+  const counted = first.getByRole("checkbox", {
+    name: "Tournament limit",
+  });
+
   await counted.click();
+
   await expect(unlimited).not.toBeChecked();
   await expect(unlimited).toBeDisabled();
   await expect(limit).toHaveValue("0");
+
   await counted.click();
+
   await expect(limit).toBeEnabled();
   await expect(limit).toHaveValue("1");
 });
@@ -1091,6 +1132,7 @@ test("restoring a locked ruleset does not make it editable", async ({
   await openRulesetActions(page);
   await page.getByRole("menuitem", { name: "Restore ruleset" }).click();
 
+  await expect(page.getByRole("menu")).toBeHidden();
   await expect(retiredBadge).toHaveCount(0);
   await expect(lockedBadge).toBeVisible();
   await openRulesetActions(page);
@@ -1148,6 +1190,8 @@ test("protects retirement and restoration on the server", async ({
   );
 
   await restore.click();
+
+  await expect(page.getByRole("menu")).toBeHidden();
 
   const restored = await restoration;
 

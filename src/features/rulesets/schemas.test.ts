@@ -781,3 +781,73 @@ describe("rulesetSchema", () => {
     );
   });
 });
+
+describe("ruleset name lengths", () => {
+  function withNames(name: string): RulesetInput {
+    return {
+      ...ruleset,
+      name,
+      rebuys: {
+        ...ruleset.rebuys,
+        options: ruleset.rebuys.options.map((option) => ({
+          ...option,
+          name,
+        })),
+      },
+      addOns: ruleset.addOns.map((option) => ({
+        ...option,
+        name,
+      })),
+      bonuses: ruleset.bonuses.map((option) => ({
+        ...option,
+        name,
+      })),
+    };
+  }
+
+  it("accepts ruleset and option names of exactly 100 characters", () => {
+    const name = "a".repeat(100);
+    const input = withNames(name);
+
+    expect(rulesetInputSchema.parse(input)).toEqual(input);
+  });
+
+  it("checks name lengths after trimming surrounding whitespace", () => {
+    const name = "a".repeat(100);
+
+    expect(rulesetInputSchema.parse(withNames(`  ${name}  `))).toEqual(
+      withNames(name),
+    );
+  });
+
+  it("rejects ruleset and option names longer than 100 characters", () => {
+    const result = rulesetInputSchema.safeParse(withNames("a".repeat(101)));
+
+    expect(result.success).toBe(false);
+
+    const paths = result.error?.issues.map((issue) => issue.path);
+
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        ["name"],
+        ["rebuys", "options", 0, "name"],
+        ["addOns", 0, "name"],
+        ["bonuses", 0, "name"],
+      ]),
+    );
+  });
+
+  it("applies the same name limits when updating a ruleset", () => {
+    const result = updateRulesetSchema.safeParse({
+      ...withNames("a".repeat(101)),
+      id: "01900000-0000-7000-8000-000000000001",
+      version: 1,
+    });
+
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ["name"],
+      }),
+    );
+  });
+});

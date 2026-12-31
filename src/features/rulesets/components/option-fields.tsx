@@ -1,5 +1,5 @@
 import { PlusIcon, Trash2Icon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { Button } from "#/components/ui/button";
 import { FieldSet } from "#/components/ui/field";
 
@@ -10,10 +10,14 @@ type OptionCardProps = {
 };
 
 export function OptionCard({ title, onRemove, children }: OptionCardProps) {
+  const titleId = useId();
+
   return (
-    <FieldSet className="rounded-lg border p-4">
+    <FieldSet aria-labelledby={titleId} className="rounded-lg border p-4">
       <div className="flex items-center justify-between gap-4">
-        <h3 className="font-medium">{title}</h3>
+        <h3 id={titleId} className="font-medium">
+          {title}
+        </h3>
 
         <Button
           type="button"

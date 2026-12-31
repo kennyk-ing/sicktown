@@ -1,4 +1,5 @@
 import { linkOptions, useRouteContext } from "@tanstack/react-router";
+import { hasPermission } from "#/auth/permissions";
 
 const navItems = linkOptions([
   {
@@ -12,7 +13,7 @@ const navItems = linkOptions([
   },
 ]);
 
-const adminNavItems = linkOptions([
+const rulesetNavItems = linkOptions([
   {
     to: "/rulesets",
     label: "Rulesets",
@@ -25,5 +26,9 @@ export function useNavItems() {
     select: (context) => context.user?.role,
   });
 
-  return role === "admin" ? [...navItems, ...adminNavItems] : navItems;
+  if (role && hasPermission(role, { ruleset: ["manage"] })) {
+    return [...navItems, ...rulesetNavItems];
+  }
+
+  return navItems;
 }
