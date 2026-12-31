@@ -1,0 +1,664 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "bed2b52c-4431-4632-b21b-c01a09d43410",
+  "prevIds": [
+    "dc60cd61-442d-4843-9615-a228eb78426d"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tournament_history"
+      ],
+      "writes": [
+        "s|tbl|public.tournament_history",
+        "n|tbl|public.tournament_history",
+        "e|tbl|public.tournament_history",
+        "n|rel|public.tournament_history",
+        "n|type|public.tournament_history",
+        "n|rel|public.tournament_history_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tournaments"
+      ],
+      "writes": [
+        "s|tbl|public.tournaments",
+        "n|tbl|public.tournaments",
+        "e|tbl|public.tournaments",
+        "n|rel|public.tournaments",
+        "n|type|public.tournaments",
+        "n|rel|public.tournaments_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tournament_history",
+        "tournament_history_tournament_id_created_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.tournament_history_tournament_id_created_at_idx",
+        "n|idx|public.tournament_history_tournament_id_created_at_idx",
+        "e|idx|public.tournament_history_tournament_id_created_at_idx",
+        "n|rel|public.tournament_history_tournament_id_created_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tournament_history",
+        "n|sch|public",
+        "n|col|public.tournament_history.tournament_id",
+        "n|col|public.tournament_history.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tournaments",
+        "tournaments_ruleset_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.tournaments_ruleset_id_idx",
+        "n|idx|public.tournaments_ruleset_id_idx",
+        "e|idx|public.tournaments_ruleset_id_idx",
+        "n|rel|public.tournaments_ruleset_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tournaments",
+        "n|sch|public",
+        "n|col|public.tournaments.ruleset_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tournament_history"
+      ],
+      "writes": [
+        "s|fk|public.tournament_history.tournament_history_tournament_id_tournaments_id_fkey",
+        "n|fk|public.tournament_history.tournament_history_tournament_id_tournaments_id_fkey",
+        "e|fk|public.tournament_history.tournament_history_tournament_id_tournaments_id_fkey",
+        "n|con|public.tournament_history.tournament_history_tournament_id_tournaments_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tournament_history",
+        "n|sch|public",
+        "n|tbl|public.tournaments",
+        "n|sch|public",
+        "n|col|public.tournament_history.tournament_id",
+        "n|col|public.tournaments.id",
+        "e|uniqueness|public.tournaments.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tournament_history"
+      ],
+      "writes": [
+        "s|fk|public.tournament_history.tournament_history_actor_id_user_id_fkey",
+        "n|fk|public.tournament_history.tournament_history_actor_id_user_id_fkey",
+        "e|fk|public.tournament_history.tournament_history_actor_id_user_id_fkey",
+        "n|con|public.tournament_history.tournament_history_actor_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tournament_history",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.tournament_history.actor_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tournaments"
+      ],
+      "writes": [
+        "s|fk|public.tournaments.tournaments_ruleset_id_rulesets_id_fkey",
+        "n|fk|public.tournaments.tournaments_ruleset_id_rulesets_id_fkey",
+        "e|fk|public.tournaments.tournaments_ruleset_id_rulesets_id_fkey",
+        "n|con|public.tournaments.tournaments_ruleset_id_rulesets_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tournaments",
+        "n|sch|public",
+        "n|tbl|public.rulesets",
+        "n|sch|public",
+        "n|col|public.tournaments.ruleset_id",
+        "n|col|public.rulesets.id",
+        "e|uniqueness|public.rulesets.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tournament_history",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tournaments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "tournament_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "actor_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "action",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "snapshot",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'draft'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "scheduled_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "ruleset_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "tournament_history_tournament_id_created_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "tournament_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "tournaments_ruleset_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "ruleset_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "tournament_history_tournament_id_tournaments_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "tournament_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tournaments",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "tournament_history_actor_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "actor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "tournaments_ruleset_id_rulesets_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "ruleset_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "rulesets",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "tournament_history_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "tournaments_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "tournament_history_action",
+        "value": "\"action\" in ('published', 'updated', 'rulesetUpdated', 'postponed', 'rescheduled', 'unpublished', 'republished', 'cancelled', 'restored')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "tournament_history_snapshot",
+        "value": "jsonb_typeof(\"snapshot\") = 'object'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournament_history",
+        "name": "tournament_history_reason",
+        "value": "char_length(\"reason\") <= 500\n        AND \"reason\" ~ '[^[:space:]]'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "tournaments_status",
+        "value": "\"status\" in ('draft', 'scheduled', 'postponed', 'cancelled')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "tournaments_name",
+        "value": "\"name\" ~ '[^[:space:]]'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "tournaments_description",
+        "value": "\"description\" ~ '[^[:space:]]'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "tournaments_schedule",
+        "value": "\"status\" = 'draft' OR \"scheduled_at\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "tournaments_ruleset",
+        "value": "\"status\" = 'draft' OR \"ruleset_id\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tournaments",
+        "name": "tournaments_version",
+        "value": "\"version\" >= 1",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

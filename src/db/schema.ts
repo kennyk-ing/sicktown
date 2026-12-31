@@ -2,6 +2,7 @@ import { inArray, sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  index,
   integer,
   jsonb,
   snakeCase,
@@ -320,3 +321,118 @@ export const payoutTiers = snakeCase.table(
 );
 
 export type PayoutTier = typeof payoutTiers.$inferSelect;
+
+export const tournamentStatuses = [
+  "draft",
+  "scheduled",
+  "postponed",
+  "cancelled",
+] as const;
+
+export type TournamentStatus = (typeof tournamentStatuses)[number];
+
+export const tournaments = snakeCase.table(
+  "tournaments",
+  {
+    id: primaryKey(),
+    name: text(),
+    description: text(),
+
+    status: text({ enum: tournamentStatuses }).default("draft").notNull(),
+    scheduledAt: timestamp({ withTimezone: true }),
+
+    rulesetId: uuid().references(() => rulesets.id, {
+      onDelete: "restrict",
+    }),
+
+    // Prevent stale edits from overwriting newer tournament changes.
+    version: integer().default(1).notNull(),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("tournaments_ruleset_id_idx").on(t.rulesetId),
+
+    check("tournaments_status", inArray(t.status, [...tournamentStatuses])),
+
+    check("tournaments_name", sql`${t.name} ~ '[^[:space:]]'`),
+
+    check("tournaments_description", sql`${t.description} ~ '[^[:space:]]'`),
+
+    // Only drafts may have an incomplete schedule or ruleset assignment.
+    check(
+      "tournaments_schedule",
+      sql`${t.status} = 'draft' OR ${t.scheduledAt} IS NOT NULL`,
+    ),
+
+    check(
+      "tournaments_ruleset",
+      sql`${t.status} = 'draft' OR ${t.rulesetId} IS NOT NULL`,
+    ),
+
+    check("tournaments_version", sql`${t.version} >= 1`),
+  ],
+);
+
+export type Tournament = typeof tournaments.$inferSelect;
+
+export const tournamentHistoryActions = [
+  "published",
+  "updated",
+  "rulesetUpdated",
+  "postponed",
+  "rescheduled",
+  "unpublished",
+  "republished",
+  "cancelled",
+  "restored",
+] as const;
+
+export type TournamentHistoryAction = (typeof tournamentHistoryActions)[number];
+
+export const tournamentHistory = snakeCase.table(
+  "tournament_history",
+  {
+    id: primaryKey(),
+
+    tournamentId: uuid()
+      .notNull()
+      .references(() => tournaments.id, { onDelete: "cascade" }),
+
+    actorId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+
+    action: text({ enum: tournamentHistoryActions }).notNull(),
+
+    // Preserve the tournament configuration as players saw it at the time.
+    snapshot: jsonb().notNull(),
+
+    reason: text(),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    index("tournament_history_tournament_id_created_at_idx").on(
+      t.tournamentId,
+      t.createdAt,
+    ),
+
+    check(
+      "tournament_history_action",
+      inArray(t.action, [...tournamentHistoryActions]),
+    ),
+
+    check(
+      "tournament_history_snapshot",
+      sql`jsonb_typeof(${t.snapshot}) = 'object'`,
+    ),
+
+    check(
+      "tournament_history_reason",
+      sql`char_length(${t.reason}) <= 500
+        AND ${t.reason} ~ '[^[:space:]]'`,
+    ),
+  ],
+);
+
+export type TournamentHistoryEntry = typeof tournamentHistory.$inferSelect;

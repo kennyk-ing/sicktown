@@ -10,6 +10,8 @@ import {
   players,
   rebuyOptions,
   rulesets,
+  tournamentHistory,
+  tournaments,
 } from "#/db/schema";
 
 export async function verifyTestDatabase(client: Pool) {
@@ -26,6 +28,7 @@ export async function verifyTestDatabase(client: Pool) {
     throw new Error("Refusing to modify a non-test database");
   }
 }
+
 export async function resetTestDatabase(database: typeof db) {
   await verifyTestDatabase(database.$client);
 
@@ -34,6 +37,8 @@ export async function resetTestDatabase(database: typeof db) {
   await database.execute(sql`
   TRUNCATE TABLE
     ${auditLogs},
+    ${tournamentHistory},
+    ${tournaments},
     ${rulesets},
     ${rebuyOptions},
     ${addOnOptions},

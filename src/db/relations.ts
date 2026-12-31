@@ -13,6 +13,8 @@ import {
   players,
   rebuyOptions,
   rulesets,
+  tournamentHistory,
+  tournaments,
 } from "./schema";
 
 export const relations = {
@@ -28,6 +30,8 @@ export const relations = {
       addOnOptions,
       bonusOptions,
       payoutTiers,
+      tournaments,
+      tournamentHistory,
     },
     (r) => ({
       rulesets: {
@@ -46,6 +50,32 @@ export const relations = {
         payoutTiers: r.many.payoutTiers({
           from: r.rulesets.id,
           to: r.payoutTiers.rulesetId,
+        }),
+        tournaments: r.many.tournaments({
+          from: r.rulesets.id,
+          to: r.tournaments.rulesetId,
+        }),
+      },
+      tournaments: {
+        ruleset: r.one.rulesets({
+          from: r.tournaments.rulesetId,
+          to: r.rulesets.id,
+        }),
+        history: r.many.tournamentHistory({
+          from: r.tournaments.id,
+          to: r.tournamentHistory.tournamentId,
+        }),
+      },
+      tournamentHistory: {
+        tournament: r.one.tournaments({
+          from: r.tournamentHistory.tournamentId,
+          to: r.tournaments.id,
+          optional: false,
+        }),
+        actor: r.one.user({
+          from: r.tournamentHistory.actorId,
+          to: r.user.id,
+          optional: false,
         }),
       },
     }),
