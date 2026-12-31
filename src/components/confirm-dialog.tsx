@@ -1,5 +1,5 @@
 import { useHydrated } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type RefObject, useState } from "react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -17,6 +17,11 @@ import { toast } from "#/components/ui/toast";
 type ConfirmResult = { success: true } | { success: false; error: string };
 
 type ConfirmDialogProps = {
+  control?: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    finalFocus: RefObject<HTMLButtonElement | null>;
+  };
   action: string;
   description: string;
   pendingLabel: string;
@@ -27,6 +32,7 @@ type ConfirmDialogProps = {
 };
 
 export function ConfirmDialog({
+  control,
   action,
   description,
   pendingLabel,
@@ -37,9 +43,12 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const hydrated = useHydrated();
 
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const open = control?.open ?? internalOpen;
+  const setOpen = control?.onOpenChange ?? setInternalOpen;
 
   async function handleConfirm(data: FormData) {
     setIsSubmitting(true);
@@ -79,18 +88,21 @@ export function ConfirmDialog({
         setOpen(nextOpen);
       }}
     >
-      <AlertDialogTrigger
-        render={
-          <Button
-            variant={destructive ? "destructive" : "outline"}
-            disabled={!hydrated || isSubmitting}
-            className="min-h-11 px-4"
-          />
-        }
-      >
-        {action}
-      </AlertDialogTrigger>
-      <AlertDialogContent>
+      {!control && (
+        <AlertDialogTrigger
+          render={
+            <Button
+              variant={destructive ? "destructive" : "outline"}
+              disabled={!hydrated || isSubmitting}
+              className="min-h-11 px-4"
+            />
+          }
+        >
+          {action}
+        </AlertDialogTrigger>
+      )}
+
+      <AlertDialogContent finalFocus={control?.finalFocus}>
         <form
           className="grid gap-4"
           onSubmit={(event) => {
@@ -129,7 +141,7 @@ export function ConfirmDialog({
             </Button>
           </AlertDialogFooter>
         </form>
-      </AlertDialogContent>{" "}
+      </AlertDialogContent>
     </AlertDialog>
   );
 }

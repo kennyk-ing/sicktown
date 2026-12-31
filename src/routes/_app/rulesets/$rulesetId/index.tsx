@@ -2,9 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowLeftIcon } from "lucide-react";
 import { buttonVariants } from "#/components/ui/button";
-import { RulesetDeletionControl } from "#/features/rulesets/components/ruleset-deletion-control";
+import { RulesetActions } from "#/features/rulesets/components/ruleset-actions";
 import { RulesetDetails } from "#/features/rulesets/components/ruleset-details";
-import { RulesetRetirementControl } from "#/features/rulesets/components/ruleset-retirement-control";
 import { RulesetStatus } from "#/features/rulesets/components/ruleset-status";
 import { loadRuleset } from "#/features/rulesets/load-ruleset";
 
@@ -24,16 +23,6 @@ export const Route = createFileRoute("/_app/rulesets/$rulesetId/")({
 
 function RouteComponent() {
   const ruleset = Route.useLoaderData();
-
-  const canEdit = !ruleset.lockedAt && !ruleset.retiredAt;
-  const canDelete = !ruleset.lockedAt;
-
-  const actionClassName = cn(
-    buttonVariants({
-      variant: "outline",
-      className: "min-h-11 px-4",
-    }),
-  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -69,40 +58,14 @@ function RouteComponent() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {canEdit && (
-              <Link
-                to="/rulesets/$rulesetId/edit"
-                params={{ rulesetId: ruleset.id }}
-                className={actionClassName}
-              >
-                Edit ruleset
-              </Link>
-            )}
-
-            <Link
-              to="/rulesets/new"
-              search={{ duplicateFrom: ruleset.id }}
-              className={actionClassName}
-            >
-              Duplicate ruleset
-            </Link>
-
-            <RulesetRetirementControl
-              rulesetId={ruleset.id}
-              name={ruleset.name}
-              retired={ruleset.retiredAt !== null}
-            />
-
-            {canDelete && (
-              <RulesetDeletionControl
-                key={`${ruleset.id}-${ruleset.version}`}
-                rulesetId={ruleset.id}
-                name={ruleset.name}
-                version={ruleset.version}
-              />
-            )}
-          </div>
+          <RulesetActions
+            key={`${ruleset.id}-${ruleset.version}`}
+            rulesetId={ruleset.id}
+            name={ruleset.name}
+            version={ruleset.version}
+            locked={ruleset.lockedAt !== null}
+            retired={ruleset.retiredAt !== null}
+          />
         </div>
       </header>
 

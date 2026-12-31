@@ -8,6 +8,14 @@ import {
   waitForServerFunction,
 } from "./server-functions";
 
+async function openRulesetActions(page: Page) {
+  await page.getByRole("button", { name: "Actions", exact: true }).click();
+
+  await expect(
+    page.getByRole("menuitem", { name: "Duplicate ruleset" }),
+  ).toBeVisible();
+}
+
 async function fillRuleset(page: Page, name: string, amount = 0) {
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await page.getByLabel("Minimum players").fill("12");
@@ -355,7 +363,8 @@ test("edits a ruleset and displays the saved changes", async ({
 
   await page.goto(`/rulesets/${ruleset.id}`);
 
-  await page.getByRole("link", { name: "Edit ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Edit ruleset" }).click();
 
   await expect(
     page.getByRole("heading", { name: "Edit ruleset" }),
@@ -393,7 +402,8 @@ test("edits a ruleset and displays the saved changes", async ({
     page.getByRole("row", { name: "Early Arrival 500" }),
   ).toBeVisible();
 
-  await page.getByRole("link", { name: "Edit ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Edit ruleset" }).click();
 
   await expect(name).toHaveValue("Winter Freeroll");
   await expect(page.getByLabel("Player capacity")).toHaveValue("30");
@@ -526,8 +536,9 @@ test("prevents editing locked and retired rulesets", async ({
         page.getByRole("heading", { name: ruleset.name }),
       ).toBeVisible();
 
+      await openRulesetActions(page);
       await expect(
-        page.getByRole("link", { name: "Edit ruleset" }),
+        page.getByRole("menuitem", { name: "Edit ruleset" }),
       ).toHaveCount(0);
 
       // Direct navigation must enforce the same restriction.
@@ -738,7 +749,8 @@ test("duplicates a ruleset as an independent editable configuration", async ({
 
   await page.goto(`/rulesets/${source.id}`);
 
-  await page.getByRole("link", { name: "Duplicate ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Duplicate ruleset" }).click();
 
   await expect(
     page.getByRole("heading", { name: "Duplicate ruleset" }),
@@ -852,7 +864,8 @@ test("allows duplication of locked and retired rulesets", async ({
 
       await page.goto(`/rulesets/${source.id}`);
 
-      await page.getByRole("link", { name: "Duplicate ruleset" }).click();
+      await openRulesetActions(page);
+      await page.getByRole("menuitem", { name: "Duplicate ruleset" }).click();
 
       await expect(
         page.getByRole("heading", { name: "Duplicate ruleset" }),
@@ -866,8 +879,9 @@ test("allows duplication of locked and retired rulesets", async ({
 
       await expect(page.getByRole("heading", { name: newName })).toBeVisible();
 
+      await openRulesetActions(page);
       await expect(
-        page.getByRole("link", { name: "Edit ruleset" }),
+        page.getByRole("menuitem", { name: "Edit ruleset" }),
       ).toBeVisible();
 
       const [duplicate] = await database
@@ -906,7 +920,8 @@ test("cancelling duplication leaves normal creation blank", async ({
 
   await page.goto(`/rulesets/${source.id}`);
 
-  await page.getByRole("link", { name: "Duplicate ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Duplicate ruleset" }).click();
 
   await expect(page.getByLabel("Player capacity")).toHaveValue("24");
 
@@ -938,17 +953,16 @@ test("retires and restores a ruleset through its detail page", async ({
 
   await page.goto(`/rulesets/${ruleset.id}`);
 
-  const edit = page.getByRole("link", { name: "Edit ruleset" });
-  const duplicate = page.getByRole("link", {
-    name: "Duplicate ruleset",
-  });
-
+  const edit = page.getByRole("menuitem", { name: "Edit ruleset" });
   const retiredBadge = page.getByText("Retired", { exact: true });
+  const menu = page.getByRole("menu");
 
-  await expect(edit).toBeVisible();
   await expect(retiredBadge).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Retire ruleset" }).click();
+  await openRulesetActions(page);
+  await expect(edit).toBeVisible();
+
+  await page.getByRole("menuitem", { name: "Retire ruleset" }).click();
 
   const dialog = page.getByRole("alertdialog");
 
@@ -959,8 +973,17 @@ test("retires and restores a ruleset through its detail page", async ({
 
   await expect(dialog).toBeHidden();
   await expect(retiredBadge).toBeVisible();
+
+  await openRulesetActions(page);
+
   await expect(edit).toHaveCount(0);
-  await expect(duplicate).toBeVisible();
+
+  await expect(
+    page.getByRole("menuitem", { name: "Restore ruleset" }),
+  ).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
 
   // The list must also reflect the updated status.
   await page.getByRole("link", { name: "Back to rulesets" }).click();
@@ -971,14 +994,23 @@ test("retires and restores a ruleset through its detail page", async ({
 
   await entry.click();
 
-  await page.getByRole("button", { name: "Restore ruleset" }).click();
+  await openRulesetActions(page);
 
-  await expect(edit).toBeVisible();
+  await page.getByRole("menuitem", { name: "Restore ruleset" }).click();
+
+  await expect(menu).toBeHidden();
   await expect(retiredBadge).toHaveCount(0);
 
+  await openRulesetActions(page);
+
+  await expect(edit).toBeVisible();
+
   await expect(
-    page.getByRole("button", { name: "Retire ruleset" }),
+    page.getByRole("menuitem", { name: "Retire ruleset" }),
   ).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
 
   await page.getByRole("link", { name: "Back to rulesets" }).click();
 
@@ -997,7 +1029,8 @@ test("cancelling retirement leaves the ruleset unchanged", async ({
 
   await page.goto(`/rulesets/${ruleset.id}`);
 
-  await page.getByRole("button", { name: "Retire ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Retire ruleset" }).click();
 
   const dialog = page.getByRole("alertdialog");
 
@@ -1005,7 +1038,13 @@ test("cancelling retirement leaves the ruleset unchanged", async ({
 
   await expect(dialog).toBeHidden();
 
-  await expect(page.getByRole("link", { name: "Edit ruleset" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Actions", exact: true }),
+  ).toBeFocused();
+  await openRulesetActions(page);
+  await expect(
+    page.getByRole("menuitem", { name: "Edit ruleset" }),
+  ).toBeVisible();
 
   await expect(page.getByText("Retired", { exact: true })).toHaveCount(0);
 
@@ -1033,12 +1072,13 @@ test("restoring a locked ruleset does not make it editable", async ({
 
   const lockedBadge = page.getByText("Locked", { exact: true });
   const retiredBadge = page.getByText("Retired", { exact: true });
-  const edit = page.getByRole("link", { name: "Edit ruleset" });
+  const edit = page.getByRole("menuitem", { name: "Edit ruleset" });
 
   await expect(lockedBadge).toBeVisible();
+  await openRulesetActions(page);
   await expect(edit).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Retire ruleset" }).click();
+  await page.getByRole("menuitem", { name: "Retire ruleset" }).click();
 
   await page
     .getByRole("alertdialog")
@@ -1048,14 +1088,16 @@ test("restoring a locked ruleset does not make it editable", async ({
   await expect(retiredBadge).toBeVisible();
   await expect(lockedBadge).toBeVisible();
 
-  await page.getByRole("button", { name: "Restore ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Restore ruleset" }).click();
 
   await expect(retiredBadge).toHaveCount(0);
   await expect(lockedBadge).toBeVisible();
+  await openRulesetActions(page);
   await expect(edit).toHaveCount(0);
 
   await expect(
-    page.getByRole("link", { name: "Duplicate ruleset" }),
+    page.getByRole("menuitem", { name: "Duplicate ruleset" }),
   ).toBeVisible();
 });
 
@@ -1073,7 +1115,8 @@ test("protects retirement and restoration on the server", async ({
 
   await page.goto(`/rulesets/${ruleset.id}`);
 
-  await page.getByRole("button", { name: "Retire ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Retire ruleset" }).click();
 
   const retirement = waitForServerFunction(
     page,
@@ -1090,7 +1133,9 @@ test("protects retirement and restoration on the server", async ({
 
   expect(retired.ok()).toBe(true);
 
-  const restore = page.getByRole("button", {
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+  await openRulesetActions(page);
+  const restore = page.getByRole("menuitem", {
     name: "Restore ruleset",
   });
 
@@ -1108,8 +1153,10 @@ test("protects retirement and restoration on the server", async ({
 
   expect(restored.ok()).toBe(true);
 
+  await expect(page.getByText("Retired", { exact: true })).toHaveCount(0);
+  await openRulesetActions(page);
   await expect(
-    page.getByRole("button", { name: "Retire ruleset" }),
+    page.getByRole("menuitem", { name: "Retire ruleset" }),
   ).toBeVisible();
 
   const clients = [
@@ -1189,7 +1236,8 @@ test("deletes an unused ruleset after confirmation", async ({
 
   await page.getByRole("link", { name: /Freeroll/ }).click();
 
-  await page.getByRole("button", { name: "Delete ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Delete ruleset" }).click();
 
   const dialog = page.getByRole("alertdialog");
 
@@ -1226,7 +1274,8 @@ test("cancelling deletion preserves the ruleset", async ({
 
   await page.goto(`/rulesets/${ruleset.id}`);
 
-  await page.getByRole("button", { name: "Delete ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Delete ruleset" }).click();
 
   const dialog = page.getByRole("alertdialog");
 
@@ -1234,6 +1283,9 @@ test("cancelling deletion preserves the ruleset", async ({
 
   await expect(dialog).toBeHidden();
 
+  await expect(
+    page.getByRole("button", { name: "Actions", exact: true }),
+  ).toBeFocused();
   await expect(page.getByRole("heading", { name: ruleset.name })).toBeVisible();
 
   const [stored] = await database
@@ -1260,7 +1312,8 @@ test("allows deletion of a retired unused ruleset", async ({
 
   await expect(page.getByText("Retired", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Delete ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Delete ruleset" }).click();
 
   await page
     .getByRole("alertdialog")
@@ -1294,8 +1347,9 @@ test("hides deletion for locked rulesets regardless of retirement", async ({
         page.getByRole("heading", { name: ruleset.name }),
       ).toBeVisible();
 
+      await openRulesetActions(page);
       await expect(
-        page.getByRole("button", { name: "Delete ruleset" }),
+        page.getByRole("menuitem", { name: "Delete ruleset" }),
       ).toHaveCount(0);
     });
   }
@@ -1312,7 +1366,8 @@ test("rejects deletion when the configuration changes during confirmation", asyn
 
   await page.goto(`/rulesets/${ruleset.id}`);
 
-  await page.getByRole("button", { name: "Delete ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Delete ruleset" }).click();
 
   const dialog = page.getByRole("alertdialog");
 
@@ -1350,7 +1405,8 @@ test("rejects deletion when the configuration changes during confirmation", asyn
   ).toBeVisible();
 
   // Deletion is allowed after reviewing the current configuration.
-  await page.getByRole("button", { name: "Delete ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Delete ruleset" }).click();
 
   await expect(dialog).toContainText("Revised Freeroll");
 
@@ -1370,7 +1426,8 @@ test("reports when a ruleset is locked during deletion confirmation", async ({
 
   await page.goto(`/rulesets/${ruleset.id}`);
 
-  await page.getByRole("button", { name: "Delete ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Delete ruleset" }).click();
 
   const dialog = page.getByRole("alertdialog");
 
@@ -1406,7 +1463,8 @@ test("reports when a ruleset disappears during deletion confirmation", async ({
 
   await page.goto(`/rulesets/${ruleset.id}`);
 
-  await page.getByRole("button", { name: "Delete ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Delete ruleset" }).click();
 
   const dialog = page.getByRole("alertdialog");
 
@@ -1435,7 +1493,8 @@ test("protects ruleset deletion on the server", async ({
 
   await page.goto(`/rulesets/${ruleset.id}`);
 
-  await page.getByRole("button", { name: "Delete ruleset" }).click();
+  await openRulesetActions(page);
+  await page.getByRole("menuitem", { name: "Delete ruleset" }).click();
 
   const deletion = waitForServerFunction(
     page,
@@ -1491,4 +1550,49 @@ test("protects ruleset deletion on the server", async ({
       expect(stored).toEqual(ruleset);
     });
   }
+});
+
+test("opens and cancels deletion using the keyboard", async ({
+  page,
+  database,
+}) => {
+  const [ruleset] = await database
+    .insert(rulesets)
+    .values(freeroll)
+    .returning();
+
+  await page.goto(`/rulesets/${ruleset.id}`);
+
+  const actions = page.getByRole("button", {
+    name: "Actions",
+    exact: true,
+  });
+
+  await expect(actions).toBeEnabled();
+
+  await actions.press("Enter");
+
+  await expect(page.getByRole("menu")).toBeVisible();
+
+  await page.keyboard.press("End");
+
+  const item = page.getByRole("menuitem", {
+    name: "Delete ruleset",
+  });
+
+  await expect(item).toBeFocused();
+
+  await page.keyboard.press("Enter");
+
+  const dialog = page.getByRole("alertdialog");
+
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole("menu")).toBeHidden();
+
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+
+  await page.keyboard.press("Enter");
+
+  await expect(dialog).toBeHidden();
+  await expect(actions).toBeFocused();
 });
