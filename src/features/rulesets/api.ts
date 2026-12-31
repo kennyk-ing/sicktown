@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requirePermission } from "#/auth/middleware";
 import { idSchema } from "#/lib/validation";
 import {
+  deleteRulesetSchema,
   rulesetInputSchema,
   setRulesetRetiredSchema,
   updateRulesetSchema,
@@ -31,3 +32,8 @@ export const setRulesetRetired = createServerFn({ method: "POST" })
   .middleware([requirePermission({ ruleset: ["manage"] })])
   .validator(setRulesetRetiredSchema)
   .handler(({ data }) => rulesetService.setRulesetRetired(data));
+
+export const deleteRuleset = createServerFn({ method: "POST" })
+  .middleware([requirePermission({ ruleset: ["manage"] })])
+  .validator(deleteRulesetSchema)
+  .handler(({ data }) => rulesetService.deleteRuleset(data));

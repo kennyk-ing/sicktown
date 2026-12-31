@@ -293,6 +293,13 @@ export const setRulesetRetiredSchema = z.strictObject({
 
 export type SetRulesetRetiredInput = z.infer<typeof setRulesetRetiredSchema>;
 
+export const deleteRulesetSchema = z.strictObject({
+  id: idSchema,
+  version: versionSchema,
+});
+
+export type DeleteRulesetInput = z.infer<typeof deleteRulesetSchema>;
+
 // Stored rulesets inherit the same configuration validation as new rulesets.
 const rulesetObject = rulesetInputSchema.safeExtend({
   id: idSchema,

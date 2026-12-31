@@ -11,6 +11,7 @@ import {
 } from "#/db/schema";
 import { type DbRulesetInput, toDbRuleset, toRuleset } from "./mapping.server";
 import type {
+  DeleteRulesetInput,
   Ruleset,
   RulesetInput,
   SetRulesetRetiredInput,
@@ -264,5 +265,38 @@ export const setRulesetRetired = async ({
     return retired
       ? ({ status: "retired" } as const)
       : ({ status: "restored" } as const);
+  });
+};
+
+export const deleteRuleset = async ({ id, version }: DeleteRulesetInput) => {
+  return db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({
+        version: rulesets.version,
+        lockedAt: rulesets.lockedAt,
+      })
+      .from(rulesets)
+      .where(eq(rulesets.id, id))
+      .for("update");
+
+    if (!current) {
+      return { status: "not-found" } as const;
+    }
+
+    if (current.lockedAt) {
+      return { status: "locked" } as const;
+    }
+
+    if (current.version !== version) {
+      return { status: "stale" } as const;
+    }
+
+    // TODO: Prevent deletion of rulesets referenced by tournaments
+    // or assigned as season defaults.
+
+    // The database automatically removes the associated options and tiers.
+    await tx.delete(rulesets).where(eq(rulesets.id, id));
+
+    return { status: "deleted" } as const;
   });
 };

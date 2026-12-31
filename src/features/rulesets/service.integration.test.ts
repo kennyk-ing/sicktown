@@ -6,6 +6,7 @@ import { rulesets } from "#/db/schema";
 import { type RulesetInput, rulesetSchema } from "./schemas";
 import {
   createRuleset,
+  deleteRuleset,
   findRulesetById,
   listRulesets,
   setRulesetRetired,
@@ -715,5 +716,192 @@ describe("setRulesetRetired", () => {
       id,
       version: 2,
     });
+  });
+});
+
+describe("deleteRuleset", () => {
+  async function setup() {
+    const result = await createRuleset(regularRuleset);
+
+    assert(result.status === "created");
+
+    return rulesetSchema.parse(await findRulesetById(result.id));
+  }
+
+  it("deletes an unused ruleset", async () => {
+    const { id, version } = await setup();
+
+    expect(await deleteRuleset({ id, version })).toEqual({
+      status: "deleted",
+    });
+
+    expect(await findRulesetById(id)).toBeNull();
+    expect(await listRulesets()).toEqual([]);
+  });
+
+  it("allows deletion of an unused retired ruleset", async () => {
+    const { id, version } = await setup();
+
+    await setRulesetRetired({ id, retired: true });
+
+    expect(await deleteRuleset({ id, version })).toEqual({
+      status: "deleted",
+    });
+
+    expect(await findRulesetById(id)).toBeNull();
+  });
+
+  it.each([
+    false,
+    true,
+  ])("protects a locked ruleset when retired is %s", async (retired) => {
+    const { id, version } = await setup();
+
+    await db
+      .update(rulesets)
+      .set({
+        lockedAt: new Date(),
+        retiredAt: retired ? new Date() : null,
+      })
+      .where(eq(rulesets.id, id));
+
+    const before = await findRulesetById(id);
+
+    expect(await deleteRuleset({ id, version })).toEqual({
+      status: "locked",
+    });
+
+    expect(await findRulesetById(id)).toEqual(before);
+  });
+
+  it("rejects deletion after another administrator changes the ruleset", async () => {
+    const { id, version } = await setup();
+
+    const updated = await updateRuleset({
+      ...regularRuleset,
+      id,
+      version,
+      name: "Revised Rules",
+    });
+
+    assert(updated.status === "updated");
+
+    const before = await findRulesetById(id);
+
+    expect(await deleteRuleset({ id, version })).toEqual({
+      status: "stale",
+    });
+
+    expect(await findRulesetById(id)).toEqual(before);
+  });
+
+  it("allows deletion after reviewing the latest configuration", async () => {
+    const { id, version } = await setup();
+
+    const updated = await updateRuleset({
+      ...regularRuleset,
+      id,
+      version,
+      name: "Revised Rules",
+    });
+
+    assert(updated.status === "updated");
+
+    expect(
+      await deleteRuleset({
+        id,
+        version: updated.version,
+      }),
+    ).toEqual({ status: "deleted" });
+
+    expect(await findRulesetById(id)).toBeNull();
+  });
+
+  it("reports a nonexistent ruleset", async () => {
+    expect(
+      await deleteRuleset({
+        id: randomUUID(),
+        version: 1,
+      }),
+    ).toEqual({ status: "not-found" });
+  });
+
+  it("leaves unrelated rulesets and their child records untouched", async () => {
+    const { id, version } = await setup();
+
+    const other = await createRuleset({
+      ...regularRuleset,
+      name: "Other Rules",
+    });
+
+    assert(other.status === "created");
+
+    const before = rulesetSchema.parse(await findRulesetById(other.id));
+
+    expect(await deleteRuleset({ id, version })).toEqual({
+      status: "deleted",
+    });
+
+    expect(await findRulesetById(other.id)).toEqual(before);
+  });
+
+  it("allows reuse of a deleted ruleset's name", async () => {
+    const { id, version } = await setup();
+
+    await deleteRuleset({ id, version });
+
+    const replacement = await createRuleset(regularRuleset);
+
+    assert(replacement.status === "created");
+
+    expect(replacement.id).not.toBe(id);
+
+    expect(await findRulesetById(replacement.id)).toMatchObject({
+      name: regularRuleset.name,
+      version: 1,
+    });
+  });
+
+  it("handles concurrent deletion requests safely", async () => {
+    const { id, version } = await setup();
+
+    const results = await Promise.all([
+      deleteRuleset({ id, version }),
+      deleteRuleset({ id, version }),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([
+      "deleted",
+      "not-found",
+    ]);
+
+    expect(await findRulesetById(id)).toBeNull();
+  });
+
+  it("prevents a concurrent edit and deletion from both succeeding", async () => {
+    const { id, version } = await setup();
+
+    const [update, deletion] = await Promise.all([
+      updateRuleset({
+        ...regularRuleset,
+        id,
+        version,
+        name: "Revised Rules",
+      }),
+      deleteRuleset({ id, version }),
+    ]);
+
+    if (update.status === "updated") {
+      expect(deletion.status).toBe("stale");
+
+      expect(await findRulesetById(id)).toMatchObject({
+        name: "Revised Rules",
+        version: 2,
+      });
+    } else {
+      expect(update.status).toBe("not-found");
+      expect(deletion.status).toBe("deleted");
+      expect(await findRulesetById(id)).toBeNull();
+    }
   });
 });

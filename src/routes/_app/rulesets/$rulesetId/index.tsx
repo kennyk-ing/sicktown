@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowLeftIcon } from "lucide-react";
 import { buttonVariants } from "#/components/ui/button";
+import { RulesetDeletionControl } from "#/features/rulesets/components/ruleset-deletion-control";
 import { RulesetDetails } from "#/features/rulesets/components/ruleset-details";
 import { RulesetRetirementControl } from "#/features/rulesets/components/ruleset-retirement-control";
 import { RulesetStatus } from "#/features/rulesets/components/ruleset-status";
@@ -25,6 +26,7 @@ function RouteComponent() {
   const ruleset = Route.useLoaderData();
 
   const canEdit = !ruleset.lockedAt && !ruleset.retiredAt;
+  const canDelete = !ruleset.lockedAt;
 
   const actionClassName = cn(
     buttonVariants({
@@ -91,6 +93,15 @@ function RouteComponent() {
               name={ruleset.name}
               retired={ruleset.retiredAt !== null}
             />
+
+            {canDelete && (
+              <RulesetDeletionControl
+                key={`${ruleset.id}-${ruleset.version}`}
+                rulesetId={ruleset.id}
+                name={ruleset.name}
+                version={ruleset.version}
+              />
+            )}
           </div>
         </div>
       </header>
