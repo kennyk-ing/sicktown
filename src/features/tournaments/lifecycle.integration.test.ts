@@ -221,8 +221,9 @@ describe("publication", () => {
 
     expect(await getHistory(draft.id)).toEqual([]);
 
+    assert(warning.status === "confirmation-required");
     const confirmed = await transitionTournament(
-      { ...input, confirmSchedule: true },
+      { ...input, confirmedSchedule: { scheduledAt, ...warning.warnings } },
       actorId,
     );
 
@@ -232,10 +233,11 @@ describe("publication", () => {
   it("requires confirmation for publication in the past", async () => {
     const ruleset = await createRuleset();
 
+    const past = new Date("2020-01-01T18:00:00Z");
     const draft = await createTournament({
       name: null,
       description: null,
-      scheduledAt: new Date("2020-01-01T18:00:00Z"),
+      scheduledAt: past,
       rulesetId: ruleset.id,
     });
 
@@ -256,8 +258,13 @@ describe("publication", () => {
       },
     });
 
+    const confirmedSchedule = {
+      scheduledAt: past,
+      inPast: true,
+      sameDay: false,
+    };
     const result = await transitionTournament(
-      { ...input, confirmSchedule: true },
+      { ...input, confirmedSchedule },
       actorId,
     );
 
@@ -266,6 +273,74 @@ describe("publication", () => {
 });
 
 describe("postponement and rescheduling", () => {
+  it("requires a fresh review when the date or warnings change", async () => {
+    const published = await createPublishedTournament();
+    const postponed = await transition({
+      id: published.id,
+      version: published.version,
+      action: "postpone",
+      reason: null,
+    });
+
+    const past = new Date("2020-01-01T18:00:00Z");
+    const input = {
+      ...postponed,
+      action: "reschedule",
+      scheduledAt: past,
+      reason: null,
+    } as const;
+
+    const review = await transitionTournament(input, actorId);
+    assert(review.status === "confirmation-required");
+
+    const confirmedSchedule = { scheduledAt: past, ...review.warnings };
+
+    // A different past date produces the same warnings.
+    const changed = await transitionTournament(
+      {
+        ...input,
+        scheduledAt: new Date("2020-01-02T18:00:00Z"),
+        confirmedSchedule,
+      },
+      actorId,
+    );
+    expect(changed).toEqual(review);
+
+    // Another tournament now occupies the original date.
+    const other = await createTournament({
+      name: "Other tournament",
+      description: null,
+      scheduledAt: past,
+      rulesetId: published.rulesetId,
+    });
+    assert(other.status === "created");
+
+    await transition({
+      id: other.id,
+      version: 1,
+      action: "publish",
+      reason: null,
+      confirmedSchedule,
+    });
+
+    const refreshed = await transitionTournament(
+      { ...input, confirmedSchedule },
+      actorId,
+    );
+    expect(refreshed).toEqual({
+      status: "confirmation-required",
+      warnings: { inPast: true, sameDay: true },
+    });
+    expect(await getHistory(published.id)).toHaveLength(2);
+
+    assert(refreshed.status === "confirmation-required");
+    await transition({
+      ...input,
+      confirmedSchedule: { scheduledAt: past, ...refreshed.warnings },
+    });
+    expect(await getHistory(published.id)).toHaveLength(3);
+  });
+
   it("preserves the original schedule and remains visible", async () => {
     const published = await createPublishedTournament();
 

@@ -1,13 +1,13 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowLeftIcon } from "lucide-react";
-import { hasPermission } from "#/auth/permissions";
+import { useRef } from "react";
 import { buttonVariants } from "#/components/ui/button";
 import * as tournamentsApi from "#/features/tournaments/api";
+import { TournamentActions } from "#/features/tournaments/components/tournament-actions";
 import { TournamentHistory } from "#/features/tournaments/components/tournament-history";
 import { TournamentRules } from "#/features/tournaments/components/tournament-rules";
 import { TournamentStatus } from "#/features/tournaments/components/tournament-status";
-import { canEditTournament } from "#/features/tournaments/lifecycle";
 import { getTournamentName } from "#/features/tournaments/presentation";
 import { formatLeagueDateTime } from "#/lib/league-time";
 import { idSchema } from "#/lib/validation";
@@ -45,6 +45,7 @@ export const Route = createFileRoute("/_app/tournaments/$tournamentId/")({
 
 function RouteComponent() {
   const tournament = Route.useLoaderData();
+  const heading = useRef<HTMLHeadingElement>(null);
   const { user } = Route.useRouteContext();
 
   const { name, description, status, scheduledAt, ruleset, history } =
@@ -70,7 +71,11 @@ function RouteComponent() {
 
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="wrap-break-word text-2xl font-semibold tracking-tight">
+            <h1
+              ref={heading}
+              tabIndex={-1}
+              className="wrap-break-word text-2xl font-semibold tracking-tight"
+            >
               {name || !scheduledAt ? (
                 getTournamentName(tournament)
               ) : (
@@ -81,21 +86,17 @@ function RouteComponent() {
             </h1>
 
             <TournamentStatus status={status} />
-            {canEditTournament(status) &&
-              hasPermission(user.role, { tournament: ["manage"] }) && (
-                <Link
-                  to="/tournaments/$tournamentId/edit"
-                  params={{ tournamentId: tournament.id }}
-                  className={cn(
-                    buttonVariants({
-                      variant: "outline",
-                      className: "min-h-11 sm:ml-auto",
-                    }),
-                  )}
-                >
-                  Edit tournament
-                </Link>
-              )}
+            <TournamentActions
+              key={tournament.id}
+              id={tournament.id}
+              name={getTournamentName(tournament)}
+              status={status}
+              version={tournament.version}
+              scheduledAt={scheduledAt}
+              hasRuleset={ruleset !== null}
+              role={user.role}
+              heading={heading}
+            />
           </div>
 
           {name && scheduledAt && (

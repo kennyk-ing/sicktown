@@ -111,16 +111,24 @@ export async function createPublishedTournament(
     "#/features/tournaments/lifecycle.server"
   );
 
-  const result = await transitionTournament(
-    {
-      id: draft.id,
-      version: draft.version,
-      action: "publish",
-      confirmSchedule: true,
-      reason: null,
-    },
-    actorId,
-  );
+  const input = {
+    id: draft.id,
+    version: draft.version,
+    action: "publish",
+    reason: null,
+  } as const;
+
+  let result = await transitionTournament(input, actorId);
+
+  if (result.status === "confirmation-required") {
+    result = await transitionTournament(
+      {
+        ...input,
+        confirmedSchedule: { scheduledAt, ...result.warnings },
+      },
+      actorId,
+    );
+  }
 
   if (result.status !== "transitioned") {
     throw new Error(`Unable to publish test tournament: ${result.status}`);

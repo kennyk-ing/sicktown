@@ -74,13 +74,20 @@ export async function transitionTournament(
       return { status: "incomplete" } as const;
     }
 
-    if (
-      (input.action === "publish" || input.action === "reschedule") &&
-      !input.confirmSchedule
-    ) {
+    if (input.action === "publish" || input.action === "reschedule") {
       const warning = await checkSchedule(tx, id, scheduledAt);
+      const reviewed = input.confirmedSchedule;
 
-      if (warning) return warning;
+      // A confirmation applies only to the time and warnings the admin saw.
+      if (
+        warning &&
+        (!reviewed ||
+          reviewed.scheduledAt.getTime() !== scheduledAt.getTime() ||
+          reviewed.inPast !== warning.warnings.inPast ||
+          reviewed.sameDay !== warning.warnings.sameDay)
+      ) {
+        return warning;
+      }
     }
 
     const snapshot = createTournamentSnapshot(

@@ -50,7 +50,8 @@ test("edits a draft immediately without recording public history", async ({
 
   await page.goto(`/tournaments/${draft.id}`);
 
-  await page.getByRole("link", { name: "Edit tournament" }).click();
+  await page.getByRole("button", { name: "Actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit tournament" }).click();
 
   const save = page.getByRole("button", { name: "Save changes" });
 
@@ -103,7 +104,8 @@ test("reviews published changes before saving and records the reason", async ({
 }) => {
   await page.goto(`/tournaments/${published.id}`);
 
-  await page.getByRole("link", { name: "Edit tournament" }).click();
+  await page.getByRole("button", { name: "Actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit tournament" }).click();
 
   const review = page.getByRole("button", { name: "Review changes" });
 
@@ -420,9 +422,13 @@ test("prevents editing cancelled tournaments through direct navigation", async (
 
   await page.goto(`/tournaments/${published.id}`);
 
-  await expect(page.getByRole("link", { name: "Edit tournament" })).toHaveCount(
-    0,
-  );
+  await page.getByRole("button", { name: "Actions", exact: true }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Delete tournament" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Edit tournament" }),
+  ).toHaveCount(0);
 
   await page.goto(`/tournaments/${published.id}/edit`);
 
@@ -571,9 +577,9 @@ test("prevents tournament directors from editing tournaments", async ({
   await authenticate(page, director);
   await page.goto(`/tournaments/${tournament.id}`);
 
-  await expect(page.getByRole("link", { name: "Edit tournament" })).toHaveCount(
-    0,
-  );
+  await page.getByRole("button", { name: "Actions", exact: true }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText(["Postpone tournament"]);
 
   await page.goto(`/tournaments/${tournament.id}/edit`);
 
@@ -614,7 +620,8 @@ test("protects editor reads and updates on the server", async ({
     return body.includes(published.id) && body.includes("Winter Classic");
   });
 
-  await page.getByRole("link", { name: "Edit tournament" }).click();
+  await page.getByRole("button", { name: "Actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit tournament" }).click();
 
   const editorResponse = await editorRead;
 

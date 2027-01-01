@@ -73,6 +73,12 @@ export const publicationRequirementsSchema = z.object({
   rulesetId: z.uuid({ error: "A ruleset is required" }),
 });
 
+const confirmedScheduleSchema = z.strictObject({
+  scheduledAt: scheduledAtSchema,
+  inPast: z.boolean(),
+  sameDay: z.boolean(),
+});
+
 const actionFields = {
   id: idSchema,
   version: versionSchema,
@@ -84,7 +90,7 @@ const actionFields = {
 export const publishTournamentSchema = z.strictObject({
   ...actionFields,
   action: z.literal("publish"),
-  confirmSchedule: z.boolean().optional(),
+  confirmedSchedule: confirmedScheduleSchema.optional(),
 });
 
 export const postponeTournamentSchema = z.strictObject({
@@ -96,7 +102,7 @@ export const rescheduleTournamentSchema = z.strictObject({
   ...actionFields,
   action: z.literal("reschedule"),
   scheduledAt: scheduleSchema("A new scheduled date and time are required"),
-  confirmSchedule: z.boolean().optional(),
+  confirmedSchedule: confirmedScheduleSchema.optional(),
 });
 
 export const cancelTournamentSchema = z.strictObject({
