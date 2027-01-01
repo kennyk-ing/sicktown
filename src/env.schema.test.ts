@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseServerEnv, testEnvSchema } from "./env.schema";
+import { getE2eWorker } from "./e2e-workers";
+import { e2eEnvSchema, parseServerEnv, testEnvSchema } from "./env.schema";
 
 const testEnv = {
   DATABASE_URL: "postgresql://sicktown_test@127.0.0.1:5432/sicktown_test",
@@ -96,5 +97,100 @@ describe("test environment safeguards", () => {
     });
 
     expect(result).toEqual(testEnv);
+  });
+});
+
+describe("E2E worker configuration", () => {
+  it.each([
+    [0, "sicktown_test_e2e_0", 18744],
+    [3, "sicktown_test_e2e_3", 18747],
+    [7, "sicktown_test_e2e_7", 18751],
+  ])("assigns worker %i its database and server", (index, databaseName, port) => {
+    expect(getE2eWorker(index)).toEqual({
+      databaseName,
+      port,
+      baseURL: `http://localhost:${port}`,
+    });
+  });
+
+  it.each([
+    -1,
+    8,
+    1.5,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+  ])("rejects invalid worker index %s", (index) => {
+    expect(() => getE2eWorker(index)).toThrow("Invalid E2E worker index");
+  });
+});
+
+describe("E2E environment safeguards", () => {
+  const workerEnv = {
+    ...testEnv,
+    DATABASE_URL:
+      "postgresql://sicktown_test@127.0.0.1:5432/sicktown_test_e2e_0",
+  };
+
+  it("accepts a matching worker database and server", () => {
+    expect(e2eEnvSchema.parse(workerEnv)).toEqual(workerEnv);
+  });
+
+  it("accepts the highest configured worker", () => {
+    const env = {
+      ...workerEnv,
+      DATABASE_URL:
+        "postgresql://sicktown_test@127.0.0.1:5432/sicktown_test_e2e_7",
+      BETTER_AUTH_URL: "http://localhost:18751",
+    };
+
+    expect(e2eEnvSchema.parse(env)).toEqual(env);
+  });
+
+  it("rejects the integration database", () => {
+    expect(e2eEnvSchema.safeParse(testEnv).success).toBe(false);
+  });
+
+  it("rejects a browser database for integration testing", () => {
+    expect(testEnvSchema.safeParse(workerEnv).success).toBe(false);
+  });
+
+  it("rejects a database and server assigned to different workers", () => {
+    const result = e2eEnvSchema.safeParse({
+      ...workerEnv,
+      BETTER_AUTH_URL: "http://localhost:18745",
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects an unconfigured worker", () => {
+    const result = e2eEnvSchema.safeParse({
+      ...workerEnv,
+      DATABASE_URL:
+        "postgresql://sicktown_test@127.0.0.1:5432/sicktown_test_e2e_8",
+      BETTER_AUTH_URL: "http://localhost:18752",
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it.each([
+    ["development database", "postgresql://sicktown_test@127.0.0.1/sicktown"],
+    ["unexpected user", "postgresql://sicktown@127.0.0.1/sicktown_test_e2e_0"],
+    [
+      "remote host",
+      "postgresql://sicktown_test@db.example.com/sicktown_test_e2e_0",
+    ],
+    [
+      "connection parameters",
+      "postgresql://sicktown_test@127.0.0.1/sicktown_test_e2e_0?host=remote",
+    ],
+  ])("rejects an E2E connection with %s", (_, databaseUrl) => {
+    const result = e2eEnvSchema.safeParse({
+      ...workerEnv,
+      DATABASE_URL: databaseUrl,
+    });
+
+    expect(result.success).toBe(false);
   });
 });
