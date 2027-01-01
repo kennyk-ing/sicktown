@@ -8,6 +8,7 @@ import {
   listActiveRulesets,
   readRuleset,
 } from "#/features/rulesets/service.server";
+import { compareTournamentSnapshots } from "./history";
 import {
   readTournamentHistory,
   recordTournamentHistory,
@@ -271,7 +272,7 @@ export const updateTournament = async (
     scheduledAt,
     rulesetId,
     reason,
-    confirmSchedule,
+    confirmation,
   } = input;
 
   return db.transaction(async (tx) => {
@@ -313,7 +314,7 @@ export const updateTournament = async (
       rulesetId,
     };
 
-    // Avoid unnecessary version changes and empty history entries.
+    // Avoid unnecessary confirmations, version changes and history entries.
     if (isDeepStrictEqual(stored, proposed)) {
       return { status: "unchanged", id, version } as const;
     }
@@ -335,15 +336,65 @@ export const updateTournament = async (
         return { status: "reschedule-required" } as const;
       }
 
-      // Only check scheduling warnings when the date or time changes.
-      if (scheduleChanged && !confirmSchedule) {
-        const warning = await checkSchedule(
-          tx,
-          id,
-          requirements.data.scheduledAt,
+      // Editing unrelated fields should not repeat scheduling warnings.
+      const warning = scheduleChanged
+        ? await checkSchedule(tx, id, requirements.data.scheduledAt)
+        : null;
+
+      const warnings = warning?.warnings ?? {
+        inPast: false,
+        sameDay: false,
+      };
+
+      const snapshot = createTournamentSnapshot(
+        {
+          name,
+          description,
+          scheduledAt: requirements.data.scheduledAt,
+        },
+        assignment.ruleset,
+      );
+
+      const review = {
+        rulesetId: requirements.data.rulesetId,
+        rulesetVersion: assignment.ruleset.version,
+        inPast: warnings.inPast,
+        sameDay: warnings.sameDay,
+      };
+
+      // A newly selected ruleset may change while the confirmation
+      // dialog is open. New scheduling conflicts also require review.
+      if (!confirmation || !isDeepStrictEqual(confirmation, review)) {
+        if (!current.scheduledAt || !current.rulesetId) {
+          throw new Error("Published tournament is missing its configuration");
+        }
+
+        // Reuse the proposed ruleset when the assignment hasn't changed.
+        // A replacement requires the previous ruleset for comparison.
+        const previousRuleset =
+          current.rulesetId === rulesetId
+            ? assignment.ruleset
+            : await readRuleset(tx, current.rulesetId);
+
+        if (!previousRuleset) {
+          throw new Error("Published tournament is missing its ruleset");
+        }
+
+        const previousSnapshot = createTournamentSnapshot(
+          {
+            name: current.name,
+            description: current.description,
+            scheduledAt: current.scheduledAt,
+          },
+          previousRuleset,
         );
 
-        if (warning) return warning;
+        return {
+          status: "confirmation-required",
+          changes: compareTournamentSnapshots(previousSnapshot, snapshot),
+          warnings,
+          confirmation: review,
+        } as const;
       }
 
       await recordTournamentHistory(tx, {
@@ -351,14 +402,7 @@ export const updateTournament = async (
         actorId,
         action: "updated",
         reason,
-        snapshot: createTournamentSnapshot(
-          {
-            name,
-            description,
-            scheduledAt: requirements.data.scheduledAt,
-          },
-          assignment.ruleset,
-        ),
+        snapshot,
       });
     }
 

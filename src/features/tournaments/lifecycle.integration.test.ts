@@ -731,6 +731,12 @@ describe("tournament details", () => {
         scheduledAt,
         rulesetId: published.rulesetId,
         reason: "Updated event details",
+        confirmation: {
+          rulesetId: published.rulesetId,
+          rulesetVersion: 1,
+          inPast: false,
+          sameDay: false,
+        },
       },
       actorId,
     );
@@ -776,6 +782,12 @@ describe("tournament details", () => {
       id: published.id,
       version: published.version,
       name: "Second Name",
+      confirmation: {
+        rulesetId: published.rulesetId,
+        rulesetVersion: 1,
+        inPast: false,
+        sameDay: false,
+      },
       description: null,
       scheduledAt,
       rulesetId: published.rulesetId,

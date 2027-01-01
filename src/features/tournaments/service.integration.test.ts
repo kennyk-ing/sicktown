@@ -604,6 +604,12 @@ describe("published tournament editing", () => {
         ...tournament,
         name: "Updated Tournament",
         reason: "New event name",
+        confirmation: {
+          rulesetId: tournament.rulesetId,
+          rulesetVersion: 1,
+          inPast: false,
+          sameDay: false,
+        },
       },
       actorId,
     );
@@ -645,6 +651,12 @@ describe("published tournament editing", () => {
       {
         ...tournament,
         rulesetId: replacement.id,
+        confirmation: {
+          rulesetId: replacement.id,
+          rulesetVersion: 1,
+          inPast: false,
+          sameDay: false,
+        },
       },
       actorId,
     );
@@ -710,7 +722,12 @@ describe("published tournament editing", () => {
       {
         ...tournament,
         scheduledAt: new Date("2035-02-01T18:00:00Z"),
-        confirmSchedule: true,
+        confirmation: {
+          rulesetId: tournament.rulesetId,
+          rulesetVersion: 1,
+          inPast: false,
+          sameDay: false,
+        },
       },
       actorId,
     );
@@ -739,7 +756,9 @@ describe("published tournament editing", () => {
 
     const warning = await updateTournament(changes, actorId);
 
-    expect(warning).toEqual({
+    assert(warning.status === "confirmation-required");
+
+    expect(warning).toMatchObject({
       status: "confirmation-required",
       warnings: {
         inPast: true,
@@ -750,7 +769,7 @@ describe("published tournament editing", () => {
     expect(await db.select().from(tournamentHistory)).toEqual([]);
 
     const result = await updateTournament(
-      { ...changes, confirmSchedule: true },
+      { ...changes, confirmation: warning.confirmation },
       actorId,
     );
 
@@ -777,7 +796,9 @@ describe("published tournament editing", () => {
 
     const warning = await updateTournament(changes, actorId);
 
-    expect(warning).toEqual({
+    assert(warning.status === "confirmation-required");
+
+    expect(warning).toMatchObject({
       status: "confirmation-required",
       warnings: {
         inPast: false,
@@ -786,7 +807,7 @@ describe("published tournament editing", () => {
     });
 
     const result = await updateTournament(
-      { ...changes, confirmSchedule: true },
+      { ...changes, confirmation: warning.confirmation },
       actorId,
     );
 
@@ -811,7 +832,12 @@ describe("published tournament editing", () => {
       actorId,
     );
 
-    expect(result.status).toBe("updated");
+    assert(result.status === "confirmation-required");
+
+    expect(result.warnings).toEqual({
+      inPast: false,
+      sameDay: false,
+    });
   });
 
   it("does not repeat scheduling warnings for unrelated edits", async () => {
@@ -834,7 +860,12 @@ describe("published tournament editing", () => {
       actorId,
     );
 
-    expect(result.status).toBe("updated");
+    assert(result.status === "confirmation-required");
+
+    expect(result.warnings).toEqual({
+      inPast: false,
+      sameDay: false,
+    });
   });
 
   it("rejects stale published edits without recording history", async () => {
@@ -862,6 +893,12 @@ describe("published tournament editing", () => {
         {
           ...tournament,
           name: "Changed",
+          confirmation: {
+            rulesetId: tournament.rulesetId,
+            rulesetVersion: 1,
+            inPast: false,
+            sameDay: false,
+          },
         },
         "nonexistent-user",
       ),
@@ -1084,5 +1121,252 @@ describe("listEligibleRulesets", () => {
         },
       },
     ]);
+  });
+});
+
+describe("published tournament change review", () => {
+  it.each([
+    "scheduled",
+    "postponed",
+  ] as const)("requires review before editing a %s tournament", async (status) => {
+    const tournament = await createPublishedTournament(status);
+
+    const result = await updateTournament(
+      {
+        ...tournament,
+        name: "Spring Tournament",
+        description: "Doors open at 5 PM.",
+      },
+      actorId,
+    );
+
+    assert(result.status === "confirmation-required");
+
+    expect(result.changes).toEqual([
+      {
+        label: "Tournament name",
+        previous: "Winter Tournament",
+        current: "Spring Tournament",
+      },
+      {
+        label: "Tournament description",
+        previous: null,
+        current: "Doors open at 5 PM.",
+      },
+    ]);
+
+    expect(result.warnings).toEqual({
+      inPast: false,
+      sameDay: false,
+    });
+
+    const stored = await findTournamentById(tournament.id, "admin");
+
+    expect(stored).toMatchObject({
+      name: "Winter Tournament",
+      description: null,
+      version: 1,
+    });
+
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it("applies reviewed changes with a player-visible reason", async () => {
+    await createActor();
+
+    const tournament = await createPublishedTournament();
+
+    const changes = {
+      ...tournament,
+      name: "Spring Tournament",
+    };
+
+    const review = await updateTournament(changes, actorId);
+
+    assert(review.status === "confirmation-required");
+
+    const result = await updateTournament(
+      {
+        ...changes,
+        confirmation: review.confirmation,
+        reason: "Updated event name",
+      },
+      actorId,
+    );
+
+    expect(result).toEqual({
+      status: "updated",
+      id: tournament.id,
+      version: 2,
+    });
+
+    const history = await db.select().from(tournamentHistory);
+
+    expect(history).toHaveLength(1);
+
+    expect(history[0]).toMatchObject({
+      action: "updated",
+      actorId,
+      reason: "Updated event name",
+      snapshot: {
+        name: "Spring Tournament",
+      },
+    });
+  });
+
+  it("previews the effects of replacing the assigned ruleset", async () => {
+    const tournament = await createPublishedTournament();
+    const replacement = await createRuleset();
+
+    await db
+      .update(rulesets)
+      .set({
+        name: "Premium Rules",
+        buyInAmount: 75,
+        playerCapacity: 30,
+      })
+      .where(eq(rulesets.id, replacement.id));
+
+    const result = await updateTournament(
+      {
+        ...tournament,
+        rulesetId: replacement.id,
+      },
+      actorId,
+    );
+
+    assert(result.status === "confirmation-required");
+
+    expect(result.changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Ruleset",
+          current: "Premium Rules",
+        }),
+        {
+          label: "Buy-in",
+          previous: "$50",
+          current: "$75",
+        },
+        {
+          label: "Player capacity",
+          previous: "20",
+          current: "30",
+        },
+      ]),
+    );
+
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it("requires another review if the replacement ruleset changes", async () => {
+    const tournament = await createPublishedTournament();
+    const replacement = await createRuleset();
+
+    const changes = {
+      ...tournament,
+      rulesetId: replacement.id,
+    };
+
+    const review = await updateTournament(changes, actorId);
+
+    assert(review.status === "confirmation-required");
+
+    await db
+      .update(rulesets)
+      .set({
+        buyInAmount: 75,
+        version: 2,
+      })
+      .where(eq(rulesets.id, replacement.id));
+
+    const result = await updateTournament(
+      {
+        ...changes,
+        confirmation: review.confirmation,
+      },
+      actorId,
+    );
+
+    assert(result.status === "confirmation-required");
+
+    expect(result.changes).toContainEqual({
+      label: "Buy-in",
+      previous: "$50",
+      current: "$75",
+    });
+
+    expect(result.confirmation.rulesetVersion).toBe(2);
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+
+    const stored = await findTournamentById(tournament.id, "admin");
+
+    expect(stored?.rulesetId).toBe(tournament.rulesetId);
+    expect(stored?.version).toBe(1);
+  });
+
+  it("includes schedule changes and warnings in the same review", async () => {
+    const tournament = await createPublishedTournament();
+
+    const result = await updateTournament(
+      {
+        ...tournament,
+        name: "Earlier Tournament",
+        scheduledAt: new Date("2020-01-01T18:00:00Z"),
+      },
+      actorId,
+    );
+
+    assert(result.status === "confirmation-required");
+
+    expect(result.warnings.inPast).toBe(true);
+
+    expect(result.changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Scheduled time",
+        }),
+        expect.objectContaining({
+          label: "Tournament name",
+          current: "Earlier Tournament",
+        }),
+      ]),
+    );
+
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it("requires another review for a newly conflicting schedule", async () => {
+    const tournament = await createPublishedTournament();
+
+    const changes = {
+      ...tournament,
+      scheduledAt: new Date("2099-03-15T02:00:00Z"),
+    };
+
+    const review = await updateTournament(changes, actorId);
+
+    assert(review.status === "confirmation-required");
+
+    expect(review.warnings.sameDay).toBe(false);
+
+    await db.insert(tournaments).values({
+      status: "scheduled",
+      scheduledAt: changes.scheduledAt,
+      rulesetId: tournament.rulesetId,
+    });
+
+    const result = await updateTournament(
+      {
+        ...changes,
+        confirmation: review.confirmation,
+      },
+      actorId,
+    );
+
+    assert(result.status === "confirmation-required");
+
+    expect(result.warnings.sameDay).toBe(true);
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
   });
 });

@@ -43,6 +43,15 @@ export const createTournamentSchema = z.strictObject({
 
 export type CreateTournamentInput = z.infer<typeof createTournamentSchema>;
 
+// Remember which ruleset configuration and scheduling warnings the
+// administrator reviewed before applying published changes.
+const tournamentConfirmationSchema = z.strictObject({
+  rulesetId: idSchema,
+  rulesetVersion: versionSchema,
+  inPast: z.boolean(),
+  sameDay: z.boolean(),
+});
+
 // Updates replace the editable fields of an existing tournament.
 export const updateTournamentSchema = z.strictObject({
   id: idSchema,
@@ -52,7 +61,7 @@ export const updateTournamentSchema = z.strictObject({
   scheduledAt: scheduledAtSchema.nullable(),
   rulesetId: idSchema.nullable(),
   reason: tournamentReasonSchema,
-  confirmSchedule: z.boolean().optional(),
+  confirmation: tournamentConfirmationSchema.optional(),
 });
 
 export type UpdateTournamentInput = z.infer<typeof updateTournamentSchema>;

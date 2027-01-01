@@ -431,6 +431,12 @@ test("shows players the previous and current values in change history", async ({
       scheduledAt: tournament.scheduledAt,
       rulesetId: ruleset.id,
       reason: "Corrected the tournament name",
+      confirmation: {
+        rulesetId: ruleset.id,
+        rulesetVersion: 1,
+        inPast: false,
+        sameDay: false,
+      },
     },
     administrator.id,
   );
