@@ -228,3 +228,67 @@ describe("tournament form editing", () => {
     expect(result.scheduledAt).toEqual(original);
   });
 });
+
+describe("published tournament form validation", () => {
+  const schema = createTournamentFormSchema(
+    new Date("2027-01-17T02:00:00Z"),
+    true,
+  );
+
+  it("accepts a complete published configuration", () => {
+    expect(schema.safeParse(completeForm).success).toBe(true);
+  });
+
+  it("requires a date, start time and ruleset", () => {
+    const result = schema.safeParse(emptyForm);
+
+    expect(result.error?.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: ["date"] }),
+        expect.objectContaining({ path: ["time"] }),
+        expect.objectContaining({ path: ["rulesetId"] }),
+      ]),
+    );
+  });
+
+  it("allows an unnamed published tournament", () => {
+    const result = schema.parse({
+      ...completeForm,
+      name: "",
+      description: "",
+    });
+
+    expect(result.name).toBeNull();
+    expect(result.description).toBeNull();
+  });
+
+  it("prevents clearing the published schedule", () => {
+    const result = schema.safeParse({
+      ...completeForm,
+      date: "",
+      time: "",
+    });
+
+    expect(result.error?.issues).toHaveLength(2);
+  });
+
+  it("prevents removing the assigned ruleset", () => {
+    const result = schema.safeParse({
+      ...completeForm,
+      rulesetId: "",
+    });
+
+    expect(result.error?.issues).toMatchObject([{ path: ["rulesetId"] }]);
+  });
+
+  it("allows an administrator to replace the assigned ruleset", () => {
+    const replacementId = "01940000-0000-7000-8000-000000000002";
+
+    const result = schema.parse({
+      ...completeForm,
+      rulesetId: replacementId,
+    });
+
+    expect(result.rulesetId).toBe(replacementId);
+  });
+});

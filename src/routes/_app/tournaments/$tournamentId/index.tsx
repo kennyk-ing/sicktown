@@ -1,11 +1,13 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowLeftIcon } from "lucide-react";
+import { hasPermission } from "#/auth/permissions";
 import { buttonVariants } from "#/components/ui/button";
 import * as tournamentsApi from "#/features/tournaments/api";
 import { TournamentHistory } from "#/features/tournaments/components/tournament-history";
 import { TournamentRules } from "#/features/tournaments/components/tournament-rules";
 import { TournamentStatus } from "#/features/tournaments/components/tournament-status";
+import { canEditTournament } from "#/features/tournaments/lifecycle";
 import { getTournamentName } from "#/features/tournaments/presentation";
 import { formatLeagueDateTime } from "#/lib/league-time";
 import { idSchema } from "#/lib/validation";
@@ -43,6 +45,7 @@ export const Route = createFileRoute("/_app/tournaments/$tournamentId/")({
 
 function RouteComponent() {
   const tournament = Route.useLoaderData();
+  const { user } = Route.useRouteContext();
 
   const { name, description, status, scheduledAt, ruleset, history } =
     tournament;
@@ -78,6 +81,21 @@ function RouteComponent() {
             </h1>
 
             <TournamentStatus status={status} />
+            {canEditTournament(status) &&
+              hasPermission(user.role, { tournament: ["manage"] }) && (
+                <Link
+                  to="/tournaments/$tournamentId/edit"
+                  params={{ tournamentId: tournament.id }}
+                  className={cn(
+                    buttonVariants({
+                      variant: "outline",
+                      className: "min-h-11 sm:ml-auto",
+                    }),
+                  )}
+                >
+                  Edit tournament
+                </Link>
+              )}
           </div>
 
           {name && scheduledAt && (

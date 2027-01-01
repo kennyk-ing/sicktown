@@ -44,35 +44,43 @@ export function TournamentHistory({ history }: TournamentHistoryProps) {
             )}
 
             {entry.changes.length > 0 && (
-              <dl className="space-y-3">
-                {entry.changes.map((change) => (
-                  <div key={change.label} className="space-y-1 text-sm">
-                    <dt className="wrap-break-word font-medium">
-                      {change.label}
-                    </dt>
-
-                    <dd className="grid gap-2 sm:grid-cols-2 sm:gap-4">
-                      <div>
-                        <span className="text-muted-foreground">Previous</span>
-                        <p className="wrap-break-word whitespace-pre-line">
-                          {change.previous ?? "None"}
-                        </p>
-                      </div>
-
-                      <div>
-                        <span className="text-muted-foreground">New</span>
-                        <p className="wrap-break-word whitespace-pre-line">
-                          {change.current ?? "None"}
-                        </p>
-                      </div>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+              <TournamentChanges changes={entry.changes} />
             )}
           </li>
         ))}
       </ol>
     </details>
+  );
+}
+
+type TournamentChangesProps = {
+  changes: TournamentDetails["history"][number]["changes"];
+};
+
+export function TournamentChanges({ changes }: TournamentChangesProps) {
+  return (
+    <dl className="space-y-3">
+      {changes.map((change) => (
+        <div key={change.label} className="space-y-1 text-sm">
+          <dt className="wrap-break-word font-medium">{change.label}</dt>
+
+          <dd className="grid gap-2 sm:grid-cols-2 sm:gap-4">
+            <div>
+              <span className="text-muted-foreground">Previous</span>
+              <p className="wrap-break-word whitespace-pre-line">
+                {change.previous ?? "None"}
+              </p>
+            </div>
+
+            <div>
+              <span className="text-muted-foreground">New</span>
+              <p className="wrap-break-word whitespace-pre-line">
+                {change.current ?? "None"}
+              </p>
+            </div>
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

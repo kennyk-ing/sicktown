@@ -26,6 +26,7 @@ import { Route as AppPlayersPlayerIdEditRouteImport } from './routes/_app/player
 import { Route as AppRulesetsRulesetIdIndexRouteImport } from './routes/_app/rulesets/$rulesetId/index'
 import { Route as AppRulesetsRulesetIdEditRouteImport } from './routes/_app/rulesets/$rulesetId/edit'
 import { Route as AppTournamentsTournamentIdIndexRouteImport } from './routes/_app/tournaments/$tournamentId/index'
+import { Route as AppTournamentsTournamentIdEditRouteImport } from './routes/_app/tournaments/$tournamentId/edit'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -114,6 +115,12 @@ const AppTournamentsTournamentIdIndexRoute =
     path: '/tournaments/$tournamentId/',
     getParentRoute: () => AppRouteRoute,
   } as any)
+const AppTournamentsTournamentIdEditRoute =
+  AppTournamentsTournamentIdEditRouteImport.update({
+    id: '/tournaments/$tournamentId/edit',
+    path: '/tournaments/$tournamentId/edit',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -129,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/tournaments/': typeof AppTournamentsIndexRoute
   '/players/$playerId/edit': typeof AppPlayersPlayerIdEditRoute
   '/rulesets/$rulesetId/edit': typeof AppRulesetsRulesetIdEditRoute
+  '/tournaments/$tournamentId/edit': typeof AppTournamentsTournamentIdEditRoute
   '/players/$playerId/': typeof AppPlayersPlayerIdIndexRoute
   '/rulesets/$rulesetId/': typeof AppRulesetsRulesetIdIndexRoute
   '/tournaments/$tournamentId/': typeof AppTournamentsTournamentIdIndexRoute
@@ -146,6 +154,7 @@ export interface FileRoutesByTo {
   '/tournaments': typeof AppTournamentsIndexRoute
   '/players/$playerId/edit': typeof AppPlayersPlayerIdEditRoute
   '/rulesets/$rulesetId/edit': typeof AppRulesetsRulesetIdEditRoute
+  '/tournaments/$tournamentId/edit': typeof AppTournamentsTournamentIdEditRoute
   '/players/$playerId': typeof AppPlayersPlayerIdIndexRoute
   '/rulesets/$rulesetId': typeof AppRulesetsRulesetIdIndexRoute
   '/tournaments/$tournamentId': typeof AppTournamentsTournamentIdIndexRoute
@@ -166,6 +175,7 @@ export interface FileRoutesById {
   '/_app/tournaments/': typeof AppTournamentsIndexRoute
   '/_app/players/$playerId/edit': typeof AppPlayersPlayerIdEditRoute
   '/_app/rulesets/$rulesetId/edit': typeof AppRulesetsRulesetIdEditRoute
+  '/_app/tournaments/$tournamentId/edit': typeof AppTournamentsTournamentIdEditRoute
   '/_app/players/$playerId/': typeof AppPlayersPlayerIdIndexRoute
   '/_app/rulesets/$rulesetId/': typeof AppRulesetsRulesetIdIndexRoute
   '/_app/tournaments/$tournamentId/': typeof AppTournamentsTournamentIdIndexRoute
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
     | '/tournaments/'
     | '/players/$playerId/edit'
     | '/rulesets/$rulesetId/edit'
+    | '/tournaments/$tournamentId/edit'
     | '/players/$playerId/'
     | '/rulesets/$rulesetId/'
     | '/tournaments/$tournamentId/'
@@ -203,6 +214,7 @@ export interface FileRouteTypes {
     | '/tournaments'
     | '/players/$playerId/edit'
     | '/rulesets/$rulesetId/edit'
+    | '/tournaments/$tournamentId/edit'
     | '/players/$playerId'
     | '/rulesets/$rulesetId'
     | '/tournaments/$tournamentId'
@@ -222,6 +234,7 @@ export interface FileRouteTypes {
     | '/_app/tournaments/'
     | '/_app/players/$playerId/edit'
     | '/_app/rulesets/$rulesetId/edit'
+    | '/_app/tournaments/$tournamentId/edit'
     | '/_app/players/$playerId/'
     | '/_app/rulesets/$rulesetId/'
     | '/_app/tournaments/$tournamentId/'
@@ -355,6 +368,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTournamentsTournamentIdIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/tournaments/$tournamentId/edit': {
+      id: '/_app/tournaments/$tournamentId/edit'
+      path: '/tournaments/$tournamentId/edit'
+      fullPath: '/tournaments/$tournamentId/edit'
+      preLoaderRoute: typeof AppTournamentsTournamentIdEditRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
   }
 }
 
@@ -383,6 +403,7 @@ interface AppRouteRouteChildren {
   AppPlayersIndexRoute: typeof AppPlayersIndexRoute
   AppTournamentsIndexRoute: typeof AppTournamentsIndexRoute
   AppPlayersPlayerIdEditRoute: typeof AppPlayersPlayerIdEditRoute
+  AppTournamentsTournamentIdEditRoute: typeof AppTournamentsTournamentIdEditRoute
   AppPlayersPlayerIdIndexRoute: typeof AppPlayersPlayerIdIndexRoute
   AppTournamentsTournamentIdIndexRoute: typeof AppTournamentsTournamentIdIndexRoute
 }
@@ -395,6 +416,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppPlayersIndexRoute: AppPlayersIndexRoute,
   AppTournamentsIndexRoute: AppTournamentsIndexRoute,
   AppPlayersPlayerIdEditRoute: AppPlayersPlayerIdEditRoute,
+  AppTournamentsTournamentIdEditRoute: AppTournamentsTournamentIdEditRoute,
   AppPlayersPlayerIdIndexRoute: AppPlayersPlayerIdIndexRoute,
   AppTournamentsTournamentIdIndexRoute: AppTournamentsTournamentIdIndexRoute,
 }

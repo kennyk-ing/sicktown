@@ -27,11 +27,31 @@ export function toTournamentFormValues(
 
 export function createTournamentFormSchema(
   originalSchedule: Date | null = null,
+  published = false,
 ) {
   const original = toScheduleFields(originalSchedule);
 
   return (
     formFields
+      .superRefine((values, ctx) => {
+        if (!published) return;
+
+        const required = {
+          date: "Enter a tournament date",
+          time: "Enter a start time",
+          rulesetId: "Select a ruleset",
+        } as const;
+
+        for (const field of ["date", "time", "rulesetId"] as const) {
+          if (!values[field]) {
+            ctx.addIssue({
+              code: "custom",
+              path: [field],
+              message: required[field],
+            });
+          }
+        }
+      })
       .transform<z.input<typeof createTournamentSchema>>(
         ({ date, time, rulesetId, ...values }, ctx) => {
           let scheduledAt: Date | null = null;
