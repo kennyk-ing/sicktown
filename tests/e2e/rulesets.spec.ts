@@ -1621,7 +1621,10 @@ test("opens and cancels deletion using the keyboard", async ({
 
   await actions.press("Enter");
 
-  await expect(page.getByRole("menu")).toBeVisible();
+  // Wait for keyboard focus to enter the menu before pressing End.
+  await expect(
+    page.getByRole("menuitem", { name: "Edit ruleset" }),
+  ).toBeFocused();
 
   await page.keyboard.press("End");
 
