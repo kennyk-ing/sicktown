@@ -1,6 +1,8 @@
-import { and, eq } from "drizzle-orm";
-import type { db, Transaction } from "#/db/index.server";
+import { asc, eq } from "drizzle-orm";
+import { user } from "#/db/auth-schema";
+import type { Transaction } from "#/db/index.server";
 import { type TournamentHistoryAction, tournamentHistory } from "#/db/schema";
+import { compareTournamentSnapshots } from "./history";
 import { type TournamentSnapshot, tournamentSnapshotSchema } from "./snapshots";
 
 type TournamentHistoryInput = {
@@ -20,25 +22,57 @@ export async function recordTournamentHistory(
   await tx.insert(tournamentHistory).values(entry);
 }
 
-// Cancelled tournaments retain the configuration players saw when
-// they were cancelled, even if the assigned ruleset is later edited.
-export async function findCancellationSnapshot(
-  client: Pick<typeof db, "select">,
+export async function readTournamentHistory(
+  tx: Transaction,
   tournamentId: string,
-): Promise<TournamentSnapshot | null> {
-  const [entry] = await client
-    .select({ snapshot: tournamentHistory.snapshot })
+) {
+  // Retrieve only the actor's display name. Account details aren't
+  // needed for player-visible tournament history.
+  const entries = await tx
+    .select({
+      id: tournamentHistory.id,
+      action: tournamentHistory.action,
+      actorName: user.name,
+      createdAt: tournamentHistory.createdAt,
+      reason: tournamentHistory.reason,
+      snapshot: tournamentHistory.snapshot,
+    })
     .from(tournamentHistory)
-    .where(
-      and(
-        eq(tournamentHistory.tournamentId, tournamentId),
-        eq(tournamentHistory.action, "cancelled"),
-      ),
-    )
-    .limit(1);
+    .innerJoin(user, eq(tournamentHistory.actorId, user.id))
+    .where(eq(tournamentHistory.tournamentId, tournamentId))
+    .orderBy(asc(tournamentHistory.createdAt), asc(tournamentHistory.id));
 
-  if (!entry) return null;
+  // Validate stored JSON before using it to compare configurations.
+  const snapshots = entries.map((entry) =>
+    tournamentSnapshotSchema.parse(entry.snapshot),
+  );
 
-  // JSONB values must be validated before treating them as snapshots.
-  return tournamentSnapshotSchema.parse(entry.snapshot);
+  const history = entries.map((entry, index) => {
+    // Initial publication establishes the baseline. Each subsequent
+    // entry describes changes since the preceding public configuration.
+    const changes =
+      index === 0
+        ? []
+        : compareTournamentSnapshots(snapshots[index - 1], snapshots[index]);
+
+    return {
+      id: entry.id,
+      action: entry.action,
+      actorName: entry.actorName,
+      createdAt: entry.createdAt,
+      reason: entry.reason,
+      changes,
+    };
+  });
+
+  // Cancellation is final, so its snapshot is the last configuration
+  // players saw before the tournament was cancelled.
+  const cancellationSnapshot =
+    entries.at(-1)?.action === "cancelled" ? (snapshots.at(-1) ?? null) : null;
+
+  return {
+    // Compare chronologically, then present the newest entries first.
+    history: history.reverse(),
+    cancellationSnapshot,
+  };
 }

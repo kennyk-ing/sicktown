@@ -5,7 +5,10 @@ import type { Role } from "#/auth/roles";
 import { db, type Transaction } from "#/db/index.server";
 import { rulesets, tournaments } from "#/db/schema";
 import { readRuleset } from "#/features/rulesets/service.server";
-import { recordTournamentHistory } from "./history.server";
+import {
+  readTournamentHistory,
+  recordTournamentHistory,
+} from "./history.server";
 import { canEditTournament, isStandaloneRulesetEligible } from "./lifecycle";
 import { getSchedulingWarnings } from "./scheduling";
 import {
@@ -13,7 +16,7 @@ import {
   publicationRequirementsSchema,
   type UpdateTournamentInput,
 } from "./schemas";
-import { createTournamentSnapshot } from "./snapshots";
+import { createTournamentSnapshot, toStandaloneRuleset } from "./snapshots";
 
 function visibilityFilter(role: Role) {
   // Drizzle omits undefined conditions, allowing administrators
@@ -38,14 +41,96 @@ export const listTournaments = (role: Role) =>
     .where(visibilityFilter(role))
     .orderBy(asc(tournaments.scheduledAt), asc(tournaments.id));
 
-export const findTournamentById = async (tournamentId: string, role: Role) => {
-  const [tournament] = await db
+export const findTournamentById = (tournamentId: string, role: Role) =>
+  readTournament(db, tournamentId, role);
+
+// Accept either the database client or a transaction so every tournament
+// lookup applies the same visibility restrictions.
+async function readTournament(
+  client: Pick<typeof db, "select">,
+  tournamentId: string,
+  role: Role,
+) {
+  const [tournament] = await client
     .select()
     .from(tournaments)
     .where(and(eq(tournaments.id, tournamentId), visibilityFilter(role)));
 
   return tournament ?? null;
-};
+}
+
+export async function findTournamentDetails(tournamentId: string, role: Role) {
+  return db.transaction(
+    async (tx) => {
+      // Check visibility before retrieving configuration or history.
+      // An inaccessible draft behaves like a nonexistent tournament.
+      const tournament = await readTournament(tx, tournamentId, role);
+
+      if (!tournament) return null;
+
+      const { history, cancellationSnapshot } = await readTournamentHistory(
+        tx,
+        tournamentId,
+      );
+
+      const { id, name, description, status, scheduledAt, version } =
+        tournament;
+
+      if (status === "cancelled") {
+        // Never substitute the current ruleset for a cancelled
+        // tournament's historical configuration.
+        if (!cancellationSnapshot) {
+          throw new Error(
+            "Cancelled tournament is missing its cancellation snapshot",
+          );
+        }
+
+        return {
+          id,
+          name: cancellationSnapshot.name,
+          description: cancellationSnapshot.description,
+          status,
+          scheduledAt: new Date(cancellationSnapshot.scheduledAt),
+          version,
+          ruleset: cancellationSnapshot.ruleset,
+          history,
+        };
+      }
+
+      const ruleset = tournament.rulesetId
+        ? await readRuleset(tx, tournament.rulesetId)
+        : null;
+
+      // Only drafts may exist without a complete configuration.
+      if (status !== "draft" && !ruleset) {
+        throw new Error("Published tournament is missing its ruleset");
+      }
+
+      return {
+        id,
+        name,
+        description,
+        status,
+        scheduledAt,
+        version,
+        ruleset: ruleset ? toStandaloneRuleset(ruleset) : null,
+        history,
+      };
+    },
+    {
+      // Read the tournament, configuration and history from the same
+      // database snapshot, even if an edit occurs between queries.
+      isolationLevel: "repeatable read",
+      accessMode: "read only",
+    },
+  );
+}
+
+// Exclude null from the detail type because the route will handle
+// missing and inaccessible tournaments before rendering the page.
+export type TournamentDetails = NonNullable<
+  Awaited<ReturnType<typeof findTournamentDetails>>
+>;
 
 export async function readEligibleRuleset(
   tx: Transaction,

@@ -4,10 +4,14 @@ import { assert, beforeEach, describe, expect, it } from "vitest";
 import { user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
 import { payoutTiers, rulesets, tournamentHistory } from "#/db/schema";
-import { findCancellationSnapshot } from "./history.server";
 import { deleteTournament, transitionTournament } from "./lifecycle.server";
 import type { TournamentActionInput } from "./schemas";
-import { createTournament, findTournamentById } from "./service.server";
+import {
+  createTournament,
+  findTournamentById,
+  findTournamentDetails,
+  updateTournament,
+} from "./service.server";
 
 const actorId = "test-admin";
 const scheduledAt = new Date("2099-01-17T02:00:00Z");
@@ -397,12 +401,26 @@ describe("cancellation", () => {
 
     await db
       .update(rulesets)
-      .set({ buyInAmount: 75 })
+      .set({
+        buyInAmount: 75,
+        playerCapacity: 40,
+        retiredAt: new Date(),
+      })
       .where(eq(rulesets.id, cancelled.rulesetId));
 
-    const snapshot = await findCancellationSnapshot(db, cancelled.id);
+    const details = await findTournamentDetails(cancelled.id, "user");
 
-    expect(snapshot?.ruleset.buyIn.amount).toBe(50);
+    expect(details).toMatchObject({
+      status: "cancelled",
+      ruleset: {
+        buyIn: {
+          amount: 50,
+        },
+        playerLimits: {
+          cap: 28,
+        },
+      },
+    });
   });
 
   it("allows cancellation of a postponed tournament", async () => {
@@ -594,5 +612,292 @@ describe("tournament deletion", () => {
         version: 1,
       }),
     ).toEqual({ status: "not-found" });
+  });
+});
+
+describe("tournament details", () => {
+  it("returns null for a nonexistent tournament", async () => {
+    expect(await findTournamentDetails(randomUUID(), "admin")).toBeNull();
+  });
+
+  it.each([
+    "user",
+    "scorekeeper",
+    "tournamentDirector",
+  ] as const)("prevents %s from retrieving private tournament details", async (role) => {
+    const draft = await createDraft();
+
+    expect(await findTournamentDetails(draft.id, role)).toBeNull();
+  });
+
+  it("allows administrators to view an incomplete draft", async () => {
+    const draft = await createTournament({
+      name: null,
+      description: null,
+      scheduledAt: null,
+      rulesetId: null,
+    });
+
+    assert(draft.status === "created");
+
+    const details = await findTournamentDetails(draft.id, "admin");
+
+    expect(details).toMatchObject({
+      id: draft.id,
+      name: null,
+      description: null,
+      status: "draft",
+      scheduledAt: null,
+      ruleset: null,
+      history: [],
+    });
+  });
+
+  it("loads an assigned configuration for a private draft", async () => {
+    const draft = await createDraft();
+
+    const details = await findTournamentDetails(draft.id, "admin");
+
+    expect(details).toMatchObject({
+      status: "draft",
+      ruleset: {
+        playerLimits: {
+          min: 8,
+          cap: 28,
+          waitlist: 4,
+        },
+        buyIn: {
+          amount: 50,
+          chips: 10000,
+        },
+      },
+      history: [],
+    });
+  });
+
+  it("returns the effective standalone configuration", async () => {
+    const published = await createPublishedTournament();
+
+    const details = await findTournamentDetails(published.id, "user");
+
+    assert(details?.ruleset);
+
+    expect(details.ruleset.buyIn).toStrictEqual({
+      amount: 50,
+      chips: 10000,
+    });
+
+    expect(details.ruleset.payoutTiers).toStrictEqual([
+      {
+        minPlayers: 8,
+        basisPoints: [6000, 4000],
+      },
+    ]);
+
+    expect(details.ruleset).not.toHaveProperty("lockedAt");
+    expect(details.ruleset).not.toHaveProperty("retiredAt");
+    expect(details.ruleset).not.toHaveProperty("version");
+    expect(details.ruleset).not.toHaveProperty("id");
+  });
+
+  it("returns publication history without internal account information", async () => {
+    const published = await createPublishedTournament();
+
+    const details = await findTournamentDetails(published.id, "user");
+
+    assert(details);
+
+    expect(details.history).toHaveLength(1);
+
+    expect(details.history[0]).toStrictEqual({
+      id: expect.any(String),
+      action: "published",
+      actorName: "Test Administrator",
+      createdAt: expect.any(Date),
+      reason: null,
+      changes: [],
+    });
+  });
+
+  it("shows published edits newest first with individual changes", async () => {
+    const published = await createPublishedTournament();
+
+    const result = await updateTournament(
+      {
+        id: published.id,
+        version: published.version,
+        name: "Spring Tournament",
+        description: "Bring snacks.",
+        scheduledAt,
+        rulesetId: published.rulesetId,
+        reason: "Updated event details",
+      },
+      actorId,
+    );
+
+    assert(result.status === "updated");
+
+    const details = await findTournamentDetails(published.id, "user");
+
+    assert(details);
+
+    expect(details.name).toBe("Spring Tournament");
+    expect(details.description).toBe("Bring snacks.");
+
+    expect(details.history.map((entry) => entry.action)).toEqual([
+      "updated",
+      "published",
+    ]);
+
+    expect(details.history[0]).toMatchObject({
+      actorName: "Test Administrator",
+      reason: "Updated event details",
+      changes: [
+        {
+          label: "Tournament name",
+          previous: "Winter Tournament",
+          current: "Spring Tournament",
+        },
+        {
+          label: "Tournament description",
+          previous: null,
+          current: "Bring snacks.",
+        },
+      ],
+    });
+
+    expect(details.history[1].changes).toEqual([]);
+  });
+
+  it("compares each edit against the preceding configuration", async () => {
+    const published = await createPublishedTournament();
+
+    const input = {
+      id: published.id,
+      version: published.version,
+      name: "Second Name",
+      description: null,
+      scheduledAt,
+      rulesetId: published.rulesetId,
+      reason: null,
+    };
+
+    const first = await updateTournament(input, actorId);
+
+    assert(first.status === "updated");
+
+    const second = await updateTournament(
+      {
+        ...input,
+        version: first.version,
+        name: "Third Name",
+      },
+      actorId,
+    );
+
+    assert(second.status === "updated");
+
+    const details = await findTournamentDetails(published.id, "user");
+
+    assert(details);
+
+    expect(details.history[0].changes).toEqual([
+      {
+        label: "Tournament name",
+        previous: "Second Name",
+        current: "Third Name",
+      },
+    ]);
+
+    expect(details.history[1].changes).toEqual([
+      {
+        label: "Tournament name",
+        previous: "Winter Tournament",
+        current: "Second Name",
+      },
+    ]);
+  });
+
+  it("shows postponement without inventing configuration changes", async () => {
+    const published = await createPublishedTournament();
+
+    await transition({
+      id: published.id,
+      version: published.version,
+      action: "postpone",
+      reason: "Snowstorm",
+    });
+
+    const details = await findTournamentDetails(published.id, "user");
+
+    assert(details);
+
+    expect(details.status).toBe("postponed");
+    expect(details.scheduledAt).toEqual(scheduledAt);
+
+    expect(details.history[0]).toMatchObject({
+      action: "postponed",
+      reason: "Snowstorm",
+      changes: [],
+    });
+  });
+
+  it("shows the schedule change when a tournament is rescheduled", async () => {
+    const published = await createPublishedTournament();
+
+    const postponed = await transition({
+      id: published.id,
+      version: published.version,
+      action: "postpone",
+      reason: null,
+    });
+
+    await transition({
+      ...postponed,
+      action: "reschedule",
+      scheduledAt: replacementDate,
+      reason: "New date confirmed",
+    });
+
+    const details = await findTournamentDetails(published.id, "user");
+
+    assert(details);
+
+    expect(details.scheduledAt).toEqual(replacementDate);
+
+    expect(details.history.map((entry) => entry.action)).toEqual([
+      "rescheduled",
+      "postponed",
+      "published",
+    ]);
+
+    expect(details.history[0].changes).toHaveLength(1);
+    expect(details.history[0].changes[0].label).toBe("Scheduled time");
+  });
+
+  it("keeps unrelated tournament history separate", async () => {
+    const first = await createCancelledTournament();
+    const second = await createPublishedTournament();
+
+    const details = await findTournamentDetails(second.id, "user");
+
+    assert(details);
+
+    expect(details.id).not.toBe(first.id);
+    expect(details.history).toHaveLength(1);
+    expect(details.history[0].action).toBe("published");
+  });
+
+  it("rejects missing cancellation history instead of displaying current rules", async () => {
+    const cancelled = await createCancelledTournament();
+
+    // Simulate inconsistent data that bypassed the lifecycle service.
+    await db
+      .delete(tournamentHistory)
+      .where(eq(tournamentHistory.tournamentId, cancelled.id));
+
+    await expect(findTournamentDetails(cancelled.id, "user")).rejects.toThrow(
+      "Cancelled tournament is missing its cancellation snapshot",
+    );
   });
 });
