@@ -10,6 +10,7 @@ const statements = {
   player: ["create", "update"],
   account: ["view"],
   ruleset: ["manage"],
+  tournament: ["manage", "postpone"],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -23,6 +24,7 @@ const scorekeeper = ac.newRole({
 const tournamentDirector = ac.newRole({
   ...scorekeeper.statements,
   player: ["create"],
+  tournament: ["postpone"],
 });
 
 const admin = ac.newRole({
@@ -32,6 +34,7 @@ const admin = ac.newRole({
   user: ["ban", "set-role"],
   session: ["revoke"],
   ruleset: ["manage"],
+  tournament: [...tournamentDirector.statements.tournament, "manage"],
 });
 
 export const roles = {

@@ -4,11 +4,51 @@ import { roleSchema } from "./roles";
 
 describe("role permissions", () => {
   it.each([
-    ["user", false, false, false, false],
-    ["scorekeeper", false, false, false, false],
-    ["tournamentDirector", true, false, false, false],
-    ["admin", true, true, true, true],
-  ] as const)("checks permissions for %s", (role, createPlayer, updatePlayer, manageAccounts, manageRulesets) => {
+    {
+      role: "user",
+      createPlayer: false,
+      updatePlayer: false,
+      manageAccounts: false,
+      manageRulesets: false,
+      manageTournaments: false,
+      postponeTournaments: false,
+    },
+    {
+      role: "scorekeeper",
+      createPlayer: false,
+      updatePlayer: false,
+      manageAccounts: false,
+      manageRulesets: false,
+      manageTournaments: false,
+      postponeTournaments: false,
+    },
+    {
+      role: "tournamentDirector",
+      createPlayer: true,
+      updatePlayer: false,
+      manageAccounts: false,
+      manageRulesets: false,
+      manageTournaments: false,
+      postponeTournaments: true,
+    },
+    {
+      role: "admin",
+      createPlayer: true,
+      updatePlayer: true,
+      manageAccounts: true,
+      manageRulesets: true,
+      manageTournaments: true,
+      postponeTournaments: true,
+    },
+  ] as const)("checks permissions for $role", ({
+    role,
+    createPlayer,
+    updatePlayer,
+    manageAccounts,
+    manageRulesets,
+    manageTournaments,
+    postponeTournaments,
+  }) => {
     expect(hasPermission(role, { player: ["create"] })).toBe(createPlayer);
     expect(hasPermission(role, { player: ["update"] })).toBe(updatePlayer);
     expect(hasPermission(role, { account: ["view"] })).toBe(manageAccounts);
@@ -16,6 +56,12 @@ describe("role permissions", () => {
     expect(hasPermission(role, { user: ["set-role"] })).toBe(manageAccounts);
     expect(hasPermission(role, { session: ["revoke"] })).toBe(manageAccounts);
     expect(hasPermission(role, { ruleset: ["manage"] })).toBe(manageRulesets);
+    expect(hasPermission(role, { tournament: ["manage"] })).toBe(
+      manageTournaments,
+    );
+    expect(hasPermission(role, { tournament: ["postpone"] })).toBe(
+      postponeTournaments,
+    );
   });
 });
 
