@@ -4,7 +4,10 @@ import { hasPermission } from "#/auth/permissions";
 import type { Role } from "#/auth/roles";
 import { db, type Transaction } from "#/db/index.server";
 import { rulesets, tournamentHistory, tournaments } from "#/db/schema";
-import { readRuleset } from "#/features/rulesets/service.server";
+import {
+  listActiveRulesets,
+  readRuleset,
+} from "#/features/rulesets/service.server";
 import {
   readTournamentHistory,
   recordTournamentHistory,
@@ -371,3 +374,14 @@ export const updateTournament = async (
     return { status: "updated", id, version: updated.version } as const;
   });
 };
+
+export async function listEligibleRulesets() {
+  const activeRulesets = await listActiveRulesets();
+
+  // Use the same eligibility rules enforced when saving a tournament.
+  // Locked rulesets remain available for assignment.
+  return activeRulesets.filter(isStandaloneRulesetEligible).map((ruleset) => ({
+    id: ruleset.id,
+    ruleset: toStandaloneRuleset(ruleset),
+  }));
+}

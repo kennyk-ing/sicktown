@@ -82,3 +82,7 @@ export const deleteTournament = createServerFn({ method: "POST" })
   .middleware([requirePermission({ tournament: ["manage"] })])
   .validator(deleteTournamentSchema)
   .handler(({ data }) => lifecycleService.deleteTournament(data));
+
+export const listEligibleRulesets = createServerFn()
+  .middleware([requirePermission({ tournament: ["manage"] })])
+  .handler(() => tournamentService.listEligibleRulesets());

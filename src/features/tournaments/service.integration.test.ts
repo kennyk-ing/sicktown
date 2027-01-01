@@ -4,7 +4,9 @@ import { assert, describe, expect, it } from "vitest";
 import { user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
 import {
+  addOnOptions,
   payoutTiers,
+  rebuyOptions,
   rulesets,
   tournamentHistory,
   tournaments,
@@ -14,6 +16,7 @@ import type { CreateTournamentInput } from "./schemas";
 import {
   createTournament,
   findTournamentById,
+  listEligibleRulesets,
   listTournaments,
   updateTournament,
 } from "./service.server";
@@ -872,5 +875,214 @@ describe("published tournament editing", () => {
     });
 
     expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+});
+
+describe("listEligibleRulesets", () => {
+  it("returns an empty list when no rulesets exist", async () => {
+    expect(await listEligibleRulesets()).toEqual([]);
+  });
+
+  it("includes active unlocked rulesets", async () => {
+    const ruleset = await createRuleset();
+
+    const result = await listEligibleRulesets();
+
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe(ruleset.id);
+  });
+
+  it("includes active locked rulesets", async () => {
+    const ruleset = await createRuleset({ locked: true });
+
+    const result = await listEligibleRulesets();
+
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe(ruleset.id);
+  });
+
+  it("excludes retired rulesets regardless of lock status", async () => {
+    await createRuleset({ retired: true });
+    await createRuleset({ retired: true, locked: true });
+
+    expect(await listEligibleRulesets()).toEqual([]);
+  });
+
+  it("excludes paid rulesets without standalone payouts", async () => {
+    await createRuleset({ satellite: true });
+
+    expect(await listEligibleRulesets()).toEqual([]);
+  });
+
+  it("includes free tournaments without payout tiers", async () => {
+    const ruleset = await createRuleset({ satellite: true });
+
+    await db
+      .update(rulesets)
+      .set({
+        buyInAmount: 0,
+        buyInVipContribution: 0,
+      })
+      .where(eq(rulesets.id, ruleset.id));
+
+    const result = await listEligibleRulesets();
+
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe(ruleset.id);
+    expect(result[0].ruleset.buyIn.amount).toBe(0);
+    expect(result[0].ruleset.payoutTiers).toEqual([]);
+  });
+
+  it("excludes free entry with paid rebuys and no payout tiers", async () => {
+    const ruleset = await createRuleset({ satellite: true });
+
+    await db
+      .update(rulesets)
+      .set({
+        buyInAmount: 0,
+        buyInVipContribution: 0,
+        rebuyLimit: 1,
+      })
+      .where(eq(rulesets.id, ruleset.id));
+
+    await db.insert(rebuyOptions).values({
+      rulesetId: ruleset.id,
+      name: "Standard",
+      amount: 25,
+      vipContribution: 25,
+      chips: 10000,
+      countsTowardTournamentLimit: true,
+      countsTowardSeasonLimit: true,
+    });
+
+    expect(await listEligibleRulesets()).toEqual([]);
+  });
+
+  it("excludes free entry with paid add-ons and no payout tiers", async () => {
+    const ruleset = await createRuleset({ satellite: true });
+
+    await db
+      .update(rulesets)
+      .set({
+        buyInAmount: 0,
+        buyInVipContribution: 0,
+      })
+      .where(eq(rulesets.id, ruleset.id));
+
+    await db.insert(addOnOptions).values({
+      rulesetId: ruleset.id,
+      name: "Extra chips",
+      amount: 20,
+      vipContribution: 20,
+      chips: 5000,
+    });
+
+    expect(await listEligibleRulesets()).toEqual([]);
+  });
+
+  it("orders eligible rulesets alphabetically regardless of capitalization", async () => {
+    const first = await createRuleset();
+    const second = await createRuleset();
+    const third = await createRuleset();
+
+    await db
+      .update(rulesets)
+      .set({ name: "Zebra" })
+      .where(eq(rulesets.id, first.id));
+
+    await db
+      .update(rulesets)
+      .set({ name: "alpha" })
+      .where(eq(rulesets.id, second.id));
+
+    await db
+      .update(rulesets)
+      .set({ name: "Bravo" })
+      .where(eq(rulesets.id, third.id));
+
+    const result = await listEligibleRulesets();
+
+    expect(result.map(({ ruleset }) => ruleset.name)).toEqual([
+      "alpha",
+      "Bravo",
+      "Zebra",
+    ]);
+  });
+
+  it("returns the effective standalone configuration for previews", async () => {
+    const ruleset = await createRuleset();
+
+    await db
+      .update(rulesets)
+      .set({ rebuyLimit: 1 })
+      .where(eq(rulesets.id, ruleset.id));
+
+    await db.insert(rebuyOptions).values({
+      rulesetId: ruleset.id,
+      name: "Standard",
+      amount: 40,
+      vipContribution: 10,
+      chips: 10000,
+      countsTowardTournamentLimit: true,
+      countsTowardSeasonLimit: true,
+    });
+
+    await db.insert(addOnOptions).values({
+      rulesetId: ruleset.id,
+      name: "Extra chips",
+      amount: 20,
+      vipContribution: 5,
+      chips: 5000,
+    });
+
+    const result = await listEligibleRulesets();
+
+    expect(result).toEqual([
+      {
+        id: ruleset.id,
+        ruleset: {
+          name: ruleset.name,
+          description: null,
+          playerLimits: {
+            min: 8,
+            cap: 20,
+            waitlist: 0,
+          },
+          buyIn: {
+            amount: 50,
+            chips: 10000,
+          },
+          rebuys: {
+            limit: 1,
+            options: [
+              {
+                name: "Standard",
+                description: null,
+                amount: 40,
+                chips: 10000,
+                countsToward: {
+                  tournament: true,
+                },
+              },
+            ],
+          },
+          addOns: [
+            {
+              name: "Extra chips",
+              description: null,
+              amount: 20,
+              chips: 5000,
+            },
+          ],
+          bonuses: [],
+          payoutTiers: [
+            {
+              minPlayers: 8,
+              basisPoints: [6000, 4000],
+            },
+          ],
+        },
+      },
+    ]);
   });
 });

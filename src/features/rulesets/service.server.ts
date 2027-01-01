@@ -1,5 +1,13 @@
 import { isDeepStrictEqual } from "node:util";
-import { and, asc, DrizzleQueryError, eq, inArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  DrizzleQueryError,
+  eq,
+  inArray,
+  type SQLWrapper,
+  sql,
+} from "drizzle-orm";
 import { DatabaseError } from "pg";
 import { db, type Transaction } from "#/db/index.server";
 import {
@@ -58,29 +66,50 @@ export const listRulesets = async () => {
 export const findRulesetById = (rulesetId: string) =>
   readRuleset(db, rulesetId);
 
+// Ruleset names and option names are sorted without regard to capitalization.
+function orderByName(table: { name: SQLWrapper }) {
+  return asc(sql`lower(${table.name})`);
+}
+
+// Keep the same option and payout ordering wherever we load a complete
+// ruleset, including tournament previews and historical snapshots.
+const rulesetRelations = {
+  rebuyOptions: {
+    orderBy: orderByName,
+  },
+  addOnOptions: {
+    orderBy: orderByName,
+  },
+  bonusOptions: {
+    orderBy: orderByName,
+  },
+  payoutTiers: {
+    orderBy: { minimumPlayers: "asc" },
+  },
+} as const;
+
 export async function readRuleset(
   client: Pick<typeof db, "query">,
   rulesetId: string,
 ): Promise<Ruleset | null> {
   const record = await client.query.rulesets.findFirst({
     where: { id: rulesetId },
-    with: {
-      rebuyOptions: {
-        orderBy: (t) => asc(sql`lower(${t.name})`),
-      },
-      addOnOptions: {
-        orderBy: (t) => asc(sql`lower(${t.name})`),
-      },
-      bonusOptions: {
-        orderBy: (t) => asc(sql`lower(${t.name})`),
-      },
-      payoutTiers: {
-        orderBy: { minimumPlayers: "asc" },
-      },
-    },
+    with: rulesetRelations,
   });
 
   return record ? toRuleset(record) : null;
+}
+
+export async function listActiveRulesets(): Promise<Ruleset[]> {
+  const records = await db.query.rulesets.findMany({
+    where: {
+      retiredAt: { isNull: true },
+    },
+    orderBy: orderByName,
+    with: rulesetRelations,
+  });
+
+  return records.map(toRuleset);
 }
 
 type Collections = Pick<
