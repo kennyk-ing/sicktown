@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { assert, describe, expect, it } from "vitest";
+import { user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
 import {
   payoutTiers,
@@ -13,7 +14,7 @@ import {
   createTournament,
   findTournamentById,
   listTournaments,
-  updateTournamentDraft,
+  updateTournament,
 } from "./service.server";
 
 const emptyDraft: CreateTournamentInput = {
@@ -24,6 +25,17 @@ const emptyDraft: CreateTournamentInput = {
 };
 
 const scheduledAt = new Date("2027-01-17T02:00:00Z");
+
+const actorId = "test-admin";
+
+async function createActor() {
+  await db.insert(user).values({
+    id: actorId,
+    name: "Test Administrator",
+    email: "admin@example.com",
+    role: "admin",
+  });
+}
 
 async function createRuleset(
   options: { retired?: boolean; locked?: boolean; satellite?: boolean } = {},
@@ -272,7 +284,7 @@ describe("createTournament", () => {
   });
 });
 
-describe("updateTournamentDraft", () => {
+describe("updateTournament", () => {
   it("updates editable fields and increments the version", async () => {
     const draft = await createDraft();
     const ruleset = await createRuleset();
@@ -284,12 +296,15 @@ describe("updateTournamentDraft", () => {
       rulesetId: ruleset.id,
     };
 
-    const result = await updateTournamentDraft({
-      id: draft.id,
-      version: draft.version,
-      ...changes,
-      reason: null,
-    });
+    const result = await updateTournament(
+      {
+        id: draft.id,
+        version: draft.version,
+        ...changes,
+        reason: null,
+      },
+      actorId,
+    );
 
     expect(result).toEqual({
       status: "updated",
@@ -304,7 +319,7 @@ describe("updateTournamentDraft", () => {
     });
   });
 
-  it("allows removing an assigned ruleset and schedule", async () => {
+  it("allows removing a draft's ruleset and schedule", async () => {
     const ruleset = await createRuleset();
 
     const draft = await createDraft({
@@ -313,12 +328,15 @@ describe("updateTournamentDraft", () => {
       rulesetId: ruleset.id,
     });
 
-    const result = await updateTournamentDraft({
-      ...emptyDraft,
-      id: draft.id,
-      version: draft.version,
-      reason: null,
-    });
+    const result = await updateTournament(
+      {
+        ...emptyDraft,
+        id: draft.id,
+        version: draft.version,
+        reason: null,
+      },
+      actorId,
+    );
 
     expect(result.status).toBe("updated");
 
@@ -334,13 +352,16 @@ describe("updateTournamentDraft", () => {
       scheduledAt,
     });
 
-    const result = await updateTournamentDraft({
-      ...emptyDraft,
-      id: draft.id,
-      version: draft.version,
-      scheduledAt: new Date(scheduledAt),
-      reason: null,
-    });
+    const result = await updateTournament(
+      {
+        ...emptyDraft,
+        id: draft.id,
+        version: draft.version,
+        scheduledAt: new Date(scheduledAt),
+        reason: null,
+      },
+      actorId,
+    );
 
     expect(result).toEqual({
       status: "unchanged",
@@ -350,61 +371,37 @@ describe("updateTournamentDraft", () => {
   });
 
   it("reports a nonexistent tournament", async () => {
-    const result = await updateTournamentDraft({
-      ...emptyDraft,
-      id: randomUUID(),
-      version: 1,
-      reason: null,
-    });
+    const result = await updateTournament(
+      {
+        ...emptyDraft,
+        id: randomUUID(),
+        version: 1,
+        reason: null,
+      },
+      actorId,
+    );
 
     expect(result).toEqual({ status: "not-found" });
   });
 
-  it("rejects assignment of a retired ruleset without changing the draft", async () => {
+  it("rejects retired rulesets without changing the draft", async () => {
     const draft = await createDraft();
     const ruleset = await createRuleset({ retired: true });
 
-    const result = await updateTournamentDraft({
-      ...emptyDraft,
-      id: draft.id,
-      version: draft.version,
-      name: "Changed",
-      rulesetId: ruleset.id,
-      reason: null,
-    });
+    const result = await updateTournament(
+      {
+        ...emptyDraft,
+        id: draft.id,
+        version: draft.version,
+        name: "Changed",
+        rulesetId: ruleset.id,
+        reason: null,
+      },
+      actorId,
+    );
 
     expect(result).toEqual({ status: "ruleset-retired" });
     expect(await findTournamentById(draft.id, "admin")).toEqual(draft);
-  });
-
-  it.each([
-    "scheduled",
-    "postponed",
-    "cancelled",
-  ] as const)("prevents draft editing of a %s tournament", async (status) => {
-    const ruleset = await createRuleset();
-
-    const [tournament] = await db
-      .insert(tournaments)
-      .values({
-        status,
-        scheduledAt,
-        rulesetId: ruleset.id,
-      })
-      .returning();
-
-    const result = await updateTournamentDraft({
-      ...emptyDraft,
-      id: tournament.id,
-      version: tournament.version,
-      reason: null,
-    });
-
-    expect(result).toEqual({ status: "invalid-status" });
-
-    expect(await findTournamentById(tournament.id, "admin")).toEqual(
-      tournament,
-    );
   });
 
   it("prevents concurrent edits from overwriting each other", async () => {
@@ -418,8 +415,8 @@ describe("updateTournamentDraft", () => {
     };
 
     const results = await Promise.all([
-      updateTournamentDraft({ ...input, name: "First" }),
-      updateTournamentDraft({ ...input, name: "Second" }),
+      updateTournament({ ...input, name: "First" }, actorId),
+      updateTournament({ ...input, name: "Second" }, actorId),
     ]);
 
     expect(results.map((result) => result.status).sort()).toEqual([
@@ -436,12 +433,345 @@ describe("updateTournamentDraft", () => {
   it("does not record private draft creation or edits in history", async () => {
     const draft = await createDraft();
 
-    await updateTournamentDraft({
-      ...emptyDraft,
-      id: draft.id,
-      version: draft.version,
-      name: "Updated",
-      reason: null,
+    await updateTournament(
+      {
+        ...emptyDraft,
+        id: draft.id,
+        version: draft.version,
+        name: "Updated",
+        reason: null,
+      },
+      actorId,
+    );
+
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it("allows tentative past dates without confirmation", async () => {
+    const draft = await createDraft();
+
+    const result = await updateTournament(
+      {
+        ...emptyDraft,
+        id: draft.id,
+        version: draft.version,
+        scheduledAt: new Date("2020-01-01T18:00:00Z"),
+        reason: null,
+      },
+      actorId,
+    );
+
+    expect(result.status).toBe("updated");
+  });
+});
+
+async function createPublishedTournament(
+  status: "scheduled" | "postponed" | "cancelled" = "scheduled",
+) {
+  const ruleset = await createRuleset();
+
+  const [tournament] = await db
+    .insert(tournaments)
+    .values({
+      name: "Winter Tournament",
+      status,
+      scheduledAt,
+      rulesetId: ruleset.id,
+    })
+    .returning();
+
+  return {
+    id: tournament.id,
+    version: tournament.version,
+    name: tournament.name,
+    description: tournament.description,
+    scheduledAt,
+    rulesetId: ruleset.id,
+    reason: null,
+  };
+}
+
+describe("published tournament editing", () => {
+  it.each([
+    "scheduled",
+    "postponed",
+  ] as const)("records configuration changes to a %s tournament", async (status) => {
+    await createActor();
+    const tournament = await createPublishedTournament(status);
+
+    const result = await updateTournament(
+      {
+        ...tournament,
+        name: "Updated Tournament",
+        reason: "New event name",
+      },
+      actorId,
+    );
+
+    expect(result).toEqual({
+      status: "updated",
+      id: tournament.id,
+      version: 2,
+    });
+
+    const history = await db.select().from(tournamentHistory);
+
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({
+      tournamentId: tournament.id,
+      actorId,
+      action: "updated",
+      reason: "New event name",
+      snapshot: {
+        schemaVersion: 1,
+        name: "Updated Tournament",
+        scheduledAt: scheduledAt.toISOString(),
+        ruleset: {
+          buyIn: {
+            amount: 50,
+            chips: 10000,
+          },
+        },
+      },
+    });
+  });
+
+  it("records the replacement ruleset in history", async () => {
+    await createActor();
+    const tournament = await createPublishedTournament();
+    const replacement = await createRuleset();
+
+    const result = await updateTournament(
+      {
+        ...tournament,
+        rulesetId: replacement.id,
+      },
+      actorId,
+    );
+
+    expect(result.status).toBe("updated");
+
+    const [entry] = await db.select().from(tournamentHistory);
+
+    expect(entry.snapshot).toMatchObject({
+      ruleset: {
+        name: replacement.name,
+      },
+    });
+  });
+
+  it("prevents editing a cancelled tournament", async () => {
+    const tournament = await createPublishedTournament("cancelled");
+
+    const result = await updateTournament(
+      {
+        ...tournament,
+        name: "Changed",
+      },
+      actorId,
+    );
+
+    expect(result).toEqual({ status: "invalid-status" });
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it("prevents removing a published tournament's ruleset", async () => {
+    const tournament = await createPublishedTournament();
+
+    const result = await updateTournament(
+      {
+        ...tournament,
+        rulesetId: null,
+      },
+      actorId,
+    );
+
+    expect(result).toEqual({ status: "incomplete" });
+  });
+
+  it("prevents clearing a published tournament's schedule", async () => {
+    const tournament = await createPublishedTournament();
+
+    const result = await updateTournament(
+      {
+        ...tournament,
+        scheduledAt: null,
+      },
+      actorId,
+    );
+
+    expect(result).toEqual({ status: "incomplete" });
+  });
+
+  it("requires explicit rescheduling for postponed tournaments", async () => {
+    const tournament = await createPublishedTournament("postponed");
+
+    const result = await updateTournament(
+      {
+        ...tournament,
+        scheduledAt: new Date("2035-02-01T18:00:00Z"),
+        confirmSchedule: true,
+      },
+      actorId,
+    );
+
+    expect(result).toEqual({ status: "reschedule-required" });
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it("does not record unchanged configurations", async () => {
+    const tournament = await createPublishedTournament();
+
+    const result = await updateTournament(tournament, actorId);
+
+    expect(result.status).toBe("unchanged");
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it("requires confirmation before scheduling in the past", async () => {
+    await createActor();
+    const tournament = await createPublishedTournament();
+
+    const changes = {
+      ...tournament,
+      scheduledAt: new Date("2020-01-01T18:00:00Z"),
+    };
+
+    const warning = await updateTournament(changes, actorId);
+
+    expect(warning).toEqual({
+      status: "confirmation-required",
+      warnings: {
+        inPast: true,
+        sameDay: false,
+      },
+    });
+
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+
+    const result = await updateTournament(
+      { ...changes, confirmSchedule: true },
+      actorId,
+    );
+
+    expect(result.status).toBe("updated");
+    expect(await db.select().from(tournamentHistory)).toHaveLength(1);
+  });
+
+  it("requires confirmation for another tournament on the same day", async () => {
+    await createActor();
+    const tournament = await createPublishedTournament();
+
+    const conflictingDate = new Date("2099-01-17T02:00:00Z");
+
+    await db.insert(tournaments).values({
+      status: "scheduled",
+      rulesetId: tournament.rulesetId,
+      scheduledAt: conflictingDate,
+    });
+
+    const changes = {
+      ...tournament,
+      scheduledAt: new Date("2099-01-17T04:00:00Z"),
+    };
+
+    const warning = await updateTournament(changes, actorId);
+
+    expect(warning).toEqual({
+      status: "confirmation-required",
+      warnings: {
+        inPast: false,
+        sameDay: true,
+      },
+    });
+
+    const result = await updateTournament(
+      { ...changes, confirmSchedule: true },
+      actorId,
+    );
+
+    expect(result.status).toBe("updated");
+  });
+
+  it("ignores the tournament's own schedule when checking conflicts", async () => {
+    await createActor();
+
+    const tournament = await createPublishedTournament();
+
+    await db
+      .update(tournaments)
+      .set({ scheduledAt: new Date("2099-01-17T02:00:00Z") })
+      .where(eq(tournaments.id, tournament.id));
+
+    const result = await updateTournament(
+      {
+        ...tournament,
+        scheduledAt: new Date("2099-01-17T04:00:00Z"),
+      },
+      actorId,
+    );
+
+    expect(result.status).toBe("updated");
+  });
+
+  it("does not repeat scheduling warnings for unrelated edits", async () => {
+    await createActor();
+    const tournament = await createPublishedTournament();
+
+    const pastDate = new Date("2020-01-01T18:00:00Z");
+
+    await db
+      .update(tournaments)
+      .set({ scheduledAt: pastDate })
+      .where(eq(tournaments.id, tournament.id));
+
+    const result = await updateTournament(
+      {
+        ...tournament,
+        scheduledAt: pastDate,
+        description: "Updated announcement",
+      },
+      actorId,
+    );
+
+    expect(result.status).toBe("updated");
+  });
+
+  it("rejects stale published edits without recording history", async () => {
+    const tournament = await createPublishedTournament();
+
+    const result = await updateTournament(
+      {
+        ...tournament,
+        version: tournament.version + 1,
+        name: "Changed",
+      },
+      actorId,
+    );
+
+    expect(result).toEqual({ status: "stale" });
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it("preserves the tournament when history recording fails", async () => {
+    const tournament = await createPublishedTournament();
+
+    // A nonexistent actor violates the history foreign key.
+    await expect(
+      updateTournament(
+        {
+          ...tournament,
+          name: "Changed",
+        },
+        "nonexistent-user",
+      ),
+    ).rejects.toThrow();
+
+    const stored = await findTournamentById(tournament.id, "admin");
+
+    expect(stored).toMatchObject({
+      name: tournament.name,
+      version: tournament.version,
     });
 
     expect(await db.select().from(tournamentHistory)).toEqual([]);

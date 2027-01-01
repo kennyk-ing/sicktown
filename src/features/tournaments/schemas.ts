@@ -42,6 +42,7 @@ export const updateTournamentSchema = z.strictObject({
   scheduledAt: z.date().nullable(),
   rulesetId: idSchema.nullable(),
   reason: tournamentReasonSchema,
+  confirmSchedule: z.boolean().optional(),
 });
 
 export type UpdateTournamentInput = z.infer<typeof updateTournamentSchema>;
