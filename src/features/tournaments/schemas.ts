@@ -70,26 +70,38 @@ const actionFields = {
   reason: tournamentReasonSchema,
 };
 
+// Each lifecycle endpoint accepts only its own action. This prevents
+// an endpoint with narrower permissions from performing another action.
+export const publishTournamentSchema = z.strictObject({
+  ...actionFields,
+  action: z.literal("publish"),
+  confirmSchedule: z.boolean().optional(),
+});
+
+export const postponeTournamentSchema = z.strictObject({
+  ...actionFields,
+  action: z.literal("postpone"),
+});
+
+export const rescheduleTournamentSchema = z.strictObject({
+  ...actionFields,
+  action: z.literal("reschedule"),
+  scheduledAt: scheduleSchema("A new scheduled date and time are required"),
+  confirmSchedule: z.boolean().optional(),
+});
+
+export const cancelTournamentSchema = z.strictObject({
+  ...actionFields,
+  action: z.literal("cancel"),
+});
+
+// The lifecycle service handles all validated actions through a
+// single transaction and state transition implementation.
 export const tournamentActionSchema = z.discriminatedUnion("action", [
-  z.strictObject({
-    ...actionFields,
-    action: z.literal("publish"),
-    confirmSchedule: z.boolean().optional(),
-  }),
-  z.strictObject({
-    ...actionFields,
-    action: z.literal("postpone"),
-  }),
-  z.strictObject({
-    ...actionFields,
-    action: z.literal("reschedule"),
-    scheduledAt: scheduleSchema("A new scheduled date and time are required"),
-    confirmSchedule: z.boolean().optional(),
-  }),
-  z.strictObject({
-    ...actionFields,
-    action: z.literal("cancel"),
-  }),
+  publishTournamentSchema,
+  postponeTournamentSchema,
+  rescheduleTournamentSchema,
+  cancelTournamentSchema,
 ]);
 
 export type TournamentActionInput = z.infer<typeof tournamentActionSchema>;

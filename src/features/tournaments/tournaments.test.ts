@@ -10,9 +10,13 @@ import {
 } from "./lifecycle";
 import { getSchedulingWarnings, isSameLeagueDay } from "./scheduling";
 import {
+  cancelTournamentSchema,
   createTournamentSchema,
   deleteTournamentSchema,
+  postponeTournamentSchema,
   publicationRequirementsSchema,
+  publishTournamentSchema,
+  rescheduleTournamentSchema,
   type TournamentAction,
   tournamentActionSchema,
   updateTournamentSchema,
@@ -459,6 +463,75 @@ describe("tournament scheduling", () => {
         new Date("2027-07-17T06:59:00Z"),
         new Date("2027-07-17T07:00:00Z"),
       ),
+    ).toBe(false);
+  });
+});
+
+describe("tournament lifecycle endpoint validation", () => {
+  const actionFields = { id, version: 1 };
+
+  it("accepts each action through its corresponding schema", () => {
+    expect(
+      publishTournamentSchema.safeParse({
+        ...actionFields,
+        action: "publish",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      postponeTournamentSchema.safeParse({
+        ...actionFields,
+        action: "postpone",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      rescheduleTournamentSchema.safeParse({
+        ...actionFields,
+        action: "reschedule",
+        scheduledAt,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      cancelTournamentSchema.safeParse({
+        ...actionFields,
+        action: "cancel",
+      }).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    "publish",
+    "reschedule",
+    "cancel",
+  ])("prevents %s through the postponement schema", (action) => {
+    expect(
+      postponeTournamentSchema.safeParse({
+        ...actionFields,
+        action,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("prevents additional tournament changes during postponement", () => {
+    expect(
+      postponeTournamentSchema.safeParse({
+        ...actionFields,
+        action: "postpone",
+        name: "Changed Tournament",
+        rulesetId,
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects a client-supplied actor ID", () => {
+    expect(
+      postponeTournamentSchema.safeParse({
+        ...actionFields,
+        action: "postpone",
+        actorId: "another-user",
+      }).success,
     ).toBe(false);
   });
 });
