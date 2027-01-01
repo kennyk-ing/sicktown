@@ -1,5 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CalendarDaysIcon, ChevronRightIcon } from "lucide-react";
+import { cn } from "cn";
+import { CalendarDaysIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
+import { hasPermission } from "#/auth/permissions";
+import { buttonVariants } from "#/components/ui/button";
 import {
   Empty,
   EmptyDescription,
@@ -99,6 +102,7 @@ function TournamentList({ tournaments }: TournamentListProps) {
 
 function RouteComponent() {
   const tournaments = Route.useLoaderData();
+  const { user } = Route.useRouteContext();
 
   // The server returns tournaments in chronological order.
   // Filtering creates independent arrays that can safely be reversed.
@@ -122,6 +126,20 @@ function RouteComponent() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">Tournaments</h1>
+
+        {hasPermission(user.role, { tournament: ["manage"] }) && (
+          <Link
+            to="/tournaments/new"
+            className={cn(
+              buttonVariants({
+                className: "min-h-11 px-4",
+              }),
+            )}
+          >
+            <PlusIcon aria-hidden="true" data-icon="inline-start" />
+            Create tournament
+          </Link>
+        )}
       </header>
 
       {scheduled.length > 0 && (

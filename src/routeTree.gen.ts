@@ -19,6 +19,7 @@ import { Route as AppPlayersNewRouteImport } from './routes/_app/players/new'
 import { Route as AppRulesetsIndexRouteImport } from './routes/_app/rulesets/index'
 import { Route as AppRulesetsNewRouteImport } from './routes/_app/rulesets/new'
 import { Route as AppTournamentsIndexRouteImport } from './routes/_app/tournaments/index'
+import { Route as AppTournamentsNewRouteImport } from './routes/_app/tournaments/new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AppPlayersPlayerIdIndexRouteImport } from './routes/_app/players/$playerId/index'
 import { Route as AppPlayersPlayerIdEditRouteImport } from './routes/_app/players/$playerId/edit'
@@ -75,6 +76,11 @@ const AppTournamentsIndexRoute = AppTournamentsIndexRouteImport.update({
   path: '/tournaments/',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppTournamentsNewRoute = AppTournamentsNewRouteImport.update({
+  id: '/tournaments/new',
+  path: '/tournaments/new',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -116,6 +122,7 @@ export interface FileRoutesByFullPath {
   '/rulesets': typeof AppRulesetsRouteRouteWithChildren
   '/players/new': typeof AppPlayersNewRoute
   '/rulesets/new': typeof AppRulesetsNewRoute
+  '/tournaments/new': typeof AppTournamentsNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/players/': typeof AppPlayersIndexRoute
   '/rulesets/': typeof AppRulesetsIndexRoute
@@ -132,6 +139,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/players/new': typeof AppPlayersNewRoute
   '/rulesets/new': typeof AppRulesetsNewRoute
+  '/tournaments/new': typeof AppTournamentsNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/players': typeof AppPlayersIndexRoute
   '/rulesets': typeof AppRulesetsIndexRoute
@@ -151,6 +159,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/players/new': typeof AppPlayersNewRoute
   '/_app/rulesets/new': typeof AppRulesetsNewRoute
+  '/_app/tournaments/new': typeof AppTournamentsNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_app/players/': typeof AppPlayersIndexRoute
   '/_app/rulesets/': typeof AppRulesetsIndexRoute
@@ -170,6 +179,7 @@ export interface FileRouteTypes {
     | '/rulesets'
     | '/players/new'
     | '/rulesets/new'
+    | '/tournaments/new'
     | '/api/auth/$'
     | '/players/'
     | '/rulesets/'
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
     | '/'
     | '/players/new'
     | '/rulesets/new'
+    | '/tournaments/new'
     | '/api/auth/$'
     | '/players'
     | '/rulesets'
@@ -204,6 +215,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/players/new'
     | '/_app/rulesets/new'
+    | '/_app/tournaments/new'
     | '/api/auth/$'
     | '/_app/players/'
     | '/_app/rulesets/'
@@ -294,6 +306,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTournamentsIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/tournaments/new': {
+      id: '/_app/tournaments/new'
+      path: '/tournaments/new'
+      fullPath: '/tournaments/new'
+      preLoaderRoute: typeof AppTournamentsNewRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -360,6 +379,7 @@ interface AppRouteRouteChildren {
   AppRulesetsRouteRoute: typeof AppRulesetsRouteRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
   AppPlayersNewRoute: typeof AppPlayersNewRoute
+  AppTournamentsNewRoute: typeof AppTournamentsNewRoute
   AppPlayersIndexRoute: typeof AppPlayersIndexRoute
   AppTournamentsIndexRoute: typeof AppTournamentsIndexRoute
   AppPlayersPlayerIdEditRoute: typeof AppPlayersPlayerIdEditRoute
@@ -371,6 +391,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppRulesetsRouteRoute: AppRulesetsRouteRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
   AppPlayersNewRoute: AppPlayersNewRoute,
+  AppTournamentsNewRoute: AppTournamentsNewRoute,
   AppPlayersIndexRoute: AppPlayersIndexRoute,
   AppTournamentsIndexRoute: AppTournamentsIndexRoute,
   AppPlayersPlayerIdEditRoute: AppPlayersPlayerIdEditRoute,

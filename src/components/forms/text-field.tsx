@@ -8,7 +8,7 @@ type TextFieldProps = {
   label: string;
   required?: boolean;
   autoComplete?: string;
-  type?: "text" | "email" | "password";
+  type?: "text" | "email" | "password" | "date" | "time";
   serverError?: ReactNode;
 };
 
