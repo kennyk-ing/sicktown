@@ -4,6 +4,7 @@ import { assert, describe, expect, it } from "vitest";
 import { user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
 import { rulesets, tournamentHistory, tournaments } from "#/db/schema";
+import { transitionTournament } from "#/features/tournaments/lifecycle.server";
 import {
   type RulesetInput,
   rulesetSchema,
@@ -1144,15 +1145,45 @@ describe("shared ruleset editing", () => {
     };
   }
 
-  it("updates a draft's ruleset without confirmation or history", async () => {
+  it("updates a draft privately and requires a fresh preview before publication", async () => {
     const input = await setup();
 
-    await assign(input.id, "draft");
+    const draft = await assign(input.id, "draft");
+    await db
+      .update(tournaments)
+      .set({ scheduledAt: new Date("2099-01-17T02:00:00Z") })
+      .where(eq(tournaments.id, draft.id));
 
     const result = await updateRuleset(changeBuyIn(input));
-
     expect(result.status).toBe("updated");
+
+    // An open draft still shows the old buy-in until the admin reloads.
+    const publish = {
+      id: draft.id,
+      version: draft.version,
+      action: "publish",
+      reason: null,
+    } as const;
+
+    expect(await transitionTournament(publish, actorId)).toEqual({
+      status: "stale",
+    });
     expect(await db.select().from(tournamentHistory)).toEqual([]);
+
+    const [updated] = await db
+      .select()
+      .from(tournaments)
+      .where(eq(tournaments.id, draft.id));
+    expect(updated.version).toBe(draft.version + 1);
+
+    const refreshed = await transitionTournament(
+      { ...publish, version: updated.version },
+      actorId,
+    );
+    expect(refreshed.status).toBe("transitioned");
+    expect(await db.select().from(tournamentHistory)).toMatchObject([
+      { action: "published", snapshot: { ruleset: { buyIn: { amount: 75 } } } },
+    ]);
   });
 
   it.each([
@@ -1347,10 +1378,9 @@ describe("shared ruleset editing", () => {
     const stored = await db.select().from(tournaments);
 
     for (const tournament of stored) {
-      const published =
-        tournament.status === "scheduled" || tournament.status === "postponed";
-
-      expect(tournament.version).toBe(published ? 2 : 1);
+      expect(tournament.version).toBe(
+        tournament.status === "cancelled" ? 1 : 2,
+      );
     }
   });
 

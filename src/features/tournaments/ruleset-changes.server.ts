@@ -62,10 +62,6 @@ export async function reviewRulesetChanges(
     (tournament) => tournament.status !== "draft",
   );
 
-  if (published.length === 0) {
-    return { status: "unaffected" } as const;
-  }
-
   // Changes to VIP contributions and season rebuy limits have no
   // effect on the rules players see at standalone tournaments.
   if (
@@ -77,6 +73,8 @@ export async function reviewRulesetChanges(
     return { status: "unaffected" } as const;
   }
 
+  // A draft-only change still invalidates old previews. Only published
+  // tournaments need to appear in the administrator's confirmation.
   return {
     status: "affected",
     tournaments: published,
@@ -100,17 +98,21 @@ export async function recordRulesetChanges(
     .where(
       and(
         eq(tournaments.rulesetId, rulesetId),
-        inArray(tournaments.status, ["scheduled", "postponed"]),
+        inArray(tournaments.status, ["draft", "scheduled", "postponed"]),
       ),
     )
     .returning({
       id: tournaments.id,
+      status: tournaments.status,
       name: tournaments.name,
       description: tournaments.description,
       scheduledAt: tournaments.scheduledAt,
     });
 
   for (const tournament of affected) {
+    // Drafts need a new version but have no public history.
+    if (tournament.status === "draft") continue;
+
     // Published tournaments must have a schedule. Missing one would
     // indicate inconsistent data and should roll back the entire edit.
     if (!tournament.scheduledAt) {
