@@ -64,6 +64,7 @@ export const tournamentActionSchema = z.discriminatedUnion("action", [
   z.strictObject({
     ...actionFields,
     action: z.literal("publish"),
+    confirmSchedule: z.boolean().optional(),
   }),
   z.strictObject({
     ...actionFields,
@@ -79,6 +80,7 @@ export const tournamentActionSchema = z.discriminatedUnion("action", [
     scheduledAt: z.date({
       error: "A new scheduled date and time are required",
     }),
+    confirmSchedule: z.boolean().optional(),
   }),
   z.strictObject({
     ...actionFields,
