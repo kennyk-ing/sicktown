@@ -151,6 +151,7 @@ function RulesetCreator({ source }: RulesetCreatorProps) {
       </header>
 
       <RulesetForm
+        submitRef={null}
         form={form}
         editingId={null}
         takenName={takenName}

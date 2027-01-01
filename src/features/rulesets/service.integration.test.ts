@@ -1,17 +1,30 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { assert, describe, expect, it } from "vitest";
+import { user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
-import { rulesets, tournaments } from "#/db/schema";
-import { type RulesetInput, rulesetSchema } from "./schemas";
+import { rulesets, tournamentHistory, tournaments } from "#/db/schema";
+import {
+  type RulesetInput,
+  rulesetSchema,
+  type UpdateRulesetInput,
+} from "./schemas";
 import {
   createRuleset,
   deleteRuleset,
   findRulesetById,
   listRulesets,
+  updateRuleset as saveRuleset,
   setRulesetRetired,
-  updateRuleset,
 } from "./service.server";
+
+const actorId = "test-admin";
+
+// Existing ruleset tests don't need an authenticated database record
+// unless the operation creates tournament history.
+function updateRuleset(input: UpdateRulesetInput) {
+  return saveRuleset(input, actorId);
+}
 
 const purchase = {
   description: null,
@@ -1077,5 +1090,385 @@ describe("tournament ruleset assignments", () => {
 
     expect(result).toEqual({ status: "deleted" });
     expect(await findRulesetById(rulesetId)).not.toBeNull();
+  });
+});
+
+describe("shared ruleset editing", () => {
+  async function setup() {
+    await db.insert(user).values({
+      id: actorId,
+      name: "Test Administrator",
+      email: "admin@example.com",
+      role: "admin",
+    });
+
+    const result = await createRuleset(regularRuleset);
+
+    assert(result.status === "created");
+
+    const input: UpdateRulesetInput = {
+      ...regularRuleset,
+      id: result.id,
+      version: 1,
+    };
+
+    return input;
+  }
+
+  async function assign(
+    rulesetId: string,
+    status: "draft" | "scheduled" | "postponed" | "cancelled",
+    name = "Winter Tournament",
+  ) {
+    const [tournament] = await db
+      .insert(tournaments)
+      .values({
+        name,
+        status,
+        rulesetId,
+        scheduledAt:
+          status === "draft" ? null : new Date("2099-01-17T02:00:00Z"),
+      })
+      .returning();
+
+    return tournament;
+  }
+
+  function changeBuyIn(input: UpdateRulesetInput) {
+    return {
+      ...input,
+      buyIn: {
+        ...input.buyIn,
+        amount: 75,
+      },
+    };
+  }
+
+  it("updates a draft's ruleset without confirmation or history", async () => {
+    const input = await setup();
+
+    await assign(input.id, "draft");
+
+    const result = await updateRuleset(changeBuyIn(input));
+
+    expect(result.status).toBe("updated");
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it.each([
+    "scheduled",
+    "postponed",
+  ] as const)("requires confirmation for a %s tournament", async (status) => {
+    const input = await setup();
+    const tournament = await assign(input.id, status);
+
+    const result = await updateRuleset(changeBuyIn(input));
+
+    expect(result).toMatchObject({
+      status: "confirmation-required",
+      tournaments: [
+        {
+          id: tournament.id,
+          name: tournament.name,
+          status,
+        },
+      ],
+    });
+
+    const stored = await findRulesetById(input.id);
+
+    expect(stored?.version).toBe(1);
+    expect(stored?.buyIn.amount).toBe(50);
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it("lists only affected published tournaments", async () => {
+    const input = await setup();
+
+    await assign(input.id, "draft");
+    await assign(input.id, "cancelled");
+
+    const scheduled = await assign(input.id, "scheduled", "First");
+    const postponed = await assign(input.id, "postponed", "Second");
+
+    const result = await updateRuleset(changeBuyIn(input));
+
+    assert(result.status === "confirmation-required");
+
+    expect(result.tournaments).toHaveLength(2);
+
+    expect(result.tournaments.map((tournament) => tournament.id)).toEqual(
+      expect.arrayContaining([scheduled.id, postponed.id]),
+    );
+  });
+
+  it("records confirmed changes for every affected tournament", async () => {
+    const input = await setup();
+
+    const scheduled = await assign(input.id, "scheduled", "First");
+    const postponed = await assign(input.id, "postponed", "Second");
+
+    await assign(input.id, "draft");
+    await assign(input.id, "cancelled");
+
+    const result = await updateRuleset({
+      ...changeBuyIn(input),
+      confirmTournamentChanges: true,
+      reason: "Updated buy-in amount",
+    });
+
+    expect(result).toEqual({
+      status: "updated",
+      id: input.id,
+      version: 2,
+    });
+
+    const history = await db.select().from(tournamentHistory);
+
+    expect(history).toHaveLength(2);
+
+    expect(history.map((entry) => entry.tournamentId)).toEqual(
+      expect.arrayContaining([scheduled.id, postponed.id]),
+    );
+
+    for (const entry of history) {
+      expect(entry).toMatchObject({
+        actorId,
+        action: "rulesetUpdated",
+        reason: "Updated buy-in amount",
+        snapshot: {
+          schemaVersion: 1,
+          ruleset: {
+            buyIn: {
+              amount: 75,
+              chips: 10000,
+            },
+          },
+        },
+      });
+    }
+
+    const stored = await db.select().from(tournaments);
+
+    for (const tournament of stored) {
+      const published =
+        tournament.status === "scheduled" || tournament.status === "postponed";
+
+      expect(tournament.version).toBe(published ? 2 : 1);
+    }
+  });
+
+  it("allows confirmed changes without a reason", async () => {
+    const input = await setup();
+
+    await assign(input.id, "scheduled");
+
+    const result = await updateRuleset({
+      ...changeBuyIn(input),
+      confirmTournamentChanges: true,
+    });
+
+    expect(result.status).toBe("updated");
+
+    const [entry] = await db.select().from(tournamentHistory);
+
+    expect(entry.reason).toBeNull();
+  });
+
+  it("ignores cancelled tournaments when editing a ruleset", async () => {
+    const input = await setup();
+    const cancelled = await assign(input.id, "cancelled");
+
+    const result = await updateRuleset(changeBuyIn(input));
+
+    expect(result.status).toBe("updated");
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+
+    const [stored] = await db
+      .select()
+      .from(tournaments)
+      .where(eq(tournaments.id, cancelled.id));
+
+    expect(stored.version).toBe(1);
+  });
+
+  it("allows VIP-only changes without confirmation or history", async () => {
+    const input = await setup();
+
+    await assign(input.id, "scheduled");
+
+    const result = await updateRuleset({
+      ...input,
+      buyIn: {
+        ...input.buyIn,
+        vipContribution: 15,
+      },
+    });
+
+    expect(result.status).toBe("updated");
+
+    const stored = await findRulesetById(input.id);
+
+    expect(stored?.buyIn.vipContribution).toBe(15);
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it("ignores changes to season rebuy limits", async () => {
+    const input = await setup();
+
+    await assign(input.id, "scheduled");
+
+    const result = await updateRuleset({
+      ...input,
+      rebuys: {
+        ...input.rebuys,
+        options: input.rebuys.options.map((option) => ({
+          ...option,
+          countsToward: {
+            ...option.countsToward,
+            season: !option.countsToward.season,
+          },
+        })),
+      },
+    });
+
+    expect(result.status).toBe("updated");
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it("does not treat reordered options as player-visible changes", async () => {
+    const input = await setup();
+
+    await assign(input.id, "scheduled");
+
+    const result = await updateRuleset({
+      ...input,
+      buyIn: {
+        ...input.buyIn,
+        vipContribution: 15,
+      },
+      addOns: [...input.addOns].reverse(),
+      bonuses: [...input.bonuses].reverse(),
+      rebuys: {
+        ...input.rebuys,
+        options: [...input.rebuys.options].reverse(),
+      },
+      payoutTiers: [...input.payoutTiers].reverse(),
+    });
+
+    expect(result.status).toBe("updated");
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it("recognizes changes to payout finishing order", async () => {
+    const input = await setup();
+
+    await assign(input.id, "scheduled");
+
+    const result = await updateRuleset({
+      ...input,
+      payoutTiers: input.payoutTiers.map((tier) => ({
+        ...tier,
+        basisPoints: [...tier.basisPoints].reverse(),
+      })),
+    });
+
+    expect(result.status).toBe("confirmation-required");
+  });
+
+  it.each([
+    "draft",
+    "scheduled",
+    "postponed",
+  ] as const)("rejects incompatible ruleset changes for a %s tournament", async (status) => {
+    const input = await setup();
+
+    await assign(input.id, status);
+
+    // This is a valid satellite configuration, but a standalone
+    // tournament would have purchase revenue without payout tiers.
+    const result = await updateRuleset({
+      ...input,
+      buyIn: {
+        ...input.buyIn,
+        vipContribution: input.buyIn.amount,
+      },
+      rebuys: { limit: 0, options: [] },
+      addOns: [],
+      payoutTiers: [],
+      confirmTournamentChanges: true,
+    });
+
+    expect(result).toEqual({ status: "tournament-ineligible" });
+
+    const stored = await findRulesetById(input.id);
+
+    expect(stored?.version).toBe(1);
+    expect(stored?.payoutTiers).toHaveLength(2);
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
+  it("leaves unrelated tournaments unchanged", async () => {
+    const input = await setup();
+
+    await assign(input.id, "scheduled");
+
+    const other = await createRuleset({
+      ...regularRuleset,
+      name: "Other Rules",
+    });
+
+    assert(other.status === "created");
+
+    const unrelated = await assign(other.id, "scheduled");
+
+    await updateRuleset({
+      ...changeBuyIn(input),
+      confirmTournamentChanges: true,
+    });
+
+    const [stored] = await db
+      .select()
+      .from(tournaments)
+      .where(eq(tournaments.id, unrelated.id));
+
+    expect(stored.version).toBe(1);
+
+    const history = await db
+      .select()
+      .from(tournamentHistory)
+      .where(eq(tournamentHistory.tournamentId, unrelated.id));
+
+    expect(history).toEqual([]);
+  });
+
+  it("rolls back ruleset changes when history recording fails", async () => {
+    const input = await setup();
+    const tournament = await assign(input.id, "scheduled");
+
+    const original = await findRulesetById(input.id);
+
+    // The nonexistent actor violates the history foreign key after
+    // the ruleset and tournament updates have already been attempted.
+    await expect(
+      saveRuleset(
+        {
+          ...changeBuyIn(input),
+          bonuses: [],
+          confirmTournamentChanges: true,
+        },
+        "nonexistent-user",
+      ),
+    ).rejects.toThrow();
+
+    expect(await findRulesetById(input.id)).toEqual(original);
+
+    const [stored] = await db
+      .select()
+      .from(tournaments)
+      .where(eq(tournaments.id, tournament.id));
+
+    expect(stored.version).toBe(1);
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
   });
 });

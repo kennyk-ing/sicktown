@@ -3,6 +3,7 @@ import type {
   AddOnOption as DbAddOnOption,
   BonusOption as DbBonusOption,
 } from "#/db/schema";
+import { tournamentReasonSchema } from "#/features/tournaments/schemas";
 import { idSchema } from "#/lib/validation";
 
 const maximumNameLength = 100;
@@ -295,6 +296,8 @@ const versionSchema = z.int32().positive();
 export const updateRulesetSchema = rulesetInputSchema.safeExtend({
   id: idSchema,
   version: versionSchema,
+  confirmTournamentChanges: z.boolean().optional(),
+  reason: tournamentReasonSchema.optional(),
 });
 
 export type UpdateRulesetInput = z.infer<typeof updateRulesetSchema>;

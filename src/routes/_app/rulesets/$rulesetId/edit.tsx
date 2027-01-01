@@ -6,8 +6,10 @@ import {
 } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowLeftIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { ConfirmDialog } from "#/components/confirm-dialog";
 import { buttonVariants } from "#/components/ui/button";
+import { Input } from "#/components/ui/input";
 import { toast } from "#/components/ui/toast";
 import * as rulesetsApi from "#/features/rulesets/api";
 import { RulesetForm } from "#/features/rulesets/components/ruleset-form";
@@ -18,7 +20,7 @@ import {
   toRulesetFormValues,
 } from "#/features/rulesets/form-config";
 import { loadRuleset } from "#/features/rulesets/load-ruleset";
-import type { Ruleset } from "#/features/rulesets/schemas";
+import type { Ruleset, UpdateRulesetInput } from "#/features/rulesets/schemas";
 import { useAppForm } from "#/hooks/form";
 
 export const Route = createFileRoute("/_app/rulesets/$rulesetId/edit")({
@@ -61,8 +63,30 @@ type RulesetEditorProps = {
   ruleset: Ruleset;
 };
 
+// Derive the response from the server function so the editor stays
+// synchronized with the service's possible outcomes.
+type UpdateResult = Awaited<ReturnType<typeof rulesetsApi.updateRuleset>>;
+
+// Only confirmation responses contain the affected tournament list.
+type ConfirmationRequired = Extract<
+  UpdateResult,
+  { status: "confirmation-required" }
+>;
+
+type PendingUpdate = {
+  data: UpdateRulesetInput;
+  tournaments: ConfirmationRequired["tournaments"];
+};
+
+const scheduleFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Los_Angeles",
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
 function RulesetEditor({ ruleset }: RulesetEditorProps) {
   const router = useRouter();
+  const submitRef = useRef<HTMLButtonElement>(null);
 
   // Keep the original version with the draft, even if loader data refreshes.
   const [original] = useState(() => ({
@@ -74,6 +98,85 @@ function RulesetEditor({ ruleset }: RulesetEditorProps) {
   const [takenName, setTakenName] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [stale, setStale] = useState(false);
+  const [pendingUpdate, setPendingUpdate] = useState<PendingUpdate | null>(
+    null,
+  );
+
+  async function returnToDetails() {
+    await router.invalidate();
+
+    await router.navigate({
+      to: "/rulesets/$rulesetId",
+      params: { rulesetId: original.id },
+      replace: true,
+    });
+  }
+
+  // Both the initial save and confirmed retry use the same server
+  // function and must handle the same validation and conflict errors.
+  function getUpdateError(result: UpdateResult, name: string) {
+    switch (result.status) {
+      case "name-taken":
+        setTakenName(name);
+        return "A ruleset with this name already exists";
+
+      case "stale":
+        setStale(true);
+        return "This ruleset has changed since you opened it.";
+
+      case "locked":
+        return "This ruleset has been locked and can no longer be edited.";
+
+      case "retired":
+        return "This ruleset has been retired. Restore it before editing.";
+
+      case "not-found":
+        return "This ruleset no longer exists.";
+
+      case "tournament-ineligible":
+        return "This ruleset is assigned to a standalone tournament. Purchases that fund its prize pool require payout tiers.";
+
+      default:
+        return null;
+    }
+  }
+
+  async function confirmUpdate(formData: FormData) {
+    if (!pendingUpdate) {
+      return {
+        success: false,
+        error: "There are no pending changes to confirm.",
+      } as const;
+    }
+
+    const reason = formData.get("reason");
+
+    const result = await rulesetsApi.updateRuleset({
+      data: {
+        ...pendingUpdate.data,
+        confirmTournamentChanges: true,
+        reason: typeof reason === "string" ? reason : null,
+      },
+    });
+
+    const error = getUpdateError(result, pendingUpdate.data.name);
+
+    if (error) {
+      return { success: false, error } as const;
+    }
+
+    if (result.status !== "updated" && result.status !== "unchanged") {
+      return {
+        success: false,
+        error: "Unable to confirm the ruleset changes. Please try again.",
+      } as const;
+    }
+
+    await returnToDetails();
+
+    // ConfirmDialog provides its own success notification.
+    return { success: true } as const;
+  }
 
   const form = useAppForm({
     ...rulesetFormOptions,
@@ -91,7 +194,7 @@ function RulesetEditor({ ruleset }: RulesetEditorProps) {
         version: original.version,
       };
 
-      let result: Awaited<ReturnType<typeof rulesetsApi.updateRuleset>>;
+      let result: UpdateResult;
 
       try {
         result = await rulesetsApi.updateRuleset({ data });
@@ -101,50 +204,37 @@ function RulesetEditor({ ruleset }: RulesetEditorProps) {
         return;
       }
 
-      switch (result.status) {
-        case "name-taken":
-          setTakenName(data.name);
-          focusFirstError();
-          return;
+      if (result.status === "confirmation-required") {
+        // Keep the exact validated submission that produced the warning.
+        // Cancelling the dialog leaves the form's unsaved values intact.
+        setPendingUpdate({
+          data,
+          tournaments: result.tournaments,
+        });
 
-        case "stale":
-          setStale(true);
-          return;
-
-        case "locked":
-          setSubmitError(
-            "This ruleset has been locked and can no longer be edited.",
-          );
-          return;
-
-        case "retired":
-          setSubmitError(
-            "This ruleset has been retired. Restore it before editing.",
-          );
-          return;
-
-        case "not-found":
-          setSubmitError("This ruleset no longer exists.");
-          return;
-
-        case "updated":
-          toast.add({
-            type: "success",
-            title: "Ruleset updated",
-          });
-          break;
-
-        case "unchanged":
-          break;
+        return;
       }
 
-      await router.invalidate();
+      const error = getUpdateError(result, data.name);
 
-      await router.navigate({
-        to: "/rulesets/$rulesetId",
-        params: { rulesetId: original.id },
-        replace: true,
-      });
+      if (error) {
+        if (result.status === "name-taken") {
+          focusFirstError();
+        } else if (result.status !== "stale") {
+          setSubmitError(error);
+        }
+
+        return;
+      }
+
+      if (result.status === "updated") {
+        toast.add({
+          type: "success",
+          title: "Ruleset updated",
+        });
+      }
+
+      await returnToDetails();
     },
   });
 
@@ -174,7 +264,75 @@ function RulesetEditor({ ruleset }: RulesetEditorProps) {
         takenName={takenName}
         submitError={submitError}
         stale={stale}
+        submitRef={submitRef}
       />
+
+      <ConfirmDialog
+        control={{
+          open: pendingUpdate !== null,
+          onOpenChange: (open) => {
+            if (!open) setPendingUpdate(null);
+          },
+          finalFocus: submitRef,
+        }}
+        action="Apply ruleset changes"
+        description="These changes affect the following published tournaments and will be visible to players in their change history."
+        pendingLabel="Applying..."
+        successMessage="Ruleset updated"
+        onConfirm={confirmUpdate}
+      >
+        {pendingUpdate && (
+          <>
+            <ul className="divide-y rounded-lg border px-3">
+              {pendingUpdate.tournaments.map((tournament) => (
+                <li key={tournament.id} className="space-y-1 py-3">
+                  <p className="break-words text-sm font-medium">
+                    {tournament.name ?? "Unnamed tournament"}
+                  </p>
+
+                  <p className="text-sm text-muted-foreground">
+                    {tournament.status === "postponed"
+                      ? "Postponed"
+                      : "Scheduled"}
+                    {tournament.scheduledAt && (
+                      <>
+                        {" · "}
+                        <time dateTime={tournament.scheduledAt.toISOString()}>
+                          {scheduleFormatter.format(tournament.scheduledAt)}
+                        </time>
+                      </>
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ul>
+
+            <div className="grid gap-2">
+              <label
+                htmlFor="ruleset-change-reason"
+                className="text-sm font-medium"
+              >
+                Reason for change (optional)
+              </label>
+
+              <Input
+                id="ruleset-change-reason"
+                name="reason"
+                maxLength={500}
+                autoComplete="off"
+                aria-describedby="ruleset-change-reason-description"
+              />
+
+              <p
+                id="ruleset-change-reason-description"
+                className="text-sm text-muted-foreground"
+              >
+                Players will be able to see this reason.
+              </p>
+            </div>
+          </>
+        )}
+      </ConfirmDialog>
     </div>
   );
 }

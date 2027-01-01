@@ -10,6 +10,10 @@ import {
   rulesets,
   tournaments,
 } from "#/db/schema";
+import {
+  recordRulesetChanges,
+  reviewRulesetChanges,
+} from "#/features/tournaments/ruleset-changes.server";
 import { type DbRulesetInput, toDbRuleset, toRuleset } from "./mapping.server";
 import type {
   DeleteRulesetInput,
@@ -170,8 +174,11 @@ function comparableRuleset(input: RulesetInput) {
   return config;
 }
 
-export const updateRuleset = async (input: UpdateRulesetInput) => {
-  const { id, version } = input;
+export const updateRuleset = async (
+  input: UpdateRulesetInput,
+  actorId: string,
+) => {
+  const { id, version, confirmTournamentChanges, reason } = input;
 
   try {
     return await db.transaction(async (tx) => {
@@ -202,6 +209,21 @@ export const updateRuleset = async (input: UpdateRulesetInput) => {
         return { status: "unchanged", id, version } as const;
       }
 
+      // Check assigned tournaments before modifying any configuration.
+      // A confirmation request must leave the database untouched.
+      const review = await reviewRulesetChanges(tx, id, stored, input);
+
+      if (review.status === "tournament-ineligible") {
+        return review;
+      }
+
+      if (review.status === "affected" && !confirmTournamentChanges) {
+        return {
+          status: "confirmation-required",
+          tournaments: review.tournaments,
+        } as const;
+      }
+
       const { parent, children } = splitRuleset(proposed);
 
       const [updated] = await tx
@@ -216,6 +238,12 @@ export const updateRuleset = async (input: UpdateRulesetInput) => {
       await tx.delete(payoutTiers).where(eq(payoutTiers.rulesetId, id));
 
       await insertChildren(tx, id, children);
+
+      // Record every affected tournament in the same transaction as
+      // the ruleset edit. A history failure must undo the entire change.
+      if (review.status === "affected") {
+        await recordRulesetChanges(tx, id, input, actorId, reason ?? null);
+      }
 
       return { status: "updated", id, version: updated.version } as const;
     });

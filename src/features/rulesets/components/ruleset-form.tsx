@@ -1,5 +1,6 @@
 import { Link, useHydrated } from "@tanstack/react-router";
 import { cn } from "cn";
+import type { RefObject } from "react";
 import { Button, buttonVariants } from "#/components/ui/button";
 import { FieldGroup, FieldLegend, FieldSet } from "#/components/ui/field";
 import { Spinner } from "#/components/ui/spinner";
@@ -20,6 +21,7 @@ export const RulesetForm = withForm({
     takenName: "",
     submitError: "",
     stale: false,
+    submitRef: null as RefObject<HTMLButtonElement | null> | null,
   },
   render: function RulesetForm({
     form,
@@ -27,6 +29,7 @@ export const RulesetForm = withForm({
     takenName,
     submitError,
     stale,
+    submitRef,
   }) {
     const hydrated = useHydrated();
     const editing = editingId !== null;
@@ -231,6 +234,7 @@ export const RulesetForm = withForm({
                 <form.Subscribe selector={(state) => state.isDefaultValue}>
                   {(isDefaultValue) => (
                     <Button
+                      ref={submitRef}
                       type="submit"
                       disabled={
                         isSubmitting || stale || (editing && isDefaultValue)

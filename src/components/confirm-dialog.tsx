@@ -102,7 +102,10 @@ export function ConfirmDialog({
         </AlertDialogTrigger>
       )}
 
-      <AlertDialogContent finalFocus={control?.finalFocus}>
+      <AlertDialogContent
+        finalFocus={control?.finalFocus}
+        className="max-h-[90dvh] overflow-y-auto"
+      >
         <form
           className="grid gap-4"
           onSubmit={(event) => {

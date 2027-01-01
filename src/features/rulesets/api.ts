@@ -26,7 +26,9 @@ export const createRuleset = createServerFn({ method: "POST" })
 export const updateRuleset = createServerFn({ method: "POST" })
   .middleware([requirePermission({ ruleset: ["manage"] })])
   .validator(updateRulesetSchema)
-  .handler(({ data }) => rulesetService.updateRuleset(data));
+  .handler(({ data, context }) =>
+    rulesetService.updateRuleset(data, context.user.id),
+  );
 
 export const setRulesetRetired = createServerFn({ method: "POST" })
   .middleware([requirePermission({ ruleset: ["manage"] })])
