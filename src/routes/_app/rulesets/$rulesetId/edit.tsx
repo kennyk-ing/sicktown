@@ -22,6 +22,7 @@ import {
 import { loadRuleset } from "#/features/rulesets/load-ruleset";
 import type { Ruleset, UpdateRulesetInput } from "#/features/rulesets/schemas";
 import { useAppForm } from "#/hooks/form";
+import { formatLeagueDateTime } from "#/lib/league-time";
 
 export const Route = createFileRoute("/_app/rulesets/$rulesetId/edit")({
   loader: {
@@ -77,12 +78,6 @@ type PendingUpdate = {
   data: UpdateRulesetInput;
   tournaments: ConfirmationRequired["tournaments"];
 };
-
-const scheduleFormatter = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Los_Angeles",
-  dateStyle: "medium",
-  timeStyle: "short",
-});
 
 function RulesetEditor({ ruleset }: RulesetEditorProps) {
   const router = useRouter();
@@ -298,7 +293,7 @@ function RulesetEditor({ ruleset }: RulesetEditorProps) {
                       <>
                         {" · "}
                         <time dateTime={tournament.scheduledAt.toISOString()}>
-                          {scheduleFormatter.format(tournament.scheduledAt)}
+                          {formatLeagueDateTime(tournament.scheduledAt)}
                         </time>
                       </>
                     )}

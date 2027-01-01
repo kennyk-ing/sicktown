@@ -1,3 +1,8 @@
+import {
+  formatPercentage,
+  formatPlayerRange,
+} from "#/features/rulesets/payouts";
+import { formatLeagueDateTime } from "#/lib/league-time";
 import type { TournamentSnapshot } from "./snapshots";
 
 export type TournamentChange = {
@@ -10,17 +15,6 @@ const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   maximumFractionDigits: 0,
-});
-
-const percentage = new Intl.NumberFormat("en-US", {
-  style: "percent",
-  maximumFractionDigits: 2,
-});
-
-const schedule = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Los_Angeles",
-  dateStyle: "medium",
-  timeStyle: "short",
 });
 
 function formatChips(chips: number): string {
@@ -37,9 +31,23 @@ function formatPurchase(option: {
   return option.description ? `${purchase} — ${option.description}` : purchase;
 }
 
+// Compare both configurations using the same attendance ranges so moving
+// a payout threshold only reports changes for the players it affects.
+function getPayoutThresholds(
+  previous: TournamentSnapshot,
+  current: TournamentSnapshot,
+): number[] {
+  const thresholds = new Set([
+    ...previous.ruleset.payoutTiers.map((tier) => tier.minPlayers),
+    ...current.ruleset.payoutTiers.map((tier) => tier.minPlayers),
+  ]);
+
+  return [...thresholds].sort((a, b) => a - b);
+}
+
 // Convert a snapshot into the individual settings players can review.
-// Using named entries makes comparisons independent of option ordering.
-function getHistoryFields(snapshot: TournamentSnapshot) {
+// Named entries make comparisons independent of option ordering.
+function getHistoryFields(snapshot: TournamentSnapshot, thresholds: number[]) {
   const { ruleset } = snapshot;
   const { playerLimits, buyIn, rebuys, addOns, bonuses, payoutTiers } = ruleset;
 
@@ -52,8 +60,6 @@ function getHistoryFields(snapshot: TournamentSnapshot) {
   if (snapshot.description) {
     fields.set("Tournament description", snapshot.description);
   }
-
-  fields.set("Scheduled time", schedule.format(new Date(snapshot.scheduledAt)));
 
   fields.set("Ruleset", ruleset.name);
 
@@ -95,14 +101,24 @@ function getHistoryFields(snapshot: TournamentSnapshot) {
     fields.set(`Bonus — ${bonus.name}`, formatChips(bonus.chips));
   }
 
-  for (const tier of payoutTiers) {
-    // Preserve finishing order. Each share is stored in basis points,
-    // where 10,000 represents the entire prize pool.
-    const shares = tier.basisPoints
-      .map((share) => percentage.format(share / 10_000))
-      .join(" / ");
+  const tiers = new Map(
+    payoutTiers.map((tier) => [tier.minPlayers, tier.basisPoints]),
+  );
 
-    fields.set(`Payouts at ${tier.minPlayers}+ players`, shares);
+  let shares: number[] | undefined;
+
+  for (const [index, minimum] of thresholds.entries()) {
+    // A tier remains in effect until this ruleset introduces another one.
+    shares = tiers.get(minimum) ?? shares;
+
+    if (!shares) continue;
+
+    const range = formatPlayerRange(minimum, thresholds[index + 1]);
+
+    fields.set(
+      `Payouts at ${range} players`,
+      shares.map(formatPercentage).join(" / "),
+    );
   }
 
   return fields;
@@ -112,14 +128,33 @@ export function compareTournamentSnapshots(
   previous: TournamentSnapshot,
   current: TournamentSnapshot,
 ): TournamentChange[] {
-  const before = getHistoryFields(previous);
-  const after = getHistoryFields(current);
+  const changes: TournamentChange[] = [];
+
+  const previousDate = new Date(previous.scheduledAt);
+  const currentDate = new Date(current.scheduledAt);
+
+  // Compare the actual instants before formatting them for display.
+  if (previousDate.getTime() !== currentDate.getTime()) {
+    const oldTime = formatLeagueDateTime(previousDate);
+    const newTime = formatLeagueDateTime(currentDate);
+
+    // Older snapshots may contain changes smaller than a minute.
+    const needsPrecision = oldTime === newTime;
+
+    changes.push({
+      label: "Scheduled time",
+      previous: needsPrecision ? previousDate.toISOString() : oldTime,
+      current: needsPrecision ? currentDate.toISOString() : newTime,
+    });
+  }
+
+  const thresholds = getPayoutThresholds(previous, current);
+  const before = getHistoryFields(previous, thresholds);
+  const after = getHistoryFields(current, thresholds);
 
   // Include labels from both snapshots so additions and removals
   // are detected alongside changes to existing settings.
   const labels = new Set([...before.keys(), ...after.keys()]);
-
-  const changes: TournamentChange[] = [];
 
   for (const label of labels) {
     const oldValue = before.get(label) ?? null;

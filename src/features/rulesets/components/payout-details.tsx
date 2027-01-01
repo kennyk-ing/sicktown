@@ -6,15 +6,11 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table";
+import { formatPercentage, formatPlayerRange } from "../payouts";
 import type { RulesetInput } from "../schemas";
 import { EmptyRuleSection } from "./empty-rule-section";
 
 type PayoutDetailsProps = Pick<RulesetInput, "payoutTiers">;
-
-const percentageFormatter = new Intl.NumberFormat("en-US", {
-  style: "percent",
-  maximumFractionDigits: 2,
-});
 
 const ordinalRules = new Intl.PluralRules("en-US", {
   type: "ordinal",
@@ -31,23 +27,6 @@ function formatPlace(place: number) {
     default:
       return `${place}th`;
   }
-}
-
-function formatPlayerRange(minimum: number, nextMinimum?: number) {
-  // The final tier also covers attendance above the registration capacity.
-  if (nextMinimum === undefined) {
-    return `${minimum}+`;
-  }
-
-  if (nextMinimum === minimum + 1) {
-    return String(minimum);
-  }
-
-  return `${minimum}–${nextMinimum - 1}`;
-}
-
-function formatPercentage(basisPoints: number) {
-  return percentageFormatter.format(basisPoints / 10_000);
 }
 
 export function PayoutDetails({ payoutTiers }: PayoutDetailsProps) {

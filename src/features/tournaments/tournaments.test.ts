@@ -31,6 +31,42 @@ const tournament = {
   rulesetId,
 };
 
+describe("tournament schedule precision", () => {
+  it.each([
+    "2027-01-17T02:00:30.000Z",
+    "2027-01-17T02:00:00.500Z",
+  ])("rejects sub-minute schedule values of %s", (value) => {
+    const scheduledAt = new Date(value);
+
+    expect(createTournamentSchema.safeParse({ scheduledAt }).success).toBe(
+      false,
+    );
+
+    expect(
+      updateTournamentSchema.safeParse({
+        ...tournament,
+        scheduledAt,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      publicationRequirementsSchema.safeParse({
+        scheduledAt,
+        rulesetId,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      tournamentActionSchema.safeParse({
+        id,
+        version: 1,
+        action: "reschedule",
+        scheduledAt,
+      }).success,
+    ).toBe(false);
+  });
+});
+
 describe("tournament creation", () => {
   it("allows an empty draft", () => {
     expect(createTournamentSchema.parse({})).toEqual({

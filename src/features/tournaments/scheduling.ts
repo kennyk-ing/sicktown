@@ -1,5 +1,7 @@
+import { leagueTimeZone } from "#/lib/league-time";
+
 const leagueDateFormatter = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Los_Angeles",
+  timeZone: leagueTimeZone,
   year: "numeric",
   month: "2-digit",
   day: "2-digit",

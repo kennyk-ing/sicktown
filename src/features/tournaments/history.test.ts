@@ -118,6 +118,35 @@ describe("tournament history comparisons", () => {
     expect(changes[0].current).toContain("Jan 23, 2027");
   });
 
+  it("distinguishes repeated local times when daylight saving ends", () => {
+    const previous = structuredClone(original);
+    const current = structuredClone(original);
+
+    previous.scheduledAt = "2027-11-07T08:30:00.000Z";
+    current.scheduledAt = "2027-11-07T09:30:00.000Z";
+
+    const changes = compareTournamentSnapshots(previous, current);
+
+    expect(changes).toHaveLength(1);
+    expect(changes[0].label).toBe("Scheduled time");
+    expect(changes[0].previous).toContain("GMT-7");
+    expect(changes[0].current).toContain("GMT-8");
+  });
+
+  it("preserves historical schedule changes smaller than a minute", () => {
+    const current = structuredClone(original);
+
+    current.scheduledAt = "2027-01-17T02:00:30.000Z";
+
+    expect(compareTournamentSnapshots(original, current)).toEqual([
+      {
+        label: "Scheduled time",
+        previous: original.scheduledAt,
+        current: current.scheduledAt,
+      },
+    ]);
+  });
+
   it("reports changes to the assigned ruleset", () => {
     const current = structuredClone(original);
 
@@ -310,7 +339,7 @@ describe("tournament history comparisons", () => {
 
     expect(compareTournamentSnapshots(original, current)).toEqual([
       {
-        label: "Payouts at 12+ players",
+        label: "Payouts at 12–19 players",
         previous: "60% / 40%",
         current: "40% / 60%",
       },
@@ -331,22 +360,56 @@ describe("tournament history comparisons", () => {
     ]);
   });
 
-  it("reports removed and added payout thresholds", () => {
+  it("reports only the attendance range affected by a moved threshold", () => {
     const current = structuredClone(original);
 
     current.ruleset.payoutTiers[1].minPlayers = 24;
 
     expect(compareTournamentSnapshots(original, current)).toEqual([
       {
-        label: "Payouts at 20+ players",
+        label: "Payouts at 20–23 players",
         previous: "50% / 30% / 20%",
-        current: null,
+        current: "60% / 40%",
       },
+    ]);
+  });
+
+  it("reports a payout change affecting a single attendance count", () => {
+    const current = structuredClone(original);
+
+    current.ruleset.payoutTiers[1].minPlayers = 19;
+
+    expect(compareTournamentSnapshots(original, current)).toEqual([
       {
-        label: "Payouts at 24+ players",
-        previous: null,
+        label: "Payouts at 19 players",
+        previous: "60% / 40%",
         current: "50% / 30% / 20%",
       },
     ]);
+  });
+
+  it("reports the previous tier taking effect when a tier is removed", () => {
+    const current = structuredClone(original);
+
+    current.ruleset.payoutTiers.pop();
+
+    expect(compareTournamentSnapshots(original, current)).toEqual([
+      {
+        label: "Payouts at 20+ players",
+        previous: "50% / 30% / 20%",
+        current: "60% / 40%",
+      },
+    ]);
+  });
+
+  it("ignores additional thresholds that do not change payouts", () => {
+    const current = structuredClone(original);
+
+    current.ruleset.payoutTiers.push({
+      minPlayers: 24,
+      basisPoints: [5000, 3000, 2000],
+    });
+
+    expect(compareTournamentSnapshots(original, current)).toEqual([]);
   });
 });

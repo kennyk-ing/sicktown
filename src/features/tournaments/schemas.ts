@@ -3,6 +3,16 @@ import { idSchema } from "#/lib/validation";
 
 const versionSchema = z.int32().positive();
 
+function scheduleSchema(error: string) {
+  return z.date({ error }).refine((date) => date.getTime() % 60_000 === 0, {
+    error: "Scheduled times must use whole minutes",
+  });
+}
+
+const scheduledAtSchema = scheduleSchema(
+  "A scheduled date and time are required",
+);
+
 const nameSchema = z
   .string()
   .trim()
@@ -27,7 +37,7 @@ export const tournamentReasonSchema = z
 export const createTournamentSchema = z.strictObject({
   name: nameSchema.default(null),
   description: descriptionSchema.default(null),
-  scheduledAt: z.date().nullable().default(null),
+  scheduledAt: scheduledAtSchema.nullable().default(null),
   rulesetId: idSchema.nullable().default(null),
 });
 
@@ -39,7 +49,7 @@ export const updateTournamentSchema = z.strictObject({
   version: versionSchema,
   name: nameSchema,
   description: descriptionSchema,
-  scheduledAt: z.date().nullable(),
+  scheduledAt: scheduledAtSchema.nullable(),
   rulesetId: idSchema.nullable(),
   reason: tournamentReasonSchema,
   confirmSchedule: z.boolean().optional(),
@@ -50,7 +60,7 @@ export type UpdateTournamentInput = z.infer<typeof updateTournamentSchema>;
 // Validate the stored configuration before publishing or saving
 // changes to an already published tournament.
 export const publicationRequirementsSchema = z.object({
-  scheduledAt: z.date({ error: "A scheduled date and time are required" }),
+  scheduledAt: scheduledAtSchema,
   rulesetId: z.uuid({ error: "A ruleset is required" }),
 });
 
@@ -73,9 +83,7 @@ export const tournamentActionSchema = z.discriminatedUnion("action", [
   z.strictObject({
     ...actionFields,
     action: z.literal("reschedule"),
-    scheduledAt: z.date({
-      error: "A new scheduled date and time are required",
-    }),
+    scheduledAt: scheduleSchema("A new scheduled date and time are required"),
     confirmSchedule: z.boolean().optional(),
   }),
   z.strictObject({
