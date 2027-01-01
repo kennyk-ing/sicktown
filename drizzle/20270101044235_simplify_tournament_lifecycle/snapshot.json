@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d06b8466-dd8a-46f6-a2fd-88b3de2d6bad",
+  "prevIds": [
+    "bed2b52c-4431-4632-b21b-c01a09d43410"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "tournament_history"
+      ],
+      "writes": [
+        "s|ck|public.tournament_history.tournament_history_action"
+      ],
+      "reads": [
+        "n|tbl|public.tournament_history",
+        "n|sch|public",
+        "n|col|public.tournament_history.action",
+        "e|col|public.tournament_history.action"
+      ],
+      "sqlHash": "a5b2d28b9e763f3e"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"tournament_history\",\"tournament_history_action\"]",
+      "set": {
+        "value": "\"action\" in ('published', 'updated', 'rulesetUpdated', 'postponed', 'rescheduled', 'cancelled')"
+      }
+    }
+  ]
+}

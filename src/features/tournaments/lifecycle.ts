@@ -10,18 +10,14 @@ const transitions: Record<
     publish: "scheduled",
   },
   scheduled: {
-    unpublish: "draft",
     postpone: "postponed",
     cancel: "cancelled",
   },
   postponed: {
-    unpublish: "draft",
     reschedule: "scheduled",
     cancel: "cancelled",
   },
-  cancelled: {
-    restore: "draft",
-  },
+  cancelled: {},
 };
 
 export function getNextTournamentStatus(

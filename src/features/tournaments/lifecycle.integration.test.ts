@@ -7,11 +7,7 @@ import { payoutTiers, rulesets, tournamentHistory } from "#/db/schema";
 import { findCancellationSnapshot } from "./history.server";
 import { deleteTournament, transitionTournament } from "./lifecycle.server";
 import type { TournamentActionInput } from "./schemas";
-import {
-  createTournament,
-  findTournamentById,
-  updateTournament,
-} from "./service.server";
+import { createTournament, findTournamentById } from "./service.server";
 
 const actorId = "test-admin";
 const scheduledAt = new Date("2099-01-17T02:00:00Z");
@@ -380,96 +376,7 @@ describe("postponement and rescheduling", () => {
   });
 });
 
-describe("unpublishing and republication", () => {
-  it("returns a published tournament to private preparation", async () => {
-    const published = await createPublishedTournament();
-
-    await transition({
-      id: published.id,
-      version: published.version,
-      action: "unpublish",
-      reason: null,
-    });
-
-    expect(await findTournamentById(published.id, "user")).toBeNull();
-
-    expect(await findTournamentById(published.id, "admin")).toMatchObject({
-      status: "draft",
-      scheduledAt,
-      rulesetId: published.rulesetId,
-    });
-
-    const history = await getHistory(published.id);
-
-    expect(history.map((entry) => entry.action)).toEqual([
-      "published",
-      "unpublished",
-    ]);
-  });
-
-  it("records cumulative private changes when republishing", async () => {
-    const published = await createPublishedTournament();
-
-    const draft = await transition({
-      id: published.id,
-      version: published.version,
-      action: "unpublish",
-      reason: null,
-    });
-
-    const firstEdit = await updateTournament(
-      {
-        ...draft,
-        name: "Temporary name",
-        description: null,
-        scheduledAt,
-        rulesetId: published.rulesetId,
-        reason: null,
-      },
-      actorId,
-    );
-
-    assert(firstEdit.status === "updated");
-
-    const secondEdit = await updateTournament(
-      {
-        id: draft.id,
-        version: firstEdit.version,
-        name: "Spring Tournament",
-        description: "New schedule",
-        scheduledAt: replacementDate,
-        rulesetId: published.rulesetId,
-        reason: null,
-      },
-      actorId,
-    );
-
-    assert(secondEdit.status === "updated");
-
-    await transition({
-      id: draft.id,
-      version: secondEdit.version,
-      action: "publish",
-      reason: "Updated event details",
-    });
-
-    const history = await getHistory(draft.id);
-
-    expect(history.map((entry) => entry.action)).toEqual([
-      "published",
-      "unpublished",
-      "republished",
-    ]);
-
-    expect(history[2].snapshot).toMatchObject({
-      name: "Spring Tournament",
-      description: "New schedule",
-      scheduledAt: replacementDate.toISOString(),
-    });
-  });
-});
-
-describe("cancellation and restoration", () => {
+describe("cancellation", () => {
   it("keeps cancelled tournaments visible", async () => {
     const cancelled = await createCancelledTournament();
 
@@ -498,75 +405,50 @@ describe("cancellation and restoration", () => {
     expect(snapshot?.ruleset.buyIn.amount).toBe(50);
   });
 
-  it("restores a cancelled tournament as a private draft", async () => {
-    const cancelled = await createCancelledTournament();
+  it("allows cancellation of a postponed tournament", async () => {
+    const published = await createPublishedTournament();
 
-    await transition({
-      id: cancelled.id,
-      version: cancelled.version,
-      action: "restore",
+    const postponed = await transition({
+      id: published.id,
+      version: published.version,
+      action: "postpone",
       reason: null,
     });
 
-    expect(await findTournamentById(cancelled.id, "user")).toBeNull();
-
-    expect(await findTournamentById(cancelled.id, "admin")).toMatchObject({
-      status: "draft",
-      rulesetId: cancelled.rulesetId,
+    await transition({
+      ...postponed,
+      action: "cancel",
+      reason: "Unable to find a replacement date",
     });
+
+    expect(await findTournamentById(published.id, "user")).toMatchObject({
+      status: "cancelled",
+    });
+
+    const history = await getHistory(published.id);
+
+    expect(history.map((entry) => entry.action)).toEqual([
+      "published",
+      "postponed",
+      "cancelled",
+    ]);
   });
 
-  it("requires a replacement when the original ruleset is retired", async () => {
+  it("prevents publishing a cancelled tournament", async () => {
     const cancelled = await createCancelledTournament();
-
-    await db
-      .update(rulesets)
-      .set({ retiredAt: new Date() })
-      .where(eq(rulesets.id, cancelled.rulesetId));
 
     const result = await transitionTournament(
       {
         id: cancelled.id,
         version: cancelled.version,
-        action: "restore",
+        action: "publish",
         reason: null,
       },
       actorId,
     );
 
-    expect(result).toEqual({ status: "ruleset-retired" });
-
-    expect(await findTournamentById(cancelled.id, "admin")).toMatchObject({
-      status: "cancelled",
-    });
-  });
-
-  it("accepts an active replacement while preserving cancellation history", async () => {
-    const cancelled = await createCancelledTournament();
-    const replacement = await createRuleset();
-
-    await db
-      .update(rulesets)
-      .set({ retiredAt: new Date() })
-      .where(eq(rulesets.id, cancelled.rulesetId));
-
-    await transition({
-      id: cancelled.id,
-      version: cancelled.version,
-      action: "restore",
-      rulesetId: replacement.id,
-      reason: null,
-    });
-
-    expect(await findTournamentById(cancelled.id, "admin")).toMatchObject({
-      status: "draft",
-      rulesetId: replacement.id,
-    });
-
-    const history = await getHistory(cancelled.id);
-
-    expect(history[2].action).toBe("restored");
-    expect(history[2].snapshot).toEqual(history[1].snapshot);
+    expect(result).toEqual({ status: "invalid-status" });
+    expect(await getHistory(cancelled.id)).toHaveLength(2);
   });
 });
 
@@ -669,20 +551,6 @@ describe("tournament deletion", () => {
     expect(result).toEqual({ status: "deleted" });
     expect(await findTournamentById(cancelled.id, "admin")).toBeNull();
     expect(await getHistory(cancelled.id)).toEqual([]);
-  });
-
-  it("deletes a previously published draft", async () => {
-    const published = await createPublishedTournament();
-
-    const draft = await transition({
-      id: published.id,
-      version: published.version,
-      action: "unpublish",
-      reason: null,
-    });
-
-    expect(await deleteTournament(draft)).toEqual({ status: "deleted" });
-    expect(await getHistory(draft.id)).toEqual([]);
   });
 
   it("prevents deletion of a scheduled tournament", async () => {

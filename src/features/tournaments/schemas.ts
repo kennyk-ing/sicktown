@@ -68,10 +68,6 @@ export const tournamentActionSchema = z.discriminatedUnion("action", [
   }),
   z.strictObject({
     ...actionFields,
-    action: z.literal("unpublish"),
-  }),
-  z.strictObject({
-    ...actionFields,
     action: z.literal("postpone"),
   }),
   z.strictObject({
@@ -85,11 +81,6 @@ export const tournamentActionSchema = z.discriminatedUnion("action", [
   z.strictObject({
     ...actionFields,
     action: z.literal("cancel"),
-  }),
-  z.strictObject({
-    ...actionFields,
-    action: z.literal("restore"),
-    rulesetId: idSchema.optional(),
   }),
 ]);
 

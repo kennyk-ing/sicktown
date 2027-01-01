@@ -1,0 +1,1 @@
+ALTER TABLE "tournament_history" DROP CONSTRAINT "tournament_history_action", ADD CONSTRAINT "tournament_history_action" CHECK ("action" in ('published', 'updated', 'rulesetUpdated', 'postponed', 'rescheduled', 'cancelled'));

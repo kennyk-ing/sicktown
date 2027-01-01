@@ -231,16 +231,6 @@ describe("tournament actions", () => {
     ).toBe(false);
   });
 
-  it("allows a replacement ruleset during restoration", () => {
-    expect(
-      tournamentActionSchema.safeParse({
-        ...action,
-        action: "restore",
-        rulesetId,
-      }).success,
-    ).toBe(true);
-  });
-
   it("requires a version when deleting a tournament", () => {
     expect(deleteTournamentSchema.safeParse({ id }).success).toBe(false);
   });
@@ -251,12 +241,9 @@ describe("tournament lifecycle", () => {
     [
       ["draft", "publish", "scheduled"],
       ["scheduled", "postpone", "postponed"],
-      ["scheduled", "unpublish", "draft"],
       ["scheduled", "cancel", "cancelled"],
       ["postponed", "reschedule", "scheduled"],
-      ["postponed", "unpublish", "draft"],
       ["postponed", "cancel", "cancelled"],
-      ["cancelled", "restore", "draft"],
     ];
 
   it.each(
@@ -268,13 +255,15 @@ describe("tournament lifecycle", () => {
   const invalidTransitions: [TournamentStatus, TournamentAction][] = [
     ["draft", "postpone"],
     ["draft", "cancel"],
+    ["draft", "reschedule"],
     ["scheduled", "publish"],
-    ["scheduled", "restore"],
+    ["scheduled", "reschedule"],
     ["postponed", "publish"],
     ["postponed", "postpone"],
     ["cancelled", "publish"],
+    ["cancelled", "postpone"],
     ["cancelled", "reschedule"],
-    ["cancelled", "unpublish"],
+    ["cancelled", "cancel"],
   ];
 
   it.each(

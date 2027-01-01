@@ -1,11 +1,7 @@
 import { and, eq } from "drizzle-orm";
-import { db, type Transaction } from "#/db/index.server";
+import { db } from "#/db/index.server";
 import { type TournamentHistoryAction, tournaments } from "#/db/schema";
-import {
-  findCancellationSnapshot,
-  recordTournamentHistory,
-  wasPreviouslyPublished,
-} from "./history.server";
+import { recordTournamentHistory } from "./history.server";
 import { canDeleteTournament, getNextTournamentStatus } from "./lifecycle";
 import {
   type DeleteTournamentInput,
@@ -16,32 +12,13 @@ import {
 import { checkSchedule, readEligibleRuleset } from "./service.server";
 import { createTournamentSnapshot } from "./snapshots";
 
-// Publication is handled separately because its history action depends
-// on whether players have previously seen the tournament.
+// Require a corresponding history entry for every lifecycle action.
 const historyActions = {
-  unpublish: "unpublished",
+  publish: "published",
   postpone: "postponed",
   reschedule: "rescheduled",
   cancel: "cancelled",
-  restore: "restored",
-} as const satisfies Record<
-  Exclude<TournamentAction, "publish">,
-  TournamentHistoryAction
->;
-
-async function getHistoryAction(
-  tx: Transaction,
-  tournamentId: string,
-  action: TournamentAction,
-): Promise<TournamentHistoryAction> {
-  if (action === "publish") {
-    return (await wasPreviouslyPublished(tx, tournamentId))
-      ? "republished"
-      : "published";
-  }
-
-  return historyActions[action];
-}
+} as const satisfies Record<TournamentAction, TournamentHistoryAction>;
 
 export async function transitionTournament(
   input: TournamentActionInput,
@@ -70,38 +47,26 @@ export async function transitionTournament(
     }
 
     // Rescheduling replaces the previous date. Other actions preserve it.
-    const scheduledAt =
-      input.action === "reschedule" ? input.scheduledAt : current.scheduledAt;
-
-    // A cancelled tournament may reference a ruleset that has since
-    // been retired. Restoration can supply an active replacement.
-    const rulesetId =
-      input.action === "restore"
-        ? (input.rulesetId ?? current.rulesetId)
-        : current.rulesetId;
-
     const requirements = publicationRequirementsSchema.safeParse({
-      scheduledAt,
-      rulesetId,
+      scheduledAt:
+        input.action === "reschedule" ? input.scheduledAt : current.scheduledAt,
+      rulesetId: current.rulesetId,
     });
 
     if (!requirements.success) {
       return { status: "incomplete" } as const;
     }
 
-    const schedule = requirements.data.scheduledAt;
+    const { scheduledAt, rulesetId } = requirements.data;
 
     if (
       action === "reschedule" &&
-      schedule.getTime() === current.scheduledAt?.getTime()
+      scheduledAt.getTime() === current.scheduledAt?.getTime()
     ) {
       return { status: "schedule-unchanged" } as const;
     }
 
-    const assignment = await readEligibleRuleset(
-      tx,
-      requirements.data.rulesetId,
-    );
+    const assignment = await readEligibleRuleset(tx, rulesetId);
 
     if (assignment.status !== "eligible") return assignment;
 
@@ -113,30 +78,19 @@ export async function transitionTournament(
       (input.action === "publish" || input.action === "reschedule") &&
       !input.confirmSchedule
     ) {
-      const warning = await checkSchedule(tx, id, schedule);
+      const warning = await checkSchedule(tx, id, scheduledAt);
 
       if (warning) return warning;
     }
 
-    // Restoration returns the tournament to private preparation.
-    // Keep the last public configuration in history until republication.
-    const snapshot =
-      action === "restore"
-        ? await findCancellationSnapshot(tx, id)
-        : createTournamentSnapshot(
-            {
-              name: current.name,
-              description: current.description,
-              scheduledAt: schedule,
-            },
-            assignment.ruleset,
-          );
-
-    if (!snapshot) {
-      throw new Error("Cancelled tournament is missing its history snapshot");
-    }
-
-    const historyAction = await getHistoryAction(tx, id, action);
+    const snapshot = createTournamentSnapshot(
+      {
+        name: current.name,
+        description: current.description,
+        scheduledAt,
+      },
+      assignment.ruleset,
+    );
 
     // Include the original version in the update condition. If someone
     // changed the tournament while we were validating it, no row matches.
@@ -144,8 +98,7 @@ export async function transitionTournament(
       .update(tournaments)
       .set({
         status: nextStatus,
-        scheduledAt: schedule,
-        rulesetId: requirements.data.rulesetId,
+        scheduledAt,
         version: version + 1,
       })
       .where(and(eq(tournaments.id, id), eq(tournaments.version, version)))
@@ -158,7 +111,7 @@ export async function transitionTournament(
     await recordTournamentHistory(tx, {
       tournamentId: id,
       actorId,
-      action: historyAction,
+      action: historyActions[action],
       reason,
       snapshot,
     });

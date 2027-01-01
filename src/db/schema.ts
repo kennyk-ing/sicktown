@@ -382,10 +382,7 @@ export const tournamentHistoryActions = [
   "rulesetUpdated",
   "postponed",
   "rescheduled",
-  "unpublished",
-  "republished",
   "cancelled",
-  "restored",
 ] as const;
 
 export type TournamentHistoryAction = (typeof tournamentHistoryActions)[number];

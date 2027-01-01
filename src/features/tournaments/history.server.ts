@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { db, Transaction } from "#/db/index.server";
 import { type TournamentHistoryAction, tournamentHistory } from "#/db/schema";
 import { type TournamentSnapshot, tournamentSnapshotSchema } from "./snapshots";
@@ -20,29 +20,12 @@ export async function recordTournamentHistory(
   await tx.insert(tournamentHistory).values(entry);
 }
 
-export async function wasPreviouslyPublished(
-  tx: Transaction,
-  tournamentId: string,
-) {
-  // Private drafts never generate history. Any existing entry means
-  // the tournament has already been published at least once.
-  const [entry] = await tx
-    .select({ id: tournamentHistory.id })
-    .from(tournamentHistory)
-    .where(eq(tournamentHistory.tournamentId, tournamentId))
-    .limit(1);
-
-  return entry !== undefined;
-}
-
-// Both the database client and transaction client support select queries.
-// This allows the same reader to be used for display and restoration.
+// Cancelled tournaments retain the configuration players saw when
+// they were cancelled, even if the assigned ruleset is later edited.
 export async function findCancellationSnapshot(
   client: Pick<typeof db, "select">,
   tournamentId: string,
 ): Promise<TournamentSnapshot | null> {
-  // A tournament may have been restored and cancelled multiple times.
-  // Use the most recent cancellation.
   const [entry] = await client
     .select({ snapshot: tournamentHistory.snapshot })
     .from(tournamentHistory)
@@ -52,7 +35,6 @@ export async function findCancellationSnapshot(
         eq(tournamentHistory.action, "cancelled"),
       ),
     )
-    .orderBy(desc(tournamentHistory.createdAt), desc(tournamentHistory.id))
     .limit(1);
 
   if (!entry) return null;
