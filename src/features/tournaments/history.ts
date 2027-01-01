@@ -2,7 +2,10 @@ import {
   formatPercentage,
   formatPlayerRange,
 } from "#/features/rulesets/payouts";
-import { formatLeagueDateTime } from "#/lib/league-time";
+import {
+  formatLeagueDateTime,
+  formatLeagueDateTimeWithZone,
+} from "#/lib/league-time";
 import type { TournamentSnapshot } from "./snapshots";
 
 export type TournamentChange = {
@@ -135,8 +138,14 @@ export function compareTournamentSnapshots(
 
   // Compare the actual instants before formatting them for display.
   if (previousDate.getTime() !== currentDate.getTime()) {
-    const oldTime = formatLeagueDateTime(previousDate);
-    const newTime = formatLeagueDateTime(currentDate);
+    let oldTime = formatLeagueDateTime(previousDate);
+    let newTime = formatLeagueDateTime(currentDate);
+
+    // Include PST or PDT only when the local times appear identical.
+    if (oldTime === newTime) {
+      oldTime = formatLeagueDateTimeWithZone(previousDate);
+      newTime = formatLeagueDateTimeWithZone(currentDate);
+    }
 
     // Older snapshots may contain changes smaller than a minute.
     const needsPrecision = oldTime === newTime;

@@ -8,6 +8,10 @@ const navItems = linkOptions([
     activeOptions: { exact: true },
   },
   {
+    to: "/tournaments",
+    label: "Tournaments",
+  },
+  {
     to: "/players",
     label: "Players",
   },

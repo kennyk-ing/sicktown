@@ -9,6 +9,7 @@ import {
   tournamentHistory,
   tournaments,
 } from "#/db/schema";
+import { transitionTournament } from "./lifecycle.server";
 import type { CreateTournamentInput } from "./schemas";
 import {
   createTournament,
@@ -123,6 +124,102 @@ async function createTournamentList() {
 }
 
 describe("listTournaments", () => {
+  it("includes the assigned ruleset's buy-in", async () => {
+    const ruleset = await createRuleset();
+
+    await createDraft({
+      ...emptyDraft,
+      rulesetId: ruleset.id,
+    });
+
+    const [tournament] = await listTournaments("admin");
+
+    expect(tournament.buyInAmount).toBe(50);
+  });
+
+  it("returns an unknown buy-in for a draft without a ruleset", async () => {
+    await createDraft();
+
+    const [tournament] = await listTournaments("admin");
+
+    expect(tournament.buyInAmount).toBeNull();
+  });
+
+  it("preserves a zero-dollar buy-in", async () => {
+    const ruleset = await createRuleset();
+
+    await db
+      .update(rulesets)
+      .set({
+        buyInAmount: 0,
+        buyInVipContribution: 0,
+      })
+      .where(eq(rulesets.id, ruleset.id));
+
+    await createDraft({
+      ...emptyDraft,
+      rulesetId: ruleset.id,
+    });
+
+    const [tournament] = await listTournaments("admin");
+
+    expect(tournament.buyInAmount).toBe(0);
+  });
+
+  it("preserves the cancelled tournament's original buy-in", async () => {
+    await createActor();
+
+    const ruleset = await createRuleset();
+
+    const draft = await createDraft({
+      ...emptyDraft,
+      name: "Winter Tournament",
+      scheduledAt: new Date("2099-01-17T02:00:00Z"),
+      rulesetId: ruleset.id,
+    });
+
+    const published = await transitionTournament(
+      {
+        id: draft.id,
+        version: draft.version,
+        action: "publish",
+        reason: null,
+      },
+      actorId,
+    );
+
+    assert(published.status === "transitioned");
+
+    const cancelled = await transitionTournament(
+      {
+        id: draft.id,
+        version: published.version,
+        action: "cancel",
+        reason: null,
+      },
+      actorId,
+    );
+
+    assert(cancelled.status === "transitioned");
+
+    // The shared ruleset remains editable after cancellation.
+    await db
+      .update(rulesets)
+      .set({ buyInAmount: 75 })
+      .where(eq(rulesets.id, ruleset.id));
+
+    const result = await listTournaments("user");
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      id: draft.id,
+      status: "cancelled",
+      buyInAmount: 50,
+    });
+
+    expect(result[0]).not.toHaveProperty("cancellationSnapshot");
+  });
+
   it("returns an empty list when there are no tournaments", async () => {
     expect(await listTournaments("admin")).toEqual([]);
   });

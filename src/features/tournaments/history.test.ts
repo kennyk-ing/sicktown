@@ -114,8 +114,10 @@ describe("tournament history comparisons", () => {
 
     expect(changes).toHaveLength(1);
     expect(changes[0].label).toBe("Scheduled time");
-    expect(changes[0].previous).toContain("Jan 16, 2027");
-    expect(changes[0].current).toContain("Jan 23, 2027");
+    expect(changes[0].previous).toContain("Sat, Jan 16, 2027");
+    expect(changes[0].current).toContain("Sat, Jan 23, 2027");
+    expect(changes[0].previous).not.toMatch(/PST|PDT|GMT/);
+    expect(changes[0].current).not.toMatch(/PST|PDT|GMT/);
   });
 
   it("distinguishes repeated local times when daylight saving ends", () => {
@@ -129,8 +131,8 @@ describe("tournament history comparisons", () => {
 
     expect(changes).toHaveLength(1);
     expect(changes[0].label).toBe("Scheduled time");
-    expect(changes[0].previous).toContain("GMT-7");
-    expect(changes[0].current).toContain("GMT-8");
+    expect(changes[0].previous).toContain("PDT");
+    expect(changes[0].current).toContain("PST");
   });
 
   it("preserves historical schedule changes smaller than a minute", () => {

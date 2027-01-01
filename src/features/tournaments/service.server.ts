@@ -3,7 +3,7 @@ import { and, asc, eq, ne } from "drizzle-orm";
 import { hasPermission } from "#/auth/permissions";
 import type { Role } from "#/auth/roles";
 import { db, type Transaction } from "#/db/index.server";
-import { rulesets, tournaments } from "#/db/schema";
+import { rulesets, tournamentHistory, tournaments } from "#/db/schema";
 import { readRuleset } from "#/features/rulesets/service.server";
 import {
   readTournamentHistory,
@@ -16,7 +16,11 @@ import {
   publicationRequirementsSchema,
   type UpdateTournamentInput,
 } from "./schemas";
-import { createTournamentSnapshot, toStandaloneRuleset } from "./snapshots";
+import {
+  createTournamentSnapshot,
+  toStandaloneRuleset,
+  tournamentSnapshotSchema,
+} from "./snapshots";
 
 function visibilityFilter(role: Role) {
   // Drizzle omits undefined conditions, allowing administrators
@@ -28,18 +32,46 @@ function visibilityFilter(role: Role) {
   return ne(tournaments.status, "draft");
 }
 
-export const listTournaments = (role: Role) =>
-  db
+export async function listTournaments(role: Role) {
+  const rows = await db
     .select({
       id: tournaments.id,
       name: tournaments.name,
-      description: tournaments.description,
       status: tournaments.status,
       scheduledAt: tournaments.scheduledAt,
+      buyInAmount: rulesets.buyInAmount,
+      cancellationSnapshot: tournamentHistory.snapshot,
     })
     .from(tournaments)
+    // Incomplete drafts may not have an assigned ruleset.
+    .leftJoin(rulesets, eq(tournaments.rulesetId, rulesets.id))
+    // Cancellation is final, so there is only one cancellation entry
+    // for each tournament that has been cancelled.
+    .leftJoin(
+      tournamentHistory,
+      and(
+        eq(tournamentHistory.tournamentId, tournaments.id),
+        eq(tournamentHistory.action, "cancelled"),
+      ),
+    )
     .where(visibilityFilter(role))
     .orderBy(asc(tournaments.scheduledAt), asc(tournaments.id));
+
+  return rows.map(({ cancellationSnapshot, ...tournament }) => {
+    if (tournament.status !== "cancelled") {
+      return tournament;
+    }
+
+    // Subsequent ruleset edits must not change a cancelled tournament's
+    // advertised buy-in. Never fall back to the current configuration.
+    const snapshot = tournamentSnapshotSchema.safeParse(cancellationSnapshot);
+
+    return {
+      ...tournament,
+      buyInAmount: snapshot.success ? snapshot.data.ruleset.buyIn.amount : null,
+    };
+  });
+}
 
 export const findTournamentById = (tournamentId: string, role: Role) =>
   readTournament(db, tournamentId, role);
