@@ -52,6 +52,14 @@ export function RulesetActions({
       } as const;
     }
 
+    if (result.status === "assigned") {
+      return {
+        success: false,
+        error:
+          "This ruleset is assigned to a draft, scheduled or postponed tournament. Remove or replace the assignment before retiring it.",
+      } as const;
+    }
+
     // Refresh the displayed status even if another administrator
     // has already completed the requested action.
     await router.invalidate({ sync: true });
@@ -116,6 +124,13 @@ export function RulesetActions({
           success: false,
           error:
             "This ruleset has changed since you opened it. Cancel and reload the page to review the latest configuration before deleting it.",
+        } as const;
+
+      case "assigned":
+        return {
+          success: false,
+          error:
+            "This ruleset is still referenced by a tournament, including possibly a cancelled tournament. Remove the assignment before deleting it.",
         } as const;
 
       case "deleted":

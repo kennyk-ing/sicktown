@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { assert, describe, expect, it } from "vitest";
 import { db } from "#/db/index.server";
-import { rulesets } from "#/db/schema";
+import { rulesets, tournaments } from "#/db/schema";
 import { type RulesetInput, rulesetSchema } from "./schemas";
 import {
   createRuleset,
@@ -903,5 +903,179 @@ describe("deleteRuleset", () => {
       expect(deletion.status).toBe("deleted");
       expect(await findRulesetById(id)).toBeNull();
     }
+  });
+});
+
+describe("tournament ruleset assignments", () => {
+  async function setup(
+    status: "draft" | "scheduled" | "postponed" | "cancelled",
+  ) {
+    const result = await createRuleset(regularRuleset);
+
+    assert(result.status === "created");
+
+    const [tournament] = await db
+      .insert(tournaments)
+      .values({
+        status,
+        rulesetId: result.id,
+        scheduledAt:
+          status === "draft" ? null : new Date("2099-01-17T02:00:00Z"),
+      })
+      .returning();
+
+    return {
+      rulesetId: result.id,
+      tournamentId: tournament.id,
+    };
+  }
+
+  it.each([
+    "draft",
+    "scheduled",
+    "postponed",
+  ] as const)("prevents retirement while assigned to a %s tournament", async (status) => {
+    const { rulesetId } = await setup(status);
+
+    const result = await setRulesetRetired({
+      id: rulesetId,
+      retired: true,
+    });
+
+    expect(result).toEqual({ status: "assigned" });
+
+    const stored = await findRulesetById(rulesetId);
+
+    expect(stored?.retiredAt).toBeNull();
+  });
+
+  it("allows retirement when only cancelled tournaments reference the ruleset", async () => {
+    const { rulesetId } = await setup("cancelled");
+
+    const result = await setRulesetRetired({
+      id: rulesetId,
+      retired: true,
+    });
+
+    expect(result).toEqual({ status: "retired" });
+
+    const stored = await findRulesetById(rulesetId);
+
+    expect(stored?.retiredAt).toBeInstanceOf(Date);
+  });
+
+  it("prevents retirement when both active and cancelled tournaments reference the ruleset", async () => {
+    const { rulesetId } = await setup("cancelled");
+
+    await db.insert(tournaments).values({
+      rulesetId,
+      status: "scheduled",
+      scheduledAt: new Date("2099-02-14T02:00:00Z"),
+    });
+
+    const result = await setRulesetRetired({
+      id: rulesetId,
+      retired: true,
+    });
+
+    expect(result).toEqual({ status: "assigned" });
+  });
+
+  it("allows retirement after removing the last active assignment", async () => {
+    const { rulesetId, tournamentId } = await setup("draft");
+
+    await db
+      .update(tournaments)
+      .set({ rulesetId: null })
+      .where(eq(tournaments.id, tournamentId));
+
+    const result = await setRulesetRetired({
+      id: rulesetId,
+      retired: true,
+    });
+
+    expect(result).toEqual({ status: "retired" });
+  });
+
+  it("allows restoration of a retired ruleset referenced by a cancelled tournament", async () => {
+    const { rulesetId } = await setup("cancelled");
+
+    await setRulesetRetired({
+      id: rulesetId,
+      retired: true,
+    });
+
+    const result = await setRulesetRetired({
+      id: rulesetId,
+      retired: false,
+    });
+
+    expect(result).toEqual({ status: "restored" });
+  });
+
+  it.each([
+    "draft",
+    "scheduled",
+    "postponed",
+    "cancelled",
+  ] as const)("prevents deletion while referenced by a %s tournament", async (status) => {
+    const { rulesetId } = await setup(status);
+
+    const result = await deleteRuleset({
+      id: rulesetId,
+      version: 1,
+    });
+
+    expect(result).toEqual({ status: "assigned" });
+    expect(await findRulesetById(rulesetId)).not.toBeNull();
+  });
+
+  it("prevents deletion of a retired ruleset referenced by a cancelled tournament", async () => {
+    const { rulesetId } = await setup("cancelled");
+
+    await setRulesetRetired({
+      id: rulesetId,
+      retired: true,
+    });
+
+    const result = await deleteRuleset({
+      id: rulesetId,
+      version: 1,
+    });
+
+    expect(result).toEqual({ status: "assigned" });
+  });
+
+  it("allows deletion after removing the last tournament reference", async () => {
+    const { rulesetId, tournamentId } = await setup("draft");
+
+    await db.delete(tournaments).where(eq(tournaments.id, tournamentId));
+
+    const result = await deleteRuleset({
+      id: rulesetId,
+      version: 1,
+    });
+
+    expect(result).toEqual({ status: "deleted" });
+    expect(await findRulesetById(rulesetId)).toBeNull();
+  });
+
+  it("allows deletion of an unrelated ruleset", async () => {
+    const { rulesetId } = await setup("scheduled");
+
+    const other = await createRuleset({
+      ...regularRuleset,
+      name: "Unassigned Rules",
+    });
+
+    assert(other.status === "created");
+
+    const result = await deleteRuleset({
+      id: other.id,
+      version: 1,
+    });
+
+    expect(result).toEqual({ status: "deleted" });
+    expect(await findRulesetById(rulesetId)).not.toBeNull();
   });
 });

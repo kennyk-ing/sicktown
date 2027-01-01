@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { asc, DrizzleQueryError, eq, sql } from "drizzle-orm";
+import { and, asc, DrizzleQueryError, eq, inArray, sql } from "drizzle-orm";
 import { DatabaseError } from "pg";
 import { db, type Transaction } from "#/db/index.server";
 import {
@@ -8,6 +8,7 @@ import {
   payoutTiers,
   rebuyOptions,
   rulesets,
+  tournaments,
 } from "#/db/schema";
 import { type DbRulesetInput, toDbRuleset, toRuleset } from "./mapping.server";
 import type {
@@ -232,6 +233,8 @@ export const setRulesetRetired = async ({
   retired,
 }: SetRulesetRetiredInput) => {
   return db.transaction(async (tx) => {
+    // Tournament assignments acquire this same lock before saving.
+    // This prevents assigning a ruleset while it is being retired.
     const [current] = await tx
       .select({
         retiredAt: rulesets.retiredAt,
@@ -250,8 +253,27 @@ export const setRulesetRetired = async ({
       return { status: "unchanged" } as const;
     }
 
-    // TODO: Prevent retirement while assigned to an active tournament
-    // or used as the default for an upcoming or active season.
+    if (retired) {
+      // Cancelled tournaments preserve their configuration in history
+      // and don't require their assigned ruleset to remain active.
+      const [assignment] = await tx
+        .select({ id: tournaments.id })
+        .from(tournaments)
+        .where(
+          and(
+            eq(tournaments.rulesetId, id),
+            inArray(tournaments.status, ["draft", "scheduled", "postponed"]),
+          ),
+        )
+        .limit(1);
+
+      if (assignment) {
+        return { status: "assigned" } as const;
+      }
+
+      // TODO: Prevent retirement while used as the default for
+      // an upcoming or active season.
+    }
 
     await tx
       .update(rulesets)
@@ -289,8 +311,19 @@ export const deleteRuleset = async ({ id, version }: DeleteRulesetInput) => {
       return { status: "stale" } as const;
     }
 
-    // TODO: Prevent deletion of rulesets referenced by tournaments
-    // or assigned as season defaults.
+    // Any tournament reference prevents deletion, including cancelled
+    // tournaments. The foreign key also enforces this in PostgreSQL.
+    const [reference] = await tx
+      .select({ id: tournaments.id })
+      .from(tournaments)
+      .where(eq(tournaments.rulesetId, id))
+      .limit(1);
+
+    if (reference) {
+      return { status: "assigned" } as const;
+    }
+
+    // TODO: Prevent deletion of rulesets assigned as season defaults.
 
     // The database automatically removes the associated options and tiers.
     await tx.delete(rulesets).where(eq(rulesets.id, id));
