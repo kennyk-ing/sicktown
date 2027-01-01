@@ -1,15 +1,14 @@
 import { eq } from "drizzle-orm";
 import { session, user } from "#/db/auth-schema";
-import { loadTestEnv } from "../load-env";
-import { expect, test } from "./fixtures";
+import { expect, getWorkerBaseURL, test } from "./fixtures";
 
-const headers = {
-  origin: loadTestEnv().BETTER_AUTH_URL,
-};
+function authHeaders() {
+  return { origin: getWorkerBaseURL() };
+}
 
 test("rejects public account registration", async ({ request, database }) => {
   const response = await request.post("/api/auth/sign-up/email", {
-    headers,
+    headers: authHeaders(),
     data: {
       name: "Unauthorized User",
       email: "unauthorized@example.test",
@@ -39,7 +38,7 @@ test("prevents users from promoting themselves to administrator", async ({
   const request = await requestFor(account);
 
   const response = await request.post("/api/auth/admin/set-role", {
-    headers,
+    headers: authHeaders(),
     data: {
       userId: account.id,
       role: "admin",
@@ -67,7 +66,7 @@ test("blocks direct role changes through Better Auth endpoints", async ({
   const request = await requestFor(administrator);
 
   const response = await request.post("/api/auth/admin/set-role", {
-    headers,
+    headers: authHeaders(),
     data: {
       userId: account.id,
       role: "admin",
@@ -96,7 +95,7 @@ test("disables direct account management endpoints", async ({
 
   // Account creation must use Sicktown's application workflow.
   const createResponse = await request.post("/api/auth/admin/create-user", {
-    headers,
+    headers: authHeaders(),
     data: {
       name: "Unauthorized Account",
       email: "unauthorized@example.test",
@@ -110,7 +109,7 @@ test("disables direct account management endpoints", async ({
   // Account suspension and reinstatement must use application workflows.
   for (const action of ["ban-user", "unban-user"]) {
     const response = await request.post(`/api/auth/admin/${action}`, {
-      headers,
+      headers: authHeaders(),
       data: { userId: account.id },
     });
 
@@ -149,13 +148,13 @@ test("blocks direct administrative account and session endpoints", async ({
   }
 
   const listResponse = await request.get("/api/auth/admin/list-users", {
-    headers,
+    headers: authHeaders(),
   });
 
   expect(listResponse.status()).toBe(404);
 
   const getResponse = await request.get("/api/auth/admin/get-user", {
-    headers,
+    headers: authHeaders(),
     params: { id: target.id },
   });
 
@@ -164,7 +163,7 @@ test("blocks direct administrative account and session endpoints", async ({
   const revokeResponse = await request.post(
     "/api/auth/admin/revoke-user-session",
     {
-      headers,
+      headers: authHeaders(),
       data: { sessionToken: targetSession.token },
     },
   );
@@ -174,7 +173,7 @@ test("blocks direct administrative account and session endpoints", async ({
   const revokeAllResponse = await request.post(
     "/api/auth/admin/revoke-user-sessions",
     {
-      headers,
+      headers: authHeaders(),
       data: { userId: target.id },
     },
   );
@@ -204,7 +203,7 @@ test("blocks authentication endpoints outside the allowlist", async ({
   const request = await requestFor(account);
 
   const response = await request.post("/api/auth/update-user", {
-    headers,
+    headers: authHeaders(),
     data: {
       name: "Unauthorized Change",
     },

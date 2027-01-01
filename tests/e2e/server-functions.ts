@@ -4,7 +4,7 @@ import type {
   Request,
   Response,
 } from "@playwright/test";
-import { loadTestEnv } from "../load-env";
+import { getWorkerBaseURL } from "./fixtures";
 
 /**
  * Captures a real server-function response from the running application.
@@ -41,7 +41,7 @@ export function waitForServerFunction(
 export async function replayServerFunction(
   request: APIRequestContext,
   original: Request,
-  origin: string = loadTestEnv().BETTER_AUTH_URL,
+  origin: string = getWorkerBaseURL(),
 ) {
   const originalHeaders = original.headers();
 

@@ -64,7 +64,7 @@ export function parseServerEnv(input: NodeJS.ProcessEnv) {
 
   // E2E mode changes authentication rate limits, so the server must
   // refuse to start unless the test environment safeguards are satisfied.
-  const schema = e2e ? testEnvSchema : envSchema;
+  const schema = e2e ? e2eEnvSchema : envSchema;
 
   return {
     ...schema.parse(input),

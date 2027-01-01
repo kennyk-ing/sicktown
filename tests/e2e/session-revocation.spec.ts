@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import { session, user } from "#/db/auth-schema";
-import { loadTestEnv } from "../load-env";
 import {
   authenticate,
   authenticateContext,
   expect,
+  getWorkerBaseURL,
   signInRequest,
   test,
 } from "./fixtures";
@@ -188,7 +188,7 @@ test("enforces session revocation permissions on the server", async ({
   });
 
   const targetContext = await browser.newContext({
-    baseURL: loadTestEnv().BETTER_AUTH_URL,
+    baseURL: getWorkerBaseURL(),
   });
 
   try {

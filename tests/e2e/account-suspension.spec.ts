@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { eq } from "drizzle-orm";
 import { session, user } from "#/db/auth-schema";
 import { auditLogs, players } from "#/db/schema";
-import { loadTestEnv } from "../load-env";
 import {
   authenticate,
   authenticateContext,
   expect,
+  getWorkerBaseURL,
   signInRequest,
   test,
 } from "./fixtures";
@@ -32,7 +32,7 @@ test("suspends and reinstates an account without restoring revoked sessions", as
     },
   });
 
-  const baseURL = loadTestEnv().BETTER_AUTH_URL;
+  const baseURL = getWorkerBaseURL();
 
   const firstContext = await browser.newContext({ baseURL });
   const secondContext = await browser.newContext({ baseURL });

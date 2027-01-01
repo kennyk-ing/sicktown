@@ -24,9 +24,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "pnpm db:test:migrate && vitest run --config=vitest.integration.config.ts",
-    "test:e2e": "pnpm db:test:migrate && playwright test",
-    "test:e2e:ui": "pnpm db:test:migrate && playwright test --ui",
-    "test:all": "pnpm test && pnpm test:integration && playwright test",
+    "test:e2e": "node tests/migrate-e2e.ts && pnpm build && playwright test",
+    "test:e2e:ui": "pnpm test:e2e --ui",
+    "test:all": "pnpm test && pnpm test:integration && pnpm test:e2e",
     "typecheck": "tsc --noEmit",
     "verify": "pnpm check && pnpm typecheck && pnpm test:all"
   },

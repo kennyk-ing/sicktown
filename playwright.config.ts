@@ -1,17 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
-import { loadTestEnv } from "./tests/load-env";
+import { e2eWorkers, getE2eWorkerCount } from "./src/e2e-workers";
+import { loadE2eEnv } from "./tests/load-env";
 
-const env = loadTestEnv();
-const baseURL = env.BETTER_AUTH_URL;
+const workerCount = getE2eWorkerCount(process.env.SICKTOWN_E2E_WORKERS);
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  workers: 1,
+  workers: workerCount,
   forbidOnly: !!process.env.CI,
   reporter: "list",
 
   use: {
-    baseURL,
     trace: process.env.CI ? "retain-on-failure" : "off",
     screenshot: "only-on-failure",
   },
@@ -23,15 +22,17 @@ export default defineConfig({
     },
   ],
 
-  webServer: {
-    command:
-      "pnpm build && pnpm preview --host localhost --port 18744 --strictPort",
-    url: baseURL,
+  // All preview servers serve the same production build. Each process
+  // receives its own database connection and authentication URL.
+  webServer: e2eWorkers.slice(0, workerCount).map((worker, index) => ({
+    // Vite normally prevents multiple preview servers for the same project.
+    command: `pnpm preview --host localhost --port ${worker.port} --strictPort --bypass-lock`,
+    url: worker.baseURL,
     env: {
-      ...env,
+      ...loadE2eEnv(index),
       SICKTOWN_E2E: "true",
     },
     reuseExistingServer: false,
     timeout: 60_000,
-  },
+  })),
 });

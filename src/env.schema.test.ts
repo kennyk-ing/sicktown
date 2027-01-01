@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getE2eWorker } from "./e2e-workers";
+import { getE2eWorker, getE2eWorkerCount } from "./e2e-workers";
 import { e2eEnvSchema, parseServerEnv, testEnvSchema } from "./env.schema";
 
 const testEnv = {
@@ -28,13 +28,24 @@ describe("server environment", () => {
     ).toBe(false);
   });
 
-  it("allows explicit E2E mode with a valid test environment", () => {
+  it("allows explicit E2E mode with a valid worker environment", () => {
     expect(
       parseServerEnv({
         ...testEnv,
+        DATABASE_URL:
+          "postgresql://sicktown_test@127.0.0.1:5432/sicktown_test_e2e_0",
         SICKTOWN_E2E: "true",
       }).e2e,
     ).toBe(true);
+  });
+
+  it("refuses E2E mode with the integration database", () => {
+    expect(() =>
+      parseServerEnv({
+        ...testEnv,
+        SICKTOWN_E2E: "true",
+      }),
+    ).toThrow();
   });
 
   it("does not infer E2E mode from test credentials", () => {
@@ -101,6 +112,28 @@ describe("test environment safeguards", () => {
 });
 
 describe("E2E worker configuration", () => {
+  it("defaults to one worker when no count is configured", () => {
+    expect(getE2eWorkerCount()).toBe(1);
+  });
+
+  it.each(["1", "4", "8"])("accepts a worker count of %s", (value) => {
+    expect(getE2eWorkerCount(value)).toBe(Number(value));
+  });
+
+  it.each([
+    "",
+    "0",
+    "-1",
+    "9",
+    "1.5",
+    "invalid",
+    "Infinity",
+  ])("rejects an invalid worker count of %s", (value) => {
+    expect(() => getE2eWorkerCount(value)).toThrow(
+      "SICKTOWN_E2E_WORKERS must be an integer",
+    );
+  });
+
   it.each([
     [0, "sicktown_test_e2e_0", 18744],
     [3, "sicktown_test_e2e_3", 18747],

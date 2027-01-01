@@ -9,8 +9,9 @@ import {
 import type { Role } from "#/auth/roles";
 import type { db } from "#/db/index.server";
 import { players } from "#/db/schema";
+import { getE2eWorker, getE2eWorkerCount } from "#/e2e-workers";
 import { resetTestDatabase } from "../db";
-import { loadTestEnv } from "../load-env";
+import { loadE2eEnv } from "../load-env";
 import { verifyTestDatabase } from "../verify-database";
 
 type PlayerFixture = Pick<
@@ -46,6 +47,13 @@ type WorkerFixtures = {
   testDb: typeof db;
 };
 
+// Resolve the URL while a test is running, after Playwright has assigned
+// it to a worker. Request helpers and manually created browser contexts
+// must use the same server as the standard page and request fixtures.
+export function getWorkerBaseURL() {
+  return getE2eWorker(test.info().parallelIndex).baseURL;
+}
+
 async function createTestAccount(
   database: typeof db,
   { role, linkedPlayer }: AccountOptions,
@@ -78,16 +86,34 @@ async function createTestAccount(
 }
 
 export const test = base.extend<Fixtures, WorkerFixtures>({
+  // Playwright uses this URL for relative navigation and API requests.
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires destructured fixture dependencies.
+  baseURL: async ({}, use) => {
+    await use(getWorkerBaseURL());
+  },
+
   testDb: [
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires destructured fixture dependencies.
-    async ({}, use) => {
-      // Load the test environment before importing server modules.
-      Object.assign(process.env, loadTestEnv());
+    async ({}, use, workerInfo) => {
+      const index = workerInfo.parallelIndex;
+      const workerCount = getE2eWorkerCount(process.env.SICKTOWN_E2E_WORKERS);
+
+      // A Playwright CLI override must not start workers for which
+      // we have not prepared databases and application servers.
+      if (workerInfo.config.workers > workerCount) {
+        throw new Error(
+          "Use SICKTOWN_E2E_WORKERS to increase the Playwright worker count",
+        );
+      }
+
+      // Server modules initialize their database and authentication
+      // instances when imported. Configure this worker first.
+      Object.assign(process.env, loadE2eEnv(index));
 
       const { db } = await import("#/db/index.server");
 
       try {
-        await verifyTestDatabase(db.$client, "integration");
+        await verifyTestDatabase(db.$client, index);
         await use(db);
       } finally {
         await db.$client.end();
@@ -97,13 +123,15 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   ],
 
   database: [
-    async ({ testDb }, use) => {
-      await resetTestDatabase(testDb, "integration");
+    async ({ testDb }, use, testInfo) => {
+      const index = testInfo.parallelIndex;
+
+      await resetTestDatabase(testDb, index);
 
       try {
         await use(testDb);
       } finally {
-        await resetTestDatabase(testDb, "integration");
+        await resetTestDatabase(testDb, index);
       }
     },
     { auto: true },
@@ -189,7 +217,7 @@ export async function signInRequest(
 ) {
   const response = await request.post("/api/auth/sign-in/email", {
     headers: {
-      origin: loadTestEnv().BETTER_AUTH_URL,
+      origin: getWorkerBaseURL(),
     },
     data: {
       email: account.email,

@@ -25,3 +25,21 @@ export function getE2eWorker(index: number) {
 
   return e2eWorkers[index];
 }
+
+// Migrations and Playwright must agree on how many databases and
+// application servers to prepare for the current test run.
+export function getE2eWorkerCount(value?: string) {
+  if (value === undefined) {
+    return 1;
+  }
+
+  const count = Number(value);
+
+  if (!Number.isInteger(count) || count < 1 || count > maxE2eWorkers) {
+    throw new Error(
+      `SICKTOWN_E2E_WORKERS must be an integer between 1 and ${maxE2eWorkers}`,
+    );
+  }
+
+  return count;
+}
