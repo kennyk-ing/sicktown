@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { asc, DrizzleQueryError, eq, sql } from "drizzle-orm";
 import { DatabaseError } from "pg";
-import { db } from "#/db/index.server";
+import { db, type Transaction } from "#/db/index.server";
 import {
   addOnOptions,
   bonusOptions,
@@ -17,8 +17,6 @@ import type {
   SetRulesetRetiredInput,
   UpdateRulesetInput,
 } from "./schemas";
-
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 function isRulesetNameTakenError(error: unknown): boolean {
   // Drizzle wraps PostgreSQL errors. Check the original constraint
@@ -55,7 +53,7 @@ export const listRulesets = async () => {
 export const findRulesetById = (rulesetId: string) =>
   readRuleset(db, rulesetId);
 
-async function readRuleset(
+export async function readRuleset(
   client: Pick<typeof db, "query">,
   rulesetId: string,
 ): Promise<Ruleset | null> {
