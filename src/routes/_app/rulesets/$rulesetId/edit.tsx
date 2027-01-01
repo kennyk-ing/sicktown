@@ -81,7 +81,7 @@ type PendingUpdate = {
 
 function RulesetEditor({ ruleset }: RulesetEditorProps) {
   const router = useRouter();
-  const submitRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLButtonElement>(null);
 
   // Keep the original version with the draft, even if loader data refreshes.
   const [original] = useState(() => ({
@@ -149,10 +149,27 @@ function RulesetEditor({ ruleset }: RulesetEditorProps) {
     const result = await rulesetsApi.updateRuleset({
       data: {
         ...pendingUpdate.data,
-        confirmTournamentChanges: true,
+        confirmedTournamentIds: pendingUpdate.tournaments.map(
+          (tournament) => tournament.id,
+        ),
         reason: typeof reason === "string" ? reason : null,
       },
     });
+
+    if (result.status === "confirmation-required") {
+      // Keep the dialog open and preserve the administrator's reason
+      // while they review the updated tournament list.
+      setPendingUpdate({
+        data: pendingUpdate.data,
+        tournaments: result.tournaments,
+      });
+
+      return {
+        success: false,
+        error:
+          "Additional tournaments are affected. Review the updated list before applying these changes.",
+      } as const;
+    }
 
     const error = getUpdateError(result, pendingUpdate.data.name);
 
@@ -259,7 +276,7 @@ function RulesetEditor({ ruleset }: RulesetEditorProps) {
         takenName={takenName}
         submitError={submitError}
         stale={stale}
-        submitRef={submitRef}
+        returnFocusRef={returnFocusRef}
       />
 
       <ConfirmDialog
@@ -268,7 +285,8 @@ function RulesetEditor({ ruleset }: RulesetEditorProps) {
           onOpenChange: (open) => {
             if (!open) setPendingUpdate(null);
           },
-          finalFocus: submitRef,
+          finalFocus: returnFocusRef,
+          confirmDisabled: stale,
         }}
         action="Apply ruleset changes"
         description="These changes affect the following published tournaments and will be visible to players in their change history."

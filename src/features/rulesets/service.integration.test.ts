@@ -1202,6 +1202,102 @@ describe("shared ruleset editing", () => {
     );
   });
 
+  it("requires another confirmation when an additional tournament is affected", async () => {
+    const input = await setup();
+
+    const first = await assign(input.id, "scheduled", "First");
+
+    const initial = await updateRuleset(changeBuyIn(input));
+
+    assert(initial.status === "confirmation-required");
+
+    expect(initial.tournaments).toHaveLength(1);
+
+    // Another tournament becomes affected while the dialog is open.
+    const second = await assign(input.id, "scheduled", "Second");
+
+    const result = await updateRuleset({
+      ...changeBuyIn(input),
+      confirmedTournamentIds: initial.tournaments.map(
+        (tournament) => tournament.id,
+      ),
+    });
+
+    assert(result.status === "confirmation-required");
+
+    expect(result.tournaments).toHaveLength(2);
+
+    expect(result.tournaments.map((tournament) => tournament.id)).toEqual(
+      expect.arrayContaining([first.id, second.id]),
+    );
+
+    const stored = await findRulesetById(input.id);
+
+    expect(stored?.version).toBe(1);
+    expect(stored?.buyIn.amount).toBe(50);
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+
+    const confirmed = await updateRuleset({
+      ...changeBuyIn(input),
+      confirmedTournamentIds: result.tournaments.map(
+        (tournament) => tournament.id,
+      ),
+    });
+
+    expect(confirmed.status).toBe("updated");
+    expect(await db.select().from(tournamentHistory)).toHaveLength(2);
+  });
+
+  it("allows confirmation when a tournament is no longer affected", async () => {
+    const input = await setup();
+
+    const first = await assign(input.id, "scheduled", "First");
+    const second = await assign(input.id, "scheduled", "Second");
+
+    const initial = await updateRuleset(changeBuyIn(input));
+
+    assert(initial.status === "confirmation-required");
+
+    await db
+      .update(tournaments)
+      .set({ status: "cancelled" })
+      .where(eq(tournaments.id, second.id));
+
+    const result = await updateRuleset({
+      ...changeBuyIn(input),
+      confirmedTournamentIds: [first.id, second.id],
+    });
+
+    expect(result.status).toBe("updated");
+
+    const history = await db.select().from(tournamentHistory);
+
+    expect(history).toHaveLength(1);
+    expect(history[0].tournamentId).toBe(first.id);
+  });
+
+  it("rejects confirmation for unrelated tournament IDs", async () => {
+    const input = await setup();
+
+    const tournament = await assign(input.id, "scheduled");
+    const draft = await assign(input.id, "draft");
+
+    const result = await updateRuleset({
+      ...changeBuyIn(input),
+      confirmedTournamentIds: [draft.id],
+    });
+
+    assert(result.status === "confirmation-required");
+
+    expect(result.tournaments).toHaveLength(1);
+    expect(result.tournaments[0].id).toBe(tournament.id);
+
+    const stored = await findRulesetById(input.id);
+
+    expect(stored?.version).toBe(1);
+    expect(await db.select().from(tournamentHistory)).toEqual([]);
+  });
+
   it("records confirmed changes for every affected tournament", async () => {
     const input = await setup();
 
@@ -1213,7 +1309,7 @@ describe("shared ruleset editing", () => {
 
     const result = await updateRuleset({
       ...changeBuyIn(input),
-      confirmTournamentChanges: true,
+      confirmedTournamentIds: [scheduled.id, postponed.id],
       reason: "Updated buy-in amount",
     });
 
@@ -1261,11 +1357,11 @@ describe("shared ruleset editing", () => {
   it("allows confirmed changes without a reason", async () => {
     const input = await setup();
 
-    await assign(input.id, "scheduled");
+    const tournament = await assign(input.id, "scheduled");
 
     const result = await updateRuleset({
       ...changeBuyIn(input),
-      confirmTournamentChanges: true,
+      confirmedTournamentIds: [tournament.id],
     });
 
     expect(result.status).toBe("updated");
@@ -1383,7 +1479,7 @@ describe("shared ruleset editing", () => {
   ] as const)("rejects incompatible ruleset changes for a %s tournament", async (status) => {
     const input = await setup();
 
-    await assign(input.id, status);
+    const tournament = await assign(input.id, status);
 
     // This is a valid satellite configuration, but a standalone
     // tournament would have purchase revenue without payout tiers.
@@ -1396,7 +1492,7 @@ describe("shared ruleset editing", () => {
       rebuys: { limit: 0, options: [] },
       addOns: [],
       payoutTiers: [],
-      confirmTournamentChanges: true,
+      confirmedTournamentIds: [tournament.id],
     });
 
     expect(result).toEqual({ status: "tournament-ineligible" });
@@ -1411,7 +1507,7 @@ describe("shared ruleset editing", () => {
   it("leaves unrelated tournaments unchanged", async () => {
     const input = await setup();
 
-    await assign(input.id, "scheduled");
+    const tournament = await assign(input.id, "scheduled");
 
     const other = await createRuleset({
       ...regularRuleset,
@@ -1424,7 +1520,7 @@ describe("shared ruleset editing", () => {
 
     await updateRuleset({
       ...changeBuyIn(input),
-      confirmTournamentChanges: true,
+      confirmedTournamentIds: [tournament.id],
     });
 
     const [stored] = await db
@@ -1455,7 +1551,7 @@ describe("shared ruleset editing", () => {
         {
           ...changeBuyIn(input),
           bonuses: [],
-          confirmTournamentChanges: true,
+          confirmedTournamentIds: [tournament.id],
         },
         "nonexistent-user",
       ),

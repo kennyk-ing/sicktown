@@ -178,7 +178,7 @@ export const updateRuleset = async (
   input: UpdateRulesetInput,
   actorId: string,
 ) => {
-  const { id, version, confirmTournamentChanges, reason } = input;
+  const { id, version, confirmedTournamentIds, reason } = input;
 
   try {
     return await db.transaction(async (tx) => {
@@ -217,11 +217,21 @@ export const updateRuleset = async (
         return review;
       }
 
-      if (review.status === "affected" && !confirmTournamentChanges) {
-        return {
-          status: "confirmation-required",
-          tournaments: review.tournaments,
-        } as const;
+      if (review.status === "affected") {
+        // A tournament may have been published or assigned this ruleset
+        // while the administrator was reviewing the confirmation dialog.
+        const confirmed = new Set(confirmedTournamentIds);
+
+        const needsConfirmation = review.tournaments.some(
+          (tournament) => !confirmed.has(tournament.id),
+        );
+
+        if (needsConfirmation) {
+          return {
+            status: "confirmation-required",
+            tournaments: review.tournaments,
+          } as const;
+        }
       }
 
       const { parent, children } = splitRuleset(proposed);

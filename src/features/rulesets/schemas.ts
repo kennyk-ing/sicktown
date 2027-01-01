@@ -296,7 +296,7 @@ const versionSchema = z.int32().positive();
 export const updateRulesetSchema = rulesetInputSchema.safeExtend({
   id: idSchema,
   version: versionSchema,
-  confirmTournamentChanges: z.boolean().optional(),
+  confirmedTournamentIds: z.array(idSchema).optional(),
   reason: tournamentReasonSchema.optional(),
 });
 

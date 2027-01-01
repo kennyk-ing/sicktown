@@ -21,7 +21,7 @@ export const RulesetForm = withForm({
     takenName: "",
     submitError: "",
     stale: false,
-    submitRef: null as RefObject<HTMLButtonElement | null> | null,
+    returnFocusRef: null as RefObject<HTMLButtonElement | null> | null,
   },
   render: function RulesetForm({
     form,
@@ -29,7 +29,7 @@ export const RulesetForm = withForm({
     takenName,
     submitError,
     stale,
-    submitRef,
+    returnFocusRef,
   }) {
     const hydrated = useHydrated();
     const editing = editingId !== null;
@@ -201,6 +201,7 @@ export const RulesetForm = withForm({
                   </div>
 
                   <Button
+                    ref={returnFocusRef}
                     type="button"
                     variant="outline"
                     onClick={() => window.location.reload()}
@@ -234,7 +235,7 @@ export const RulesetForm = withForm({
                 <form.Subscribe selector={(state) => state.isDefaultValue}>
                   {(isDefaultValue) => (
                     <Button
-                      ref={submitRef}
+                      ref={stale ? null : returnFocusRef}
                       type="submit"
                       disabled={
                         isSubmitting || stale || (editing && isDefaultValue)

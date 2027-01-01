@@ -1900,3 +1900,145 @@ test("prevents deleting a ruleset referenced by a cancelled tournament", async (
 
   expect(stored.id).toBe(ruleset.id);
 });
+
+test("requires review of newly affected tournaments without losing the reason", async ({
+  page,
+  database,
+}) => {
+  const [ruleset] = await database
+    .insert(rulesets)
+    .values(freeroll)
+    .returning();
+
+  await database.insert(tournaments).values({
+    name: "Winter Tournament",
+    status: "scheduled",
+    scheduledAt: new Date("2099-01-17T02:00:00Z"),
+    rulesetId: ruleset.id,
+  });
+
+  await page.goto(`/rulesets/${ruleset.id}/edit`);
+
+  await page.getByLabel("Player capacity").fill("30");
+  await page.getByRole("button", { name: "Save changes" }).click();
+
+  const dialog = page.getByRole("alertdialog");
+  const reason = dialog.getByLabel("Reason for change");
+  const apply = dialog.getByRole("button", {
+    name: "Apply ruleset changes",
+  });
+
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("listitem")).toHaveCount(1);
+
+  await reason.fill("Added another poker table");
+
+  // Publish another tournament while the administrator is reviewing.
+  await database.insert(tournaments).values({
+    name: "Spring Tournament",
+    status: "scheduled",
+    scheduledAt: new Date("2099-03-15T02:00:00Z"),
+    rulesetId: ruleset.id,
+  });
+
+  await apply.click();
+
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Additional tournaments are affected",
+  );
+
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog).toContainText("Winter Tournament");
+  await expect(dialog).toContainText("Spring Tournament");
+  await expect(reason).toHaveValue("Added another poker table");
+
+  const [before] = await database
+    .select()
+    .from(rulesets)
+    .where(eq(rulesets.id, ruleset.id));
+
+  expect(before.version).toBe(1);
+  expect(before.playerCapacity).toBe(24);
+  expect(await database.select().from(tournamentHistory)).toEqual([]);
+
+  await apply.click();
+
+  await expect(page).toHaveURL(new RegExp(`/rulesets/${ruleset.id}/?$`));
+
+  const history = await database.select().from(tournamentHistory);
+
+  expect(history).toHaveLength(2);
+
+  for (const entry of history) {
+    expect(entry.reason).toBe("Added another poker table");
+  }
+});
+
+test("returns focus to reload when a shared ruleset becomes stale during confirmation", async ({
+  page,
+  database,
+}) => {
+  const [ruleset] = await database
+    .insert(rulesets)
+    .values(freeroll)
+    .returning();
+
+  await database.insert(tournaments).values({
+    name: "Winter Tournament",
+    status: "scheduled",
+    scheduledAt: new Date("2099-01-17T02:00:00Z"),
+    rulesetId: ruleset.id,
+  });
+
+  await page.goto(`/rulesets/${ruleset.id}/edit`);
+
+  const capacity = page.getByLabel("Player capacity");
+  const save = page.getByRole("button", { name: "Save changes" });
+
+  await capacity.fill("30");
+  await save.click();
+
+  const dialog = page.getByRole("alertdialog");
+  const apply = dialog.getByRole("button", {
+    name: "Apply ruleset changes",
+  });
+
+  await expect(dialog).toBeVisible();
+
+  // Simulate another saved edit while confirmation is pending.
+  await database
+    .update(rulesets)
+    .set({
+      playerCapacity: 40,
+      version: 2,
+    })
+    .where(eq(rulesets.id, ruleset.id));
+
+  await apply.click();
+
+  await expect(dialog.getByRole("alert")).toContainText(
+    "This ruleset has changed",
+  );
+
+  await expect(apply).toBeDisabled();
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(save).toBeDisabled();
+  await expect(capacity).toHaveValue("30");
+
+  const reload = page.getByRole("button", { name: "Reload ruleset" });
+
+  await expect(reload).toBeFocused();
+
+  const [stored] = await database
+    .select()
+    .from(rulesets)
+    .where(eq(rulesets.id, ruleset.id));
+
+  expect(stored.version).toBe(2);
+  expect(stored.playerCapacity).toBe(40);
+
+  expect(await database.select().from(tournamentHistory)).toEqual([]);
+});

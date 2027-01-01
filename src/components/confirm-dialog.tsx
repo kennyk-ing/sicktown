@@ -21,6 +21,7 @@ type ConfirmDialogProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     finalFocus: RefObject<HTMLButtonElement | null>;
+    confirmDisabled?: boolean;
   };
   action: string;
   description: string;
@@ -134,7 +135,7 @@ export function ConfirmDialog({
             <Button
               type="submit"
               variant={destructive ? "destructive" : "default"}
-              disabled={isSubmitting}
+              disabled={isSubmitting || control?.confirmDisabled}
             >
               {isSubmitting && (
                 <Spinner aria-hidden="true" data-icon="inline-start" />
