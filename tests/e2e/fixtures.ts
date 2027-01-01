@@ -9,8 +9,9 @@ import {
 import type { Role } from "#/auth/roles";
 import type { db } from "#/db/index.server";
 import { players } from "#/db/schema";
-import { resetTestDatabase, verifyTestDatabase } from "../db";
+import { resetTestDatabase } from "../db";
 import { loadTestEnv } from "../load-env";
+import { verifyTestDatabase } from "../verify-database";
 
 type PlayerFixture = Pick<
   typeof players.$inferInsert,
@@ -86,7 +87,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       const { db } = await import("#/db/index.server");
 
       try {
-        await verifyTestDatabase(db.$client);
+        await verifyTestDatabase(db.$client, "integration");
         await use(db);
       } finally {
         await db.$client.end();
@@ -97,12 +98,12 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 
   database: [
     async ({ testDb }, use) => {
-      await resetTestDatabase(testDb);
+      await resetTestDatabase(testDb, "integration");
 
       try {
         await use(testDb);
       } finally {
-        await resetTestDatabase(testDb);
+        await resetTestDatabase(testDb, "integration");
       }
     },
     { auto: true },

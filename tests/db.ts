@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { Pool } from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { account, session, user, verification } from "#/db/auth-schema";
 import type { db } from "#/db/index.server";
 import {
@@ -13,42 +13,40 @@ import {
   tournamentHistory,
   tournaments,
 } from "#/db/schema";
+import { type TestDatabaseTarget, verifyTestDatabase } from "./verify-database";
 
-export async function verifyTestDatabase(client: Pool) {
-  const result = await client.query(
-    "SELECT current_database() AS database, current_user AS username",
-  );
+export async function resetTestDatabase(
+  database: typeof db,
+  target: TestDatabaseTarget,
+) {
+  // Keep the same PostgreSQL connection for verification and cleanup.
+  const client = await database.$client.connect();
 
-  const connection = result.rows[0];
+  try {
+    await verifyTestDatabase(client, target);
 
-  if (
-    connection?.database !== "sicktown_test" ||
-    connection?.username !== "sicktown_test"
-  ) {
-    throw new Error("Refusing to modify a non-test database");
+    const connection = drizzle({ client });
+
+    // Clear test data without firing row-level DELETE triggers.
+    // List every related table so new dependencies require an explicit update.
+    await connection.execute(sql`
+      TRUNCATE TABLE
+        ${auditLogs},
+        ${tournamentHistory},
+        ${tournaments},
+        ${rulesets},
+        ${rebuyOptions},
+        ${addOnOptions},
+        ${bonusOptions},
+        ${payoutTiers},
+        ${players},
+        ${account},
+        ${session},
+        ${verification},
+        ${user}
+      RESTRICT
+    `);
+  } finally {
+    client.release();
   }
-}
-
-export async function resetTestDatabase(database: typeof db) {
-  await verifyTestDatabase(database.$client);
-
-  // Clear test data without firing row-level DELETE triggers.
-  // List every related table so new dependencies require an explicit update.
-  await database.execute(sql`
-  TRUNCATE TABLE
-    ${auditLogs},
-    ${tournamentHistory},
-    ${tournaments},
-    ${rulesets},
-    ${rebuyOptions},
-    ${addOnOptions},
-    ${bonusOptions},
-    ${payoutTiers},
-    ${players},
-    ${account},
-    ${session},
-    ${verification},
-    ${user}
-  RESTRICT
-`);
 }
