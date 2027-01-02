@@ -27,7 +27,7 @@ export default defineConfig({
   // receives its own database connection and authentication URL.
   webServer: e2eWorkers.slice(0, workerCount).map((worker, index) => ({
     // Vite normally prevents multiple preview servers for the same project.
-    command: `pnpm preview --host localhost --port ${worker.port} --strictPort --bypass-lock`,
+    command: `vite preview --host localhost --port ${worker.port} --strictPort --bypass-lock`,
     url: worker.baseURL,
     env: {
       ...loadE2eEnv(index),
