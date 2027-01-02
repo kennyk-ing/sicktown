@@ -1,30 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { canRevokeSessions, canSuspendAccount } from "./policies";
+import { canRevokeSessions } from "./policies";
 
 const admin = {
   id: "admin",
   role: "admin",
 } as const;
 
-describe.each([
-  { name: "canSuspendAccount", policy: canSuspendAccount },
-  { name: "canRevokeSessions", policy: canRevokeSessions },
-])("$name", ({ policy }) => {
-  it("prevents an administrator from managing themselves", () => {
-    expect(policy(admin, admin.id)).toBe(false);
+describe("canRevokeSessions", () => {
+  it("prevents an administrator from revoking their own sessions", () => {
+    expect(canRevokeSessions(admin, admin.id)).toBe(false);
   });
 
-  it("allows an administrator to manage another account", () => {
-    expect(policy(admin, "another-account")).toBe(true);
+  it("allows an administrator to revoke another user's sessions", () => {
+    expect(canRevokeSessions(admin, "another-account")).toBe(true);
   });
 
   it.each([
     "user",
     "scorekeeper",
     "tournamentDirector",
-  ] as const)("prevents a %s from managing accounts", (role) => {
+  ] as const)("prevents a %s from revoking sessions", (role) => {
     const actor = { id: "actor", role };
 
-    expect(policy(actor, "another-account")).toBe(false);
+    expect(canRevokeSessions(actor, "another-account")).toBe(false);
   });
 });

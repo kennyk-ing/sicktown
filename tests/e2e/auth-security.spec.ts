@@ -107,7 +107,7 @@ test("disables direct account management endpoints", async ({
 
   expect(createResponse.status()).toBe(404);
 
-  // Account suspension and reinstatement must use application workflows.
+  // League bans apply to players. Direct account bans must remain disabled.
   for (const action of ["ban-user", "unban-user"]) {
     const response = await request.post(`/api/auth/admin/${action}`, {
       headers: authHeaders(),

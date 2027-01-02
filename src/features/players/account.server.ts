@@ -1,20 +1,13 @@
 import { eq } from "drizzle-orm";
 import { auth } from "#/auth/auth.server";
-import {
-  type Account,
-  canRevokeSessions,
-  canSuspendAccount,
-} from "#/auth/policies";
+import { type Account, canRevokeSessions } from "#/auth/policies";
 import { roleSchema } from "#/auth/roles";
 import { isLastActiveAdminError } from "#/db/admin-errors.server";
 import { user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
 import { players } from "#/db/schema";
 import { tryRecordAuditLog } from "#/features/audit/service.server";
-import type {
-  ChangePlayerAccountRoleInput,
-  SetPlayerAccountSuspendedInput,
-} from "./schemas";
+import type { ChangePlayerAccountRoleInput } from "./schemas";
 
 export async function findPlayerAccount(playerId: string) {
   const [account] = await db
@@ -36,68 +29,6 @@ export async function findPlayerAccount(playerId: string) {
     ...account,
     role: roleSchema.parse(account.role),
   };
-}
-
-export async function setPlayerAccountSuspended(
-  input: SetPlayerAccountSuspendedInput,
-  actor: Account,
-  headers: Headers,
-) {
-  const account = await findPlayerAccount(input.playerId);
-
-  if (!account) {
-    return { status: "account-not-found" } as const;
-  }
-
-  if (!canSuspendAccount(actor, account.id)) {
-    return { status: "protected-account" } as const;
-  }
-
-  // Another administrator may have already completed this action.
-  // Preserve the existing suspension reason and avoid duplicate audit entries.
-  if (Boolean(account.banned) === input.suspended) {
-    return { status: "status-changed" } as const;
-  }
-
-  if (input.suspended) {
-    try {
-      await auth.api.banUser({
-        body: {
-          userId: account.id,
-          banReason: input.reason,
-        },
-        headers,
-      });
-    } catch (error) {
-      if (isLastActiveAdminError(error)) {
-        return { status: "last-active-admin" } as const;
-      }
-
-      throw error;
-    }
-
-    await tryRecordAuditLog({
-      actorId: actor.id,
-      targetId: account.id,
-      action: "accountSuspended",
-      reason: input.reason,
-    });
-  } else {
-    await auth.api.unbanUser({
-      body: {
-        userId: account.id,
-      },
-      headers,
-    });
-
-    await tryRecordAuditLog({
-      actorId: actor.id,
-      targetId: account.id,
-      action: "accountRestored",
-    });
-  }
-
-  return { status: "updated" } as const;
 }
 
 export async function revokePlayerSessions(

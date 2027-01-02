@@ -37,25 +37,6 @@ export const setPlayerBannedSchema = z.strictObject({
 });
 export type SetPlayerBannedInput = z.infer<typeof setPlayerBannedSchema>;
 
-export const setPlayerAccountSuspendedSchema = z.discriminatedUnion(
-  "suspended",
-  [
-    z.object({
-      playerId: idSchema,
-      suspended: z.literal(true),
-      reason: auditReasonSchema,
-    }),
-    z.object({
-      playerId: idSchema,
-      suspended: z.literal(false),
-    }),
-  ],
-);
-
-export type SetPlayerAccountSuspendedInput = z.infer<
-  typeof setPlayerAccountSuspendedSchema
->;
-
 export const changePlayerAccountRoleSchema = z
   .object({
     playerId: idSchema,

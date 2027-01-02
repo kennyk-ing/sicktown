@@ -7,7 +7,6 @@ import * as playerBanService from "./bans.server";
 import {
   changePlayerAccountRoleSchema,
   createPlayerSchema,
-  setPlayerAccountSuspendedSchema,
   setPlayerBannedSchema,
   updatePlayerSchema,
 } from "./schemas";
@@ -48,17 +47,6 @@ export const findPlayerAccount = createServerFn()
   .middleware([requirePermission({ account: ["view"] })])
   .validator(idSchema)
   .handler(({ data }) => playerAccountService.findPlayerAccount(data));
-
-export const setPlayerAccountSuspended = createServerFn({ method: "POST" })
-  .middleware([requirePermission({ user: ["ban"] })])
-  .validator(setPlayerAccountSuspendedSchema)
-  .handler(({ data, context }) =>
-    playerAccountService.setPlayerAccountSuspended(
-      data,
-      context.user,
-      getRequestHeaders(),
-    ),
-  );
 
 export const revokePlayerSessions = createServerFn({ method: "POST" })
   .middleware([requirePermission({ session: ["revoke"] })])

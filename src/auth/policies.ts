@@ -6,10 +6,6 @@ export type Account = {
   role: Role;
 };
 
-export function canSuspendAccount(actor: Account, targetId: string): boolean {
-  return actor.id !== targetId && hasPermission(actor.role, { user: ["ban"] });
-}
-
 export function canRevokeSessions(actor: Account, targetId: string): boolean {
   return (
     actor.id !== targetId && hasPermission(actor.role, { session: ["revoke"] })

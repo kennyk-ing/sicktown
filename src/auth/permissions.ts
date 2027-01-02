@@ -31,7 +31,7 @@ const admin = ac.newRole({
   ...tournamentDirector.statements,
   player: [...tournamentDirector.statements.player, "update", "ban"],
   account: ["view"],
-  user: ["ban", "set-role"],
+  user: ["set-role"],
   session: ["revoke"],
   ruleset: ["manage"],
   tournament: [...tournamentDirector.statements.tournament, "manage"],
