@@ -5,6 +5,7 @@ import {
   authenticateContext,
   expect,
   getWorkerBaseURL,
+  openLinkedPlayer,
   signInRequest,
   test,
 } from "./fixtures";
@@ -70,9 +71,7 @@ for (const targetRole of ["user", "admin"] as const) {
     expect(originalSessions).toHaveLength(2);
 
     await authenticate(page, administrator);
-    await page.goto("/players");
-
-    await page.getByRole("link", { name: /John Smith/ }).click();
+    await openLinkedPlayer(page, target);
 
     const main = page.getByRole("main");
     const dialog = page.getByRole("alertdialog");
@@ -193,9 +192,7 @@ test("enforces session revocation permissions on the server", async ({
 
   try {
     await authenticate(page, administrator);
-    await page.goto("/players");
-
-    await page.getByRole("link", { name: /John Smith/ }).click();
+    const playerId = await openLinkedPlayer(page, target);
 
     const main = page.getByRole("main");
     const dialog = page.getByRole("alertdialog");
@@ -203,7 +200,11 @@ test("enforces session revocation permissions on the server", async ({
     await main.getByRole("button", { name: "Revoke sessions" }).click();
 
     // Capture an authorized revocation request.
-    const mutation = waitForServerFunction(page, "POST", () => true);
+    const mutation = waitForServerFunction(
+      page,
+      "POST",
+      (req) => req.postData()?.includes(playerId) === true,
+    );
 
     await dialog.getByRole("button", { name: "Revoke sessions" }).click();
 

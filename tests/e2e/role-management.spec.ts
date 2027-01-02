@@ -1,7 +1,13 @@
 import { eq } from "drizzle-orm";
 import { session, user } from "#/db/auth-schema";
 import { auditLogs } from "#/db/schema";
-import { authenticate, expect, signIn, test } from "./fixtures";
+import {
+  authenticate,
+  expect,
+  openLinkedPlayer,
+  signIn,
+  test,
+} from "./fixtures";
 import {
   replayServerFunction,
   waitForServerFunction,
@@ -38,8 +44,7 @@ test("changes an account role, revokes sessions and records the change", async (
   ).toHaveLength(1);
 
   await authenticate(page, administrator);
-  await page.goto("/players");
-  await page.getByRole("link", { name: /John Smith/ }).click();
+  await openLinkedPlayer(page, target);
 
   const main = page.getByRole("main");
   const dialog = page.getByRole("dialog", {
@@ -132,8 +137,7 @@ for (const { role, currentLabel, newLabel, warning } of [
     });
 
     await authenticate(page, administrator);
-    await page.goto("/players");
-    await page.getByRole("link", { name: /John Smith/ }).click();
+    await openLinkedPlayer(page, target);
 
     const main = page.getByRole("main");
     const dialog = page.getByRole("dialog", {
@@ -196,8 +200,7 @@ test("allows an administrator to demote themselves and signs them out", async ({
   });
 
   await authenticate(page, administrator);
-  await page.goto("/players");
-  await page.getByRole("link", { name: /John Smith/ }).click();
+  await openLinkedPlayer(page, administrator);
 
   const main = page.getByRole("main");
   const dialog = page.getByRole("dialog", {
@@ -250,8 +253,12 @@ test("allows an administrator to demote themselves and signs them out", async ({
   // The demoted administrator must still be able to sign in
   // with their existing credentials and ordinary permissions.
   await signIn(page, administrator);
-  await page.goto("/players");
-  await page.getByRole("link", { name: /John Smith/ }).click();
+  await openLinkedPlayer(page, administrator);
+
+  // Confirm the profile loaded before checking for absent admin controls.
+  await expect(
+    page.getByRole("heading", { name: "John Smith", exact: true }),
+  ).toBeVisible();
 
   await expect(
     page.getByRole("heading", { name: "User account", exact: true }),
@@ -276,8 +283,7 @@ test("prevents the last active administrator from demoting themselves", async ({
   });
 
   await authenticate(page, administrator);
-  await page.goto("/players");
-  await page.getByRole("link", { name: /John Smith/ }).click();
+  await openLinkedPlayer(page, administrator);
 
   const main = page.getByRole("main");
   const dialog = page.getByRole("dialog", {
@@ -328,8 +334,7 @@ test("rejects a role change when the account role has changed", async ({
   });
 
   await authenticate(page, administrator);
-  await page.goto("/players");
-  await page.getByRole("link", { name: /John Smith/ }).click();
+  await openLinkedPlayer(page, target);
 
   const main = page.getByRole("main");
   const dialog = page.getByRole("dialog", {
@@ -406,8 +411,7 @@ test("enforces role management permissions on the server", async ({
   });
 
   await authenticate(page, administrator);
-  await page.goto("/players");
-  await page.getByRole("link", { name: /John Smith/ }).click();
+  await openLinkedPlayer(page, target);
 
   const main = page.getByRole("main");
   const dialog = page.getByRole("dialog", {

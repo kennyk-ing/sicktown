@@ -20,6 +20,7 @@ type PlayerFixture = Pick<
 >;
 
 type AccountFixture = {
+  playerId?: string;
   id: string;
   email: string;
 };
@@ -72,17 +73,32 @@ async function createTestAccount(
     },
   });
 
-  if (linkedPlayer) {
-    await database.insert(players).values({
-      ...linkedPlayer,
-      userId: result.user.id,
-    });
-  }
-
-  return {
+  const account: AccountFixture = {
     id: result.user.id,
     email,
   };
+
+  if (linkedPlayer) {
+    const [player] = await database
+      .insert(players)
+      .values({ ...linkedPlayer, userId: account.id })
+      .returning({ id: players.id });
+
+    account.playerId = player.id;
+  }
+
+  return account;
+}
+
+// Account workflows start on the linked player's detail page.
+// The account ID and player ID belong to different records.
+export async function openLinkedPlayer(page: Page, account: AccountFixture) {
+  if (!account.playerId) {
+    throw new Error("Expected an account linked to a player");
+  }
+
+  await page.goto(`/players/${account.playerId}`);
+  return account.playerId;
 }
 
 export const test = base.extend<Fixtures, WorkerFixtures>({

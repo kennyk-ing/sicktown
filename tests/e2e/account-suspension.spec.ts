@@ -1,4 +1,3 @@
-import assert from "node:assert/strict";
 import { eq } from "drizzle-orm";
 import { session, user } from "#/db/auth-schema";
 import { auditLogs, players } from "#/db/schema";
@@ -7,6 +6,7 @@ import {
   authenticateContext,
   expect,
   getWorkerBaseURL,
+  openLinkedPlayer,
   signInRequest,
   test,
 } from "./fixtures";
@@ -66,9 +66,7 @@ test("suspends and reinstates an account without restoring revoked sessions", as
     ).toHaveLength(2);
 
     await authenticate(page, administrator);
-    await page.goto("/players");
-
-    await page.getByRole("link", { name: /John Smith/ }).click();
+    await openLinkedPlayer(page, target);
 
     const main = page.getByRole("main");
     const dialog = page.getByRole("alertdialog");
@@ -285,13 +283,6 @@ for (const suspended of [true, false]) {
       },
     });
 
-    const [player] = await database
-      .select()
-      .from(players)
-      .where(eq(players.userId, target.id));
-
-    assert(player);
-
     // Establish the account state needed for the requested action.
     await database
       .update(user)
@@ -299,9 +290,7 @@ for (const suspended of [true, false]) {
       .where(eq(user.id, target.id));
 
     await authenticate(page, administrator);
-    await page.goto("/players");
-
-    await page.getByRole("link", { name: /John Smith/ }).click();
+    const playerId = await openLinkedPlayer(page, target);
 
     await page.getByRole("button", { name: action }).click();
 
@@ -315,7 +304,7 @@ for (const suspended of [true, false]) {
     const mutation = waitForServerFunction(
       page,
       "POST",
-      (request) => request.postData()?.includes(player.id) === true,
+      (request) => request.postData()?.includes(playerId) === true,
     );
 
     await page
@@ -445,9 +434,7 @@ test("prevents administrators from suspending themselves", async ({
   });
 
   await authenticate(page, administrator);
-  await page.goto("/players");
-
-  await page.getByRole("link", { name: /John Smith/ }).click();
+  await openLinkedPlayer(page, administrator);
 
   await expect(
     page.getByRole("heading", { name: "User account", exact: true }),
