@@ -2,12 +2,12 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ArrowLeftIcon } from "lucide-react";
 import { hasPermission } from "#/auth/permissions";
-import { canRevokeSessions, canSuspendAccount } from "#/auth/policies";
+import { canRevokeSessions } from "#/auth/policies";
 import { roleDetails } from "#/auth/roles";
 import { buttonVariants } from "#/components/ui/button";
 import { AccountRoleControl } from "#/features/players/account-role-control";
-import { AccountSuspensionControl } from "#/features/players/account-suspension-control";
 import * as playersApi from "#/features/players/api";
+import { PlayerBanControl } from "#/features/players/player-ban-control";
 import { SessionRevocationControl } from "#/features/players/session-revocation-control";
 import { formatLeagueDateTime } from "#/lib/league-time";
 import { idSchema } from "#/lib/validation";
@@ -58,11 +58,11 @@ function RouteComponent() {
   const canChangeRole =
     account !== null && hasPermission(user.role, { user: ["set-role"] });
 
-  const canManageSuspension =
-    account !== null && canSuspendAccount(user, account.id);
-
   const canManageSessions =
-    account !== null && !account.banned && canRevokeSessions(user, account.id);
+    account !== null &&
+    !account.banned &&
+    !banDetails?.bannedAt &&
+    canRevokeSessions(user, account.id);
 
   return (
     <div className="flex flex-col gap-6">
@@ -115,12 +115,21 @@ function RouteComponent() {
         </dl>
       </section>
 
-      {banDetails && (banDetails.bannedAt || banDetails.history.length > 0) && (
+      {banDetails && (
         <section
           key={player.id}
           className="space-y-3 rounded-lg border p-4 sm:p-6"
         >
-          <h2 className="text-lg font-semibold">League eligibility</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">League eligibility</h2>
+            {account?.id !== user.id && (
+              <PlayerBanControl
+                playerId={player.id}
+                name={`${player.firstName} ${player.lastName}`}
+                banned={banDetails.bannedAt !== null}
+              />
+            )}
+          </div>
 
           {banDetails.bannedAt ? (
             <p className="font-medium text-destructive">
@@ -182,7 +191,11 @@ function RouteComponent() {
                     Account status
                   </dt>
                   <dd className="font-medium">
-                    {account.banned ? "Suspended" : "Enabled"}
+                    {banDetails?.bannedAt
+                      ? "Sign-in blocked"
+                      : account.banned
+                        ? "Suspended"
+                        : "Enabled"}
                   </dd>
                 </div>
                 <div className="space-y-1">
@@ -192,7 +205,7 @@ function RouteComponent() {
                   </dd>
                 </div>
               </dl>
-              {(canChangeRole || canManageSuspension || canManageSessions) && (
+              {(canChangeRole || canManageSessions) && (
                 <div
                   key={account.id}
                   className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:flex-wrap sm:justify-end"
@@ -207,13 +220,6 @@ function RouteComponent() {
 
                   {canManageSessions && (
                     <SessionRevocationControl playerId={player.id} />
-                  )}
-
-                  {canManageSuspension && (
-                    <AccountSuspensionControl
-                      playerId={player.id}
-                      suspended={Boolean(account.banned)}
-                    />
                   )}
                 </div>
               )}

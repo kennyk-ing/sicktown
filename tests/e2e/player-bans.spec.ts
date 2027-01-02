@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { session, user } from "#/db/auth-schema";
+import { session } from "#/db/auth-schema";
 import { auditLogs, players } from "#/db/schema";
 import {
   authenticate,
@@ -15,7 +15,7 @@ import {
   waitForServerFunction,
 } from "./server-functions";
 
-test("suspends and reinstates an account without restoring revoked sessions", async ({
+test("bans and reinstates a player without restoring revoked sessions", async ({
   page,
   browser,
   database,
@@ -66,13 +66,13 @@ test("suspends and reinstates an account without restoring revoked sessions", as
     ).toHaveLength(2);
 
     await authenticate(page, administrator);
-    await openLinkedPlayer(page, target);
+    const playerId = await openLinkedPlayer(page, target);
 
     const main = page.getByRole("main");
     const dialog = page.getByRole("alertdialog");
 
     // Canceling must not change account state.
-    await main.getByRole("button", { name: "Suspend account" }).click();
+    await main.getByRole("button", { name: "Ban player" }).click();
 
     await expect(dialog).toBeVisible();
 
@@ -89,11 +89,11 @@ test("suspends and reinstates an account without restoring revoked sessions", as
         .where(eq(session.userId, target.id)),
     ).toHaveLength(2);
 
-    // Suspend the account.
-    await main.getByRole("button", { name: "Suspend account" }).click();
+    // Ban the player.
+    await main.getByRole("button", { name: "Ban player" }).click();
 
-    const reason = dialog.getByLabel("Reason for suspension");
-    const confirm = dialog.getByRole("button", { name: "Suspend account" });
+    const reason = dialog.getByLabel("Reason for ban");
+    const confirm = dialog.getByRole("button", { name: "Ban player" });
 
     // Whitespace satisfies the browser's required attribute,
     // but must fail our application validation.
@@ -102,37 +102,29 @@ test("suspends and reinstates an account without restoring revoked sessions", as
 
     await expect(dialog.getByRole("alert")).toHaveText("A reason is required");
 
-    await reason.fill("Compromised account");
+    await reason.fill("League decision");
     await confirm.click();
 
     await expect(dialog).toBeHidden();
 
-    await expect(page.getByText("Suspended", { exact: true })).toBeVisible();
+    await expect(main.getByText(/Banned since/)).toBeVisible();
+    await expect(
+      main.getByText("Sign-in blocked", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole("button", { name: "Revoke sessions" }),
+    ).toHaveCount(0);
+    const banEntries = await database.select().from(auditLogs);
 
-    await expect(page.getByText("Active", { exact: true })).toBeVisible();
-
-    const [suspendedAccount] = await database
-      .select()
-      .from(user)
-      .where(eq(user.id, target.id));
-
-    expect(suspendedAccount).toMatchObject({
-      banned: true,
-      banReason: "Compromised account",
-      banExpires: null,
-    });
-
-    const suspensionEntries = await database.select().from(auditLogs);
-
-    expect(suspensionEntries).toHaveLength(1);
-    expect(suspensionEntries[0]).toMatchObject({
+    expect(banEntries).toHaveLength(1);
+    expect(banEntries[0]).toMatchObject({
       actorId: administrator.id,
-      targetId: target.id,
-      action: "accountSuspended",
-      reason: "Compromised account",
+      targetPlayerId: playerId,
+      action: "playerBanned",
+      reason: "League decision",
     });
 
-    // Suspension must revoke every existing session.
+    // The ban must revoke every existing session.
     expect(
       await database
         .select()
@@ -147,7 +139,7 @@ test("suspends and reinstates an account without restoring revoked sessions", as
       expect(await response.json()).toBeNull();
     }
 
-    // Valid credentials must not grant access while suspended.
+    // Valid credentials must not grant access during a ban.
     const blockedLogin = await firstContext.request.post(
       "/api/auth/sign-in/email",
       {
@@ -161,7 +153,7 @@ test("suspends and reinstates an account without restoring revoked sessions", as
 
     expect(blockedLogin.status()).toBe(403);
     expect(await blockedLogin.json()).toMatchObject({
-      code: "BANNED_USER",
+      message: "Unable to sign in.",
     });
 
     expect(
@@ -171,41 +163,32 @@ test("suspends and reinstates an account without restoring revoked sessions", as
         .where(eq(session.userId, target.id)),
     ).toHaveLength(0);
 
-    // Reinstate the account.
-    await main.getByRole("button", { name: "Reinstate account" }).click();
+    // Reinstate the player.
+    await main.getByRole("button", { name: "Reinstate player" }).click();
 
     await expect(dialog).toBeVisible();
 
-    await expect(dialog.getByLabel("Reason for suspension")).toHaveCount(0);
+    await dialog.getByLabel("Reason for reinstatement").fill("Appeal accepted");
 
-    await dialog.getByRole("button", { name: "Reinstate account" }).click();
+    await dialog.getByRole("button", { name: "Reinstate player" }).click();
 
     await expect(dialog).toBeHidden();
 
     await expect(page.getByText("Enabled", { exact: true })).toBeVisible();
 
-    const [reinstatedAccount] = await database
-      .select()
-      .from(user)
-      .where(eq(user.id, target.id));
-
-    expect(reinstatedAccount).toMatchObject({
-      banned: false,
-      banReason: null,
-      banExpires: null,
-    });
+    await expect(main.getByText("No current ban")).toBeVisible();
 
     const entries = await database.select().from(auditLogs);
 
     expect(entries).toHaveLength(2);
     expect(entries).toEqual(
       expect.arrayContaining([
-        suspensionEntries[0],
+        banEntries[0],
         expect.objectContaining({
           actorId: administrator.id,
-          targetId: target.id,
-          action: "accountRestored",
-          reason: null,
+          targetPlayerId: playerId,
+          action: "playerReinstated",
+          reason: "Appeal accepted",
         }),
       ]),
     );
@@ -241,7 +224,7 @@ test("suspends and reinstates an account without restoring revoked sessions", as
     expect(player).toMatchObject({
       firstName: "John",
       lastName: "Smith",
-      isActive: true,
+      bannedAt: null,
     });
   } finally {
     await firstContext.close();
@@ -249,8 +232,8 @@ test("suspends and reinstates an account without restoring revoked sessions", as
   }
 });
 
-for (const suspended of [true, false]) {
-  const action = suspended ? "Suspend account" : "Reinstate account";
+for (const ban of [true, false]) {
+  const action = ban ? "Ban player" : "Reinstate player";
 
   test(`enforces administrator permissions for ${action.toLowerCase()}`, async ({
     page,
@@ -283,23 +266,21 @@ for (const suspended of [true, false]) {
       },
     });
 
-    // Establish the account state needed for the requested action.
+    // Establish the player state needed for the requested action.
     await database
-      .update(user)
-      .set({ banned: !suspended })
-      .where(eq(user.id, target.id));
+      .update(players)
+      .set({ bannedAt: ban ? null : new Date() })
+      .where(eq(players.userId, target.id));
 
     await authenticate(page, administrator);
     const playerId = await openLinkedPlayer(page, target);
 
     await page.getByRole("button", { name: action }).click();
 
-    if (suspended) {
-      await page
-        .getByRole("alertdialog")
-        .getByLabel("Reason for suspension")
-        .fill("Compromised account");
-    }
+    await page
+      .getByRole("alertdialog")
+      .getByLabel(/Reason for/)
+      .fill("League decision");
 
     const mutation = waitForServerFunction(
       page,
@@ -317,17 +298,15 @@ for (const suspended of [true, false]) {
     expect(response.ok()).toBe(true);
 
     await expect(
-      page.getByText(suspended ? "Suspended" : "Enabled", {
-        exact: true,
-      }),
+      page.getByText(ban ? /Banned since/ : "No current ban"),
     ).toBeVisible();
 
     // Replay the successful request to simulate an administrator
     // submitting an action from an outdated player detail page.
-    const [accountAfter] = await database
+    const [playerAfter] = await database
       .select()
-      .from(user)
-      .where(eq(user.id, target.id));
+      .from(players)
+      .where(eq(players.userId, target.id));
 
     const auditAfter = await database.select().from(auditLogs);
 
@@ -342,17 +321,20 @@ for (const suspended of [true, false]) {
     expect(await duplicate.text()).toContain("status-changed");
 
     expect(
-      await database.select().from(user).where(eq(user.id, target.id)),
-    ).toEqual([accountAfter]);
+      await database
+        .select()
+        .from(players)
+        .where(eq(players.userId, target.id)),
+    ).toEqual([playerAfter]);
 
     expect(await database.select().from(auditLogs)).toEqual(auditAfter);
 
     // Restore the initial state so rejected mutations would
     // otherwise produce an observable database change.
     await database
-      .update(user)
-      .set({ banned: !suspended })
-      .where(eq(user.id, target.id));
+      .update(players)
+      .set({ bannedAt: ban ? null : new Date() })
+      .where(eq(players.userId, target.id));
 
     const original = response.request();
 
@@ -363,8 +345,8 @@ for (const suspended of [true, false]) {
 
     const [before] = await database
       .select()
-      .from(user)
-      .where(eq(user.id, target.id));
+      .from(players)
+      .where(eq(players.userId, target.id));
 
     // Anonymous access.
     const anonymous = await replayServerFunction(request, original);
@@ -372,7 +354,10 @@ for (const suspended of [true, false]) {
     expect(anonymous.status()).toBe(401);
 
     expect(
-      await database.select().from(user).where(eq(user.id, target.id)),
+      await database
+        .select()
+        .from(players)
+        .where(eq(players.userId, target.id)),
     ).toEqual([before]);
 
     expect(await database.select().from(auditLogs)).toEqual(auditBefore);
@@ -385,32 +370,35 @@ for (const suspended of [true, false]) {
     expect(forbidden.status()).toBe(403);
 
     expect(
-      await database.select().from(user).where(eq(user.id, target.id)),
+      await database
+        .select()
+        .from(players)
+        .where(eq(players.userId, target.id)),
     ).toEqual([before]);
 
     expect(await database.select().from(auditLogs)).toEqual(auditBefore);
 
-    if (suspended) {
-      // Replay the suspension request as the target administrator.
+    if (ban) {
+      // Replay the ban request as the target administrator.
       // Another active administrator exists, so the last administrator
-      // safeguard cannot mask a failure of the self-suspension policy.
+      // safeguard cannot mask a failure of the self-ban policy.
       const targetRequest = await requestFor(target);
 
-      const selfSuspension = await replayServerFunction(
-        targetRequest,
-        original,
-      );
+      const selfBan = await replayServerFunction(targetRequest, original);
 
-      expect(selfSuspension.ok()).toBe(true);
-      expect(await selfSuspension.text()).toContain("protected-account");
+      expect(selfBan.ok()).toBe(true);
+      expect(await selfBan.text()).toContain("protected-player");
 
       expect(
-        await database.select().from(user).where(eq(user.id, target.id)),
+        await database
+          .select()
+          .from(players)
+          .where(eq(players.userId, target.id)),
       ).toEqual([before]);
 
       expect(await database.select().from(auditLogs)).toEqual(auditBefore);
 
-      // The rejected suspension must leave the administrator signed in.
+      // The rejected ban must leave the administrator signed in.
       const currentSession = await targetRequest.get("/api/auth/get-session");
 
       await expect(currentSession).toBeOK();
@@ -421,7 +409,7 @@ for (const suspended of [true, false]) {
   });
 }
 
-test("prevents administrators from suspending themselves", async ({
+test("prevents administrators from banning themselves", async ({
   page,
   createAccount,
 }) => {
@@ -440,7 +428,40 @@ test("prevents administrators from suspending themselves", async ({
     page.getByRole("heading", { name: "User account", exact: true }),
   ).toBeVisible();
 
+  await expect(page.getByRole("button", { name: "Ban player" })).toHaveCount(0);
+});
+
+test("bans and reinstates a player without an account", async ({
+  page,
+  createAccount,
+  seedPlayers,
+}) => {
+  await seedPlayers([{ firstName: "Jordan", lastName: "Lane" }]);
+  await authenticate(page, await createAccount({ role: "admin" }));
+  await page.goto("/players");
+  await page.getByRole("link", { name: /Jordan Lane/ }).click();
+  const main = page.getByRole("main");
+  const dialog = page.getByRole("alertdialog");
   await expect(
-    page.getByRole("button", { name: "Suspend account" }),
-  ).toHaveCount(0);
+    main.getByText("This player does not have a user account."),
+  ).toBeVisible();
+
+  for (const action of ["Ban player", "Reinstate player"]) {
+    await main.getByRole("button", { name: action }).click();
+    await expect(dialog.getByText(/Jordan Lane/)).toBeVisible();
+    await dialog
+      .getByLabel(/Reason for/)
+      .fill(action === "Ban player" ? "League decision" : "Appeal accepted");
+    await dialog.getByRole("button", { name: action }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  await expect(main.getByText("No current ban")).toBeVisible();
+  await main.getByText("Ban history (2)", { exact: true }).click();
+  await expect(
+    main.getByText("Appeal accepted", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    main.getByText("League decision", { exact: true }),
+  ).toBeVisible();
 });
