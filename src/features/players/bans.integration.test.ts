@@ -64,16 +64,16 @@ async function readBan(playerId: string) {
   return player.bannedAt;
 }
 
-function ban(playerId: string, actor: Account) {
+function ban(playerId: string, actor: Account, expectedBanVersion = 1) {
   return setPlayerBanned(
-    { playerId, banned: true, reason: "League decision" },
+    { playerId, expectedBanVersion, banned: true, reason: "League decision" },
     actor,
   );
 }
 
-function reinstate(playerId: string, actor: Account) {
+function reinstate(playerId: string, actor: Account, expectedBanVersion = 1) {
   return setPlayerBanned(
-    { playerId, banned: false, reason: "Appeal accepted" },
+    { playerId, expectedBanVersion, banned: false, reason: "Appeal accepted" },
     actor,
   );
 }
@@ -84,6 +84,7 @@ describe("player ban details", () => {
     expect(await findPlayerBanDetails(randomUUID())).toBeNull();
     expect(await findPlayerBanDetails(player.id)).toEqual({
       bannedAt: null,
+      banVersion: 1,
       history: [],
     });
   });
@@ -97,10 +98,11 @@ describe("player ban details", () => {
     expect((await findPlayerBanDetails(player.id))?.bannedAt).toBeInstanceOf(
       Date,
     );
-    await reinstate(player.id, actor);
+    await reinstate(player.id, actor, 2);
 
     expect(await findPlayerBanDetails(player.id)).toEqual({
       bannedAt: null,
+      banVersion: 3,
       history: [
         {
           id: expect.any(String),
@@ -173,7 +175,7 @@ describe("player bans", () => {
     await createSession(account.id);
     await ban(player.id, actor);
 
-    expect(await reinstate(player.id, actor)).toEqual({ status: "updated" });
+    expect(await reinstate(player.id, actor, 2)).toEqual({ status: "updated" });
     expect(await readBan(player.id)).toBeNull();
     expect(await db.select().from(session)).toHaveLength(0);
 
@@ -267,6 +269,21 @@ describe("player bans", () => {
     expect(await db.select().from(auditLogs)).toHaveLength(1);
   });
 
+  it("rejects an old reinstatement after a new ban replaces the original", async () => {
+    const actor = await createAccount("admin");
+    const player = await createPlayer();
+
+    expect(await ban(player.id, actor)).toEqual({ status: "updated" });
+    expect(await reinstate(player.id, actor, 2)).toEqual({ status: "updated" });
+    expect(await ban(player.id, actor, 3)).toEqual({ status: "updated" });
+
+    expect(await reinstate(player.id, actor, 2)).toEqual({
+      status: "status-changed",
+    });
+    expect(await readBan(player.id)).toBeInstanceOf(Date);
+    expect(await db.select().from(auditLogs)).toHaveLength(3);
+  });
+
   it("rolls back the ban and session revocation when audit validation fails", async () => {
     const actor = await createAccount("admin");
     const account = await createAccount();
@@ -275,12 +292,18 @@ describe("player bans", () => {
 
     await expect(
       setPlayerBanned(
-        { playerId: player.id, banned: true, reason: "   " },
+        {
+          playerId: player.id,
+          expectedBanVersion: 1,
+          banned: true,
+          reason: "   ",
+        },
         actor,
       ),
     ).rejects.toBeInstanceOf(ZodError);
 
     expect(await readBan(player.id)).toBeNull();
+    expect((await findPlayerBanDetails(player.id))?.banVersion).toBe(1);
     expect(await db.select({ id: session.id }).from(session)).toEqual([
       { id: sessionId },
     ]);
@@ -332,7 +355,7 @@ describe("session creation during player bans", () => {
       cause: { code: "23001", constraint: "player_banned" },
     });
 
-    await reinstate(player.id, actor);
+    await reinstate(player.id, actor, 2);
     await expect(createSession(account.id)).resolves.toBeDefined();
   });
 

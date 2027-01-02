@@ -114,6 +114,7 @@ function RouteComponent() {
                 playerId={player.id}
                 name={`${player.firstName} ${player.lastName}`}
                 banned={banDetails.bannedAt !== null}
+                banVersion={banDetails.banVersion}
               />
             )}
           </div>

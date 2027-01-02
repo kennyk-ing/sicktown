@@ -79,6 +79,9 @@ test("bans and reinstates a player without restoring revoked sessions", async ({
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
     await expect(dialog).toBeHidden();
+    await expect(
+      main.getByRole("button", { name: "Ban player" }),
+    ).toBeFocused();
 
     await expect(page.getByText("Enabled", { exact: true })).toBeVisible();
 
@@ -106,6 +109,9 @@ test("bans and reinstates a player without restoring revoked sessions", async ({
     await confirm.click();
 
     await expect(dialog).toBeHidden();
+    await expect(
+      main.getByRole("button", { name: "Reinstate player" }),
+    ).toBeFocused();
 
     await expect(main.getByText(/Banned since/)).toBeVisible();
     await expect(
@@ -173,6 +179,9 @@ test("bans and reinstates a player without restoring revoked sessions", async ({
     await dialog.getByRole("button", { name: "Reinstate player" }).click();
 
     await expect(dialog).toBeHidden();
+    await expect(
+      main.getByRole("button", { name: "Ban player" }),
+    ).toBeFocused();
 
     await expect(page.getByText("Enabled", { exact: true })).toBeVisible();
 
@@ -333,7 +342,7 @@ for (const ban of [true, false]) {
     // otherwise produce an observable database change.
     await database
       .update(players)
-      .set({ bannedAt: ban ? null : new Date() })
+      .set({ bannedAt: ban ? null : new Date(), banVersion: 1 })
       .where(eq(players.userId, target.id));
 
     const original = response.request();
@@ -464,4 +473,45 @@ test("bans and reinstates a player without an account", async ({
   await expect(
     main.getByText("League decision", { exact: true }),
   ).toBeVisible();
+});
+
+test("refreshes a stale ban dialog and returns focus to the current action", async ({
+  page,
+  database,
+  createAccount,
+}) => {
+  const admin = await createAccount({ role: "admin" });
+  const target = await createAccount({
+    role: "user",
+    linkedPlayer: { firstName: "Jordan", lastName: "Lane" },
+  });
+
+  await authenticate(page, admin);
+  const id = await openLinkedPlayer(page, target);
+  const main = page.getByRole("main");
+  const dialog = page.getByRole("alertdialog");
+
+  await main.getByRole("button", { name: "Ban player" }).click();
+  await dialog.getByLabel("Reason for ban").fill("Outdated decision");
+
+  // Simulate another administrator completing the ban while this dialog is open.
+  await database
+    .update(players)
+    .set({ bannedAt: new Date(), banVersion: 2 })
+    .where(eq(players.id, id));
+
+  await dialog.getByRole("button", { name: "Ban player" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(
+    page
+      .getByText("Ban status changed. Review the latest player details.")
+      .first(),
+  ).toBeVisible();
+  await expect(
+    main.getByRole("button", { name: "Reinstate player" }),
+  ).toBeFocused();
+  await expect(main.getByText(/Banned since/)).toBeVisible();
+
+  expect(await database.select().from(auditLogs)).toHaveLength(0);
 });

@@ -64,6 +64,8 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 days
     updateAge: 60 * 60 * 24, // 24 hours
+    // Player bans revoke sessions by deleting their database rows.
+    // Review that workflow before enabling cookie caching or secondary storage.
     cookieCache: {
       enabled: false,
     },

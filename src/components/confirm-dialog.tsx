@@ -14,7 +14,9 @@ import { Button } from "#/components/ui/button";
 import { Spinner } from "#/components/ui/spinner";
 import { toast } from "#/components/ui/toast";
 
-type ConfirmResult = { success: true } | { success: false; error: string };
+type ConfirmResult =
+  | { success: true }
+  | { success: false; error: string; close?: boolean };
 
 type ConfirmDialogProps = {
   control?: {
@@ -59,7 +61,12 @@ export function ConfirmDialog({
       const result = await onConfirm(data);
 
       if (!result.success) {
-        setSubmitError(result.error);
+        if (result.close) {
+          setOpen(false);
+          toast.add({ type: "warning", title: result.error });
+        } else {
+          setSubmitError(result.error);
+        }
         return;
       }
 

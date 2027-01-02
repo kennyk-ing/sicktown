@@ -13,6 +13,7 @@ export async function findPlayerBanDetails(playerId: string) {
   const rows = await db
     .select({
       bannedAt: players.bannedAt,
+      banVersion: players.banVersion,
       entry: {
         id: auditLogs.id,
         action: auditLogs.action,
@@ -37,6 +38,7 @@ export async function findPlayerBanDetails(playerId: string) {
 
   return {
     bannedAt: rows[0].bannedAt,
+    banVersion: rows[0].banVersion,
     history: rows.flatMap(({ entry, actorName }) =>
       entry ? [{ ...entry, actorName }] : [],
     ),
@@ -60,6 +62,7 @@ export async function setPlayerBanned(
           id: players.id,
           userId: players.userId,
           bannedAt: players.bannedAt,
+          banVersion: players.banVersion,
         })
         .from(players)
         .where(eq(players.id, input.playerId))
@@ -73,13 +76,20 @@ export async function setPlayerBanned(
         return { status: "protected-player" } as const;
       }
 
-      if ((player.bannedAt !== null) === input.banned) {
+      // A new ban can replace the one the administrator originally reviewed.
+      if (
+        player.banVersion !== input.expectedBanVersion ||
+        (player.bannedAt !== null) === input.banned
+      ) {
         return { status: "status-changed" } as const;
       }
 
       await tx
         .update(players)
-        .set({ bannedAt: input.banned ? new Date() : null })
+        .set({
+          bannedAt: input.banned ? new Date() : null,
+          banVersion: player.banVersion + 1,
+        })
         .where(eq(players.id, player.id));
 
       // Revoke sessions in this transaction so an audit failure also

@@ -9,6 +9,7 @@ import {
 describe("setPlayerBannedSchema", () => {
   const input = {
     playerId: "01900000-0000-7000-8000-000000000001",
+    expectedBanVersion: 1,
     banned: true,
     reason: "  League decision  ",
   };
@@ -30,6 +31,9 @@ describe("setPlayerBannedSchema", () => {
   it.each([
     { playerId: "invalid" },
     { banned: "false" },
+    { expectedBanVersion: undefined },
+    { expectedBanVersion: 0 },
+    { expectedBanVersion: 1.5 },
     { actorId: "other" },
   ])("rejects invalid fields %o", (fields) => {
     expect(

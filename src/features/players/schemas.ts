@@ -4,7 +4,9 @@ import type { Player as DbPlayer } from "#/db/schema";
 import { auditReasonSchema } from "#/features/audit/schemas";
 import { idSchema } from "#/lib/validation";
 
-export const playerSchema = z.toZod<Omit<DbPlayer, "userId" | "bannedAt">>()(
+export const playerSchema = z.toZod<
+  Omit<DbPlayer, "userId" | "bannedAt" | "banVersion">
+>()(
   z.object({
     id: idSchema,
     firstName: z.string().trim().min(1, "First name is required"),
@@ -30,6 +32,7 @@ export type UpdatePlayerInput = z.infer<typeof updatePlayerSchema>;
 
 export const setPlayerBannedSchema = z.strictObject({
   playerId: idSchema,
+  expectedBanVersion: z.int32().positive(),
   banned: z.boolean(),
   reason: auditReasonSchema,
 });

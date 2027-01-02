@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b9827c12-1fd4-4ad9-80cc-b55523f6a989",
+  "prevIds": [
+    "44b7f3ba-c29f-4fb9-b24e-8f47dbfe1a9f"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "players",
+        "ban_version"
+      ],
+      "writes": [
+        "s|col|public.players.ban_version",
+        "n|col|public.players.ban_version",
+        "e|col|public.players.ban_version"
+      ],
+      "reads": [
+        "n|tbl|public.players",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "players"
+      ],
+      "writes": [
+        "s|ck|public.players.players_ban_version",
+        "n|ck|public.players.players_ban_version",
+        "e|ck|public.players.players_ban_version",
+        "n|con|public.players.players_ban_version"
+      ],
+      "reads": [
+        "n|tbl|public.players",
+        "n|sch|public",
+        "n|col|public.players.ban_version"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "players",
+        "name": "ban_version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "players",
+        "name": "players_ban_version",
+        "value": "\"ban_version\" >= 1",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

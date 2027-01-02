@@ -15,16 +15,21 @@ import {
 import { user } from "./auth-schema";
 import { primaryKey, timestamps } from "./columns";
 
-export const players = snakeCase.table("players", {
-  id: primaryKey(),
-  firstName: text().notNull(),
-  lastName: text().notNull(),
-  bannedAt: timestamp({ withTimezone: true }),
-  userId: text()
-    .unique()
-    .references(() => user.id, { onDelete: "restrict" }),
-  ...timestamps,
-});
+export const players = snakeCase.table(
+  "players",
+  {
+    id: primaryKey(),
+    firstName: text().notNull(),
+    lastName: text().notNull(),
+    bannedAt: timestamp({ withTimezone: true }),
+    banVersion: integer().default(1).notNull(),
+    userId: text()
+      .unique()
+      .references(() => user.id, { onDelete: "restrict" }),
+    ...timestamps,
+  },
+  (t) => [check("players_ban_version", sql`${t.banVersion} >= 1`)],
+);
 
 export type Player = typeof players.$inferSelect;
 
