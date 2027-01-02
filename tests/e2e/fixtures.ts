@@ -16,7 +16,7 @@ import { verifyTestDatabase } from "../verify-database";
 
 type PlayerFixture = Pick<
   typeof players.$inferInsert,
-  "firstName" | "lastName" | "isActive"
+  "firstName" | "lastName"
 >;
 
 type AccountFixture = {

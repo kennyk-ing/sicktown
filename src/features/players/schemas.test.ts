@@ -82,7 +82,7 @@ describe("createPlayerSchema", () => {
     const result = createPlayerSchema.parse({
       firstName: "John",
       lastName: "Smith",
-      isActive: false,
+      bannedAt: new Date(),
       email: "john@example.test",
       userId: "unauthorized-user-id",
     });
@@ -99,35 +99,26 @@ describe("updatePlayerSchema", () => {
     id: "01900000-0000-7000-8000-000000000001",
     firstName: "John",
     lastName: "Smith",
-    isActive: true,
   };
 
   it("accepts a valid player update", () => {
     expect(updatePlayerSchema.parse(validInput)).toEqual(validInput);
   });
 
-  it("accepts deactivation", () => {
-    const result = updatePlayerSchema.parse({
-      ...validInput,
-      isActive: false,
-    });
-
-    expect(result.isActive).toBe(false);
+  it("strips ban and account changes from name edits", () => {
+    expect(
+      updatePlayerSchema.parse({
+        ...validInput,
+        bannedAt: null,
+        userId: "another-account",
+      }),
+    ).toEqual(validInput);
   });
 
   it("rejects an invalid player ID", () => {
     const result = updatePlayerSchema.safeParse({
       ...validInput,
       id: "invalid",
-    });
-
-    expect(result.success).toBe(false);
-  });
-
-  it("rejects a non-boolean active status", () => {
-    const result = updatePlayerSchema.safeParse({
-      ...validInput,
-      isActive: "true",
     });
 
     expect(result.success).toBe(false);

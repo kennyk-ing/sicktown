@@ -7,7 +7,6 @@ const playerColumns = {
   id: players.id,
   firstName: players.firstName,
   lastName: players.lastName,
-  isActive: players.isActive,
   createdAt: players.createdAt,
   updatedAt: players.updatedAt,
 };
@@ -40,10 +39,14 @@ export const createPlayer = async ({
   return player;
 };
 
-export const updatePlayer = async ({ id, ...data }: UpdatePlayerInput) => {
+export const updatePlayer = async ({
+  id,
+  firstName,
+  lastName,
+}: UpdatePlayerInput) => {
   const [player] = await db
     .update(players)
-    .set(data)
+    .set({ firstName, lastName })
     .where(eq(players.id, id))
     .returning(playerColumns);
 

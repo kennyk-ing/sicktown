@@ -102,19 +102,6 @@ function RouteComponent() {
         </div>
       </header>
 
-      <section className="space-y-4 rounded-lg border p-4 sm:p-6">
-        <h2 className="text-lg font-semibold">Player information</h2>
-
-        <dl>
-          <div className="space-y-1">
-            <dt className="text-sm text-muted-foreground">Membership status</dt>
-            <dd className="font-medium">
-              {player.isActive ? "Active" : "Inactive"}
-            </dd>
-          </div>
-        </dl>
-      </section>
-
       {banDetails && (
         <section
           key={player.id}

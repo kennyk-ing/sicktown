@@ -9,7 +9,6 @@ export const playerSchema = z.toZod<Omit<DbPlayer, "userId" | "bannedAt">>()(
     id: idSchema,
     firstName: z.string().trim().min(1, "First name is required"),
     lastName: z.string().trim().min(1, "Last name is required"),
-    isActive: z.boolean(),
     createdAt: z.date(),
     updatedAt: z.date(),
   }),
@@ -26,7 +25,6 @@ export const updatePlayerSchema = playerSchema.pick({
   id: true,
   firstName: true,
   lastName: true,
-  isActive: true,
 });
 export type UpdatePlayerInput = z.infer<typeof updatePlayerSchema>;
 

@@ -23,23 +23,14 @@ import {
   EmptyTitle,
 } from "#/components/ui/empty";
 import { Input } from "#/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "#/components/ui/native-select";
 import * as playersApi from "#/features/players/api";
 
 const defaultSearch = {
   q: "",
-  status: "all",
 } as const;
 
 const rosterSearchSchema = z.object({
   q: z.string().catch(defaultSearch.q).default(defaultSearch.q),
-  status: z
-    .enum(["all", "active", "inactive"])
-    .catch(defaultSearch.status)
-    .default(defaultSearch.status),
 });
 
 export const Route = createFileRoute("/_app/players/")({
@@ -58,25 +49,16 @@ function RouteComponent() {
   const hydrated = useHydrated();
   const { user } = Route.useRouteContext();
   const players = Route.useLoaderData();
-  const { q, status } = Route.useSearch();
+  const { q } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [searchText, setSearchText] = useState(q);
   const [isSearching, startSearch] = useTransition();
 
   const query = q.trim().toLowerCase();
 
-  const filteredPlayers = players.filter((player) => {
-    const matchesName = `${player.firstName} ${player.lastName}`
-      .toLowerCase()
-      .includes(query);
-
-    const matchesStatus =
-      status === "all" ||
-      (status === "active" && player.isActive) ||
-      (status === "inactive" && !player.isActive);
-
-    return matchesName && matchesStatus;
-  });
+  const filteredPlayers = players.filter((player) =>
+    `${player.firstName} ${player.lastName}`.toLowerCase().includes(query),
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -103,54 +85,28 @@ function RouteComponent() {
         )}
       </header>
 
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Input
-          disabled={!hydrated}
-          type="search"
-          className="h-11"
-          aria-label="Search players"
-          placeholder="Search players..."
-          value={isSearching ? searchText : q}
-          onChange={(e) => {
-            const value = e.currentTarget.value;
+      <Input
+        disabled={!hydrated}
+        type="search"
+        className="h-11"
+        aria-label="Search players"
+        placeholder="Search players..."
+        value={isSearching ? searchText : q}
+        onChange={(e) => {
+          const value = e.currentTarget.value;
 
-            // Keep typing responsive while the router updates the URL.
-            setSearchText(value);
+          // Keep typing responsive while the router updates the URL.
+          setSearchText(value);
 
-            startSearch(async () => {
-              await navigate({
-                search: (prev) => ({
-                  ...prev,
-                  q: value,
-                }),
-                replace: true,
-                resetScroll: false,
-              });
-            });
-          }}
-        />
-
-        <NativeSelect
-          disabled={!hydrated}
-          aria-label="Membership status"
-          className="w-full sm:w-40 [&>select]:h-11"
-          value={status}
-          onChange={(e) => {
-            void navigate({
-              search: (prev) => ({
-                ...prev,
-                status: rosterSearchSchema.shape.status.parse(e.target.value),
-              }),
+          startSearch(async () => {
+            await navigate({
+              search: { q: value },
               replace: true,
               resetScroll: false,
             });
-          }}
-        >
-          <NativeSelectOption value="all">All players</NativeSelectOption>
-          <NativeSelectOption value="active">Active</NativeSelectOption>
-          <NativeSelectOption value="inactive">Inactive</NativeSelectOption>
-        </NativeSelect>
-      </div>
+          });
+        }}
+      />
 
       {filteredPlayers.length > 0 ? (
         // biome-ignore lint/a11y/useSemanticElements: Required for Safari list accessibility.
@@ -165,10 +121,6 @@ function RouteComponent() {
               >
                 <span className="min-w-0 flex-1 wrap-break-word font-medium">
                   {player.firstName} {player.lastName}
-                </span>
-
-                <span className="shrink-0 text-sm text-muted-foreground">
-                  {player.isActive ? "Active" : "Inactive"}
                 </span>
 
                 <ChevronRightIcon
@@ -194,8 +146,8 @@ function RouteComponent() {
             </EmptyTitle>
             <EmptyDescription>
               {players.length === 0
-                ? "Add your first player to get started."
-                : "Try adjusting your search or filters."}
+                ? "No players have been added yet."
+                : "Try a different name."}
             </EmptyDescription>
           </EmptyHeader>
 
@@ -212,7 +164,7 @@ function RouteComponent() {
                 });
               }}
             >
-              Clear filters
+              Clear search
             </Button>
           )}
         </Empty>

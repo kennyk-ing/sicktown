@@ -19,7 +19,6 @@ export const players = snakeCase.table("players", {
   id: primaryKey(),
   firstName: text().notNull(),
   lastName: text().notNull(),
-  isActive: boolean().default(true).notNull(),
   bannedAt: timestamp({ withTimezone: true }),
   userId: text()
     .unique()

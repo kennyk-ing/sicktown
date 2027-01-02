@@ -10,8 +10,7 @@ import { cn } from "cn";
 import { useState } from "react";
 import { hasPermission } from "#/auth/permissions";
 import { Button, buttonVariants } from "#/components/ui/button";
-import { Checkbox } from "#/components/ui/checkbox";
-import { Field, FieldGroup, FieldLabel } from "#/components/ui/field";
+import { FieldGroup } from "#/components/ui/field";
 import { Spinner } from "#/components/ui/spinner";
 import { toast } from "#/components/ui/toast";
 import * as playersApi from "#/features/players/api";
@@ -64,7 +63,6 @@ function RouteComponent() {
       id: player.id,
       firstName: player.firstName,
       lastName: player.lastName,
-      isActive: player.isActive,
     },
     validators: {
       onSubmit: updatePlayerSchema,
@@ -138,21 +136,6 @@ function RouteComponent() {
                 />
               )}
             </form.AppField>
-            <form.Field name="isActive">
-              {(field) => (
-                <Field orientation="horizontal" className="min-h-11">
-                  <Checkbox
-                    id={field.name}
-                    name={field.name}
-                    checked={field.state.value}
-                    onCheckedChange={(checked) => field.handleChange(checked)}
-                    onBlur={field.handleBlur}
-                    disabled={!hydrated}
-                  />
-                  <FieldLabel htmlFor={field.name}>Active member</FieldLabel>
-                </Field>
-              )}
-            </form.Field>
           </FieldGroup>
 
           {submitError && (

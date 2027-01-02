@@ -1,0 +1,35 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "44b7f3ba-c29f-4fb9-b24e-8f47dbfe1a9f",
+  "prevIds": [
+    "ce8e686a-143b-48c2-a3c7-62dc60e86b6e"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "players",
+        "is_active"
+      ],
+      "writes": [
+        "s|col|public.players.is_active",
+        "n|col|public.players.is_active",
+        "e|col|public.players.is_active"
+      ],
+      "reads": [
+        "n|tbl|public.players",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"players\",\"is_active\"]"
+    }
+  ]
+}

@@ -23,7 +23,6 @@ describe("player service", () => {
     expect(player).toMatchObject({
       firstName: "John",
       lastName: "Smith",
-      isActive: true,
       id: expect.any(String),
       createdAt: expect.any(Date),
       updatedAt: expect.any(Date),
@@ -85,7 +84,6 @@ describe("player service", () => {
       id: player.id,
       firstName: "Jonathan",
       lastName: "Smith",
-      isActive: true,
     });
 
     expect(updated?.firstName).toBe("Jonathan");
@@ -93,31 +91,11 @@ describe("player service", () => {
     expect(await findPlayerById(player.id)).toEqual(updated);
   });
 
-  it("deactivates a player without deleting the record", async () => {
-    const player = await createPlayer({
-      firstName: "John",
-      lastName: "Smith",
-    });
-
-    await updatePlayer({
-      id: player.id,
-      firstName: player.firstName,
-      lastName: player.lastName,
-      isActive: false,
-    });
-
-    const updated = await findPlayerById(player.id);
-
-    expect(updated?.isActive).toBe(false);
-    expect(await listPlayers()).toHaveLength(1);
-  });
-
   it("returns null when updating a nonexistent player", async () => {
     const result = await updatePlayer({
       id: randomUUID(),
       firstName: "John",
       lastName: "Smith",
-      isActive: true,
     });
 
     expect(result).toBeNull();
