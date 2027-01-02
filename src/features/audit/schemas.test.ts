@@ -77,6 +77,30 @@ describe("auditEntrySchema", () => {
     expect(auditEntrySchema.safeParse(entry).success).toBe(false);
   });
 
+  describe.each(["playerBanned", "playerReinstated"])("%s", (action) => {
+    const entry = {
+      action,
+      actorId: "actor",
+      targetPlayerId: "01900000-0000-7000-8000-000000000001",
+      reason: "League decision",
+    };
+
+    it("accepts a player without an account", () => {
+      expect(auditEntrySchema.parse(entry)).toEqual(entry);
+    });
+
+    it.each([
+      { reason: undefined },
+      { targetPlayerId: undefined },
+      { targetPlayerId: "invalid" },
+      { targetId: "account" },
+    ])("rejects invalid fields %o", (fields) => {
+      expect(auditEntrySchema.safeParse({ ...entry, ...fields }).success).toBe(
+        false,
+      );
+    });
+  });
+
   it("rejects unknown actions", () => {
     const entry = { ...base, action: "unknownAction" };
 

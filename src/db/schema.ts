@@ -20,6 +20,7 @@ export const players = snakeCase.table("players", {
   firstName: text().notNull(),
   lastName: text().notNull(),
   isActive: boolean().default(true).notNull(),
+  bannedAt: timestamp({ withTimezone: true }),
   userId: text()
     .unique()
     .references(() => user.id, { onDelete: "restrict" }),
@@ -32,6 +33,8 @@ export const auditActions = [
   "roleChanged",
   "accountSuspended",
   "accountRestored",
+  "playerBanned",
+  "playerReinstated",
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];
@@ -45,9 +48,10 @@ export const auditLogs = snakeCase.table(
     actorId: text()
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
-    targetId: text()
-      .notNull()
-      .references(() => user.id, { onDelete: "restrict" }),
+    targetId: text().references(() => user.id, { onDelete: "restrict" }),
+    targetPlayerId: uuid().references(() => players.id, {
+      onDelete: "restrict",
+    }),
 
     action: text({ enum: auditActions }).notNull(),
     previousValue: jsonb(),
@@ -57,6 +61,16 @@ export const auditLogs = snakeCase.table(
   (t) => [
     check("audit_logs_action", inArray(t.action, [...auditActions])),
 
+    // A player can be banned even if they don't have an account.
+    check(
+      "audit_logs_target",
+      sql`CASE
+        WHEN ${t.action} IN ('playerBanned', 'playerReinstated')
+          THEN ${t.targetPlayerId} IS NOT NULL AND ${t.targetId} IS NULL
+        ELSE ${t.targetId} IS NOT NULL AND ${t.targetPlayerId} IS NULL
+      END`,
+    ),
+
     check(
       "audit_logs_reason",
       sql`char_length(${t.reason}) <= 500
@@ -65,7 +79,7 @@ export const auditLogs = snakeCase.table(
 
     check(
       "audit_logs_reason_required",
-      sql`${t.action} <> 'accountSuspended' OR ${t.reason} IS NOT NULL`,
+      sql`${t.action} NOT IN ('accountSuspended', 'playerBanned', 'playerReinstated') OR ${t.reason} IS NOT NULL`,
     ),
 
     check(

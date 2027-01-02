@@ -4,7 +4,7 @@ import type { Player as DbPlayer } from "#/db/schema";
 import { auditReasonSchema } from "#/features/audit/schemas";
 import { idSchema } from "#/lib/validation";
 
-export const playerSchema = z.toZod<Omit<DbPlayer, "userId">>()(
+export const playerSchema = z.toZod<Omit<DbPlayer, "userId" | "bannedAt">>()(
   z.object({
     id: idSchema,
     firstName: z.string().trim().min(1, "First name is required"),

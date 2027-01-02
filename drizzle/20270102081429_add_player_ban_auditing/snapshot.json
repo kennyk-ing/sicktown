@@ -1,0 +1,198 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "982f46c0-9beb-4516-b720-bd95e3fb46a1",
+  "prevIds": [
+    "ad4c06b3-1ee2-4827-aff7-a8b4c08b10b2"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "audit_logs",
+        "target_player_id"
+      ],
+      "writes": [
+        "s|col|public.audit_logs.target_player_id",
+        "n|col|public.audit_logs.target_player_id",
+        "e|col|public.audit_logs.target_player_id"
+      ],
+      "reads": [
+        "n|tbl|public.audit_logs",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "audit_logs",
+        "target_id"
+      ],
+      "writes": [
+        "s|colprop|public.audit_logs.target_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.audit_logs",
+        "n|sch|public",
+        "n|col|public.audit_logs.target_id"
+      ],
+      "sqlHash": "9f4b3a1232e41885"
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "audit_logs"
+      ],
+      "writes": [
+        "s|fk|public.audit_logs.audit_logs_target_player_id_players_id_fkey",
+        "n|fk|public.audit_logs.audit_logs_target_player_id_players_id_fkey",
+        "e|fk|public.audit_logs.audit_logs_target_player_id_players_id_fkey",
+        "n|con|public.audit_logs.audit_logs_target_player_id_players_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.audit_logs",
+        "n|sch|public",
+        "n|tbl|public.players",
+        "n|sch|public",
+        "n|col|public.audit_logs.target_player_id",
+        "n|col|public.players.id",
+        "e|uniqueness|public.players.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "audit_logs"
+      ],
+      "writes": [
+        "s|ck|public.audit_logs.audit_logs_target",
+        "n|ck|public.audit_logs.audit_logs_target",
+        "e|ck|public.audit_logs.audit_logs_target",
+        "n|con|public.audit_logs.audit_logs_target"
+      ],
+      "reads": [
+        "n|tbl|public.audit_logs",
+        "n|sch|public",
+        "n|col|public.audit_logs.action",
+        "n|col|public.audit_logs.target_player_id",
+        "n|col|public.audit_logs.target_id"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "audit_logs"
+      ],
+      "writes": [
+        "s|ck|public.audit_logs.audit_logs_action"
+      ],
+      "reads": [
+        "n|tbl|public.audit_logs",
+        "n|sch|public",
+        "n|col|public.audit_logs.action",
+        "e|col|public.audit_logs.action"
+      ],
+      "sqlHash": "e0c83bd683b4f9bd"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "audit_logs"
+      ],
+      "writes": [
+        "s|ck|public.audit_logs.audit_logs_reason_required"
+      ],
+      "reads": [
+        "n|tbl|public.audit_logs",
+        "n|sch|public",
+        "n|col|public.audit_logs.action",
+        "n|col|public.audit_logs.reason",
+        "e|col|public.audit_logs.action",
+        "e|col|public.audit_logs.reason"
+      ],
+      "sqlHash": "9de449168d6dbd76"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_logs",
+        "name": "target_player_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_logs",
+        "name": "audit_logs_target_player_id_players_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "target_player_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "players",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "audit_logs",
+        "name": "audit_logs_target",
+        "value": "CASE\n        WHEN \"action\" IN ('playerBanned', 'playerReinstated')\n          THEN \"target_player_id\" IS NOT NULL AND \"target_id\" IS NULL\n        ELSE \"target_id\" IS NOT NULL AND \"target_player_id\" IS NULL\n      END",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"audit_logs\",\"target_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"audit_logs\",\"audit_logs_action\"]",
+      "set": {
+        "value": "\"action\" in ('roleChanged', 'accountSuspended', 'accountRestored', 'playerBanned', 'playerReinstated')"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"audit_logs\",\"audit_logs_reason_required\"]",
+      "set": {
+        "value": "\"action\" NOT IN ('accountSuspended', 'playerBanned', 'playerReinstated') OR \"reason\" IS NOT NULL"
+      }
+    }
+  ]
+}

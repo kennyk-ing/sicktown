@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { roleSchema } from "#/auth/roles";
+import { idSchema } from "#/lib/validation";
 
 export const auditReasonSchema = z
   .string()
@@ -36,6 +37,13 @@ export const auditEntrySchema = z
       ...auditFields,
       action: z.literal("accountRestored"),
       reason: auditReasonSchema.optional(),
+    }),
+
+    z.strictObject({
+      action: z.enum(["playerBanned", "playerReinstated"]),
+      actorId: auditFields.actorId,
+      targetPlayerId: idSchema,
+      reason: auditReasonSchema,
     }),
   ])
   .refine(

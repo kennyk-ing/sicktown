@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
-import { auditLogs } from "#/db/schema";
+import { auditLogs, players } from "#/db/schema";
 
 async function createUser(role: string) {
   const id = randomUUID();
@@ -74,6 +74,52 @@ describe("audit logs", () => {
 });
 
 describe("audit log constraints", () => {
+  it.each([
+    "playerBanned",
+    "playerReinstated",
+  ] as const)("requires a player and a reason for %s", async (action) => {
+    const actorId = await createUser("admin");
+    const [player] = await db
+      .insert(players)
+      .values({ firstName: "Test", lastName: "Player" })
+      .returning();
+    const entry = { actorId, action, targetPlayerId: player.id };
+
+    await expect(db.insert(auditLogs).values(entry)).rejects.toMatchObject({
+      cause: { code: "23514", constraint: "audit_logs_reason_required" },
+    });
+
+    const [saved] = await db
+      .insert(auditLogs)
+      .values({ ...entry, reason: "League decision" })
+      .returning();
+    expect(saved).toMatchObject({ ...entry, targetId: null });
+  });
+
+  it.each([
+    ["playerBanned", true, false],
+    ["playerReinstated", true, true],
+    ["roleChanged", false, true],
+    ["roleChanged", false, false],
+  ] as const)("checks the target for %s (account %s, player %s)", async (action, accountTarget, playerTarget) => {
+    const actorId = await createUser("admin");
+    const [player] = await db
+      .insert(players)
+      .values({ firstName: "Test", lastName: "Player" })
+      .returning();
+    await expect(
+      db.insert(auditLogs).values({
+        actorId,
+        action,
+        targetId: accountTarget ? actorId : null,
+        targetPlayerId: playerTarget ? player.id : null,
+        reason: "League decision",
+      }),
+    ).rejects.toMatchObject({
+      cause: { code: "23514", constraint: "audit_logs_target" },
+    });
+  });
+
   it("rejects unknown actions", async () => {
     const actorId = await createUser("admin");
 

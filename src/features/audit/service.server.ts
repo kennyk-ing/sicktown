@@ -11,7 +11,11 @@ export async function recordAuditLog(
   await database.insert(auditLogs).values(validated);
 }
 
-export async function tryRecordAuditLog(entry: AuditEntry): Promise<void> {
+// Player bans and reinstatements must be recorded in the same transaction
+// as the change. Only account actions use this best-effort helper.
+export async function tryRecordAuditLog(
+  entry: Extract<AuditEntry, { targetId: string }>,
+): Promise<void> {
   try {
     await recordAuditLog(entry);
   } catch {
