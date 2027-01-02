@@ -9,6 +9,7 @@ import { AccountRoleControl } from "#/features/players/account-role-control";
 import { AccountSuspensionControl } from "#/features/players/account-suspension-control";
 import * as playersApi from "#/features/players/api";
 import { SessionRevocationControl } from "#/features/players/session-revocation-control";
+import { formatLeagueDateTime } from "#/lib/league-time";
 import { idSchema } from "#/lib/validation";
 
 export const Route = createFileRoute("/_app/players/$playerId/")({
@@ -27,13 +28,16 @@ export const Route = createFileRoute("/_app/players/$playerId/")({
       throw notFound();
     }
 
-    const account = hasPermission(context.user.role, { account: ["view"] })
-      ? await playersApi.findPlayerAccount({
-          data: player.id,
-        })
-      : null;
+    const [account, banDetails] = await Promise.all([
+      hasPermission(context.user.role, { account: ["view"] })
+        ? playersApi.findPlayerAccount({ data: player.id })
+        : null,
+      hasPermission(context.user.role, { player: ["ban"] })
+        ? playersApi.findPlayerBanDetails({ data: player.id })
+        : null,
+    ]);
 
-    return { player, account };
+    return { player, account, banDetails };
   },
   component: RouteComponent,
   head: ({ loaderData }) => ({
@@ -49,7 +53,7 @@ export const Route = createFileRoute("/_app/players/$playerId/")({
 
 function RouteComponent() {
   const { user } = Route.useRouteContext();
-  const { player, account } = Route.useLoaderData();
+  const { player, account, banDetails } = Route.useLoaderData();
 
   const canChangeRole =
     account !== null && hasPermission(user.role, { user: ["set-role"] });
@@ -110,6 +114,52 @@ function RouteComponent() {
           </div>
         </dl>
       </section>
+
+      {banDetails && (banDetails.bannedAt || banDetails.history.length > 0) && (
+        <section
+          key={player.id}
+          className="space-y-3 rounded-lg border p-4 sm:p-6"
+        >
+          <h2 className="text-lg font-semibold">League eligibility</h2>
+
+          {banDetails.bannedAt ? (
+            <p className="font-medium text-destructive">
+              Banned since {formatLeagueDateTime(banDetails.bannedAt)}
+            </p>
+          ) : (
+            <p>No current ban</p>
+          )}
+
+          {banDetails.history.length > 0 && (
+            <details className="border-t pt-2">
+              <summary className="min-h-11 cursor-pointer rounded-md py-3 font-medium focus-visible:outline-2 focus-visible:outline-ring">
+                Ban history ({banDetails.history.length})
+              </summary>
+              <ol className="divide-y">
+                {banDetails.history.map((entry) => (
+                  <li key={entry.id} className="space-y-1 py-3">
+                    <p className="font-medium">
+                      {entry.action === "playerBanned"
+                        ? "Banned"
+                        : "Reinstated"}{" "}
+                      by {entry.actorName}
+                    </p>
+                    <time
+                      className="block text-sm text-muted-foreground"
+                      dateTime={entry.createdAt.toISOString()}
+                    >
+                      {formatLeagueDateTime(entry.createdAt)}
+                    </time>
+                    <p className="whitespace-pre-wrap wrap-break-word">
+                      {entry.reason}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
+        </section>
+      )}
 
       {hasPermission(user.role, { account: ["view"] }) && (
         <section className="space-y-4 rounded-lg border p-4 sm:p-6">
