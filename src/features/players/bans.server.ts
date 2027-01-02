@@ -1,12 +1,47 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { hasPermission } from "#/auth/permissions";
 import type { Account } from "#/auth/policies";
 import { isLastActiveAdminError } from "#/db/admin-errors.server";
-import { session } from "#/db/auth-schema";
+import { session, user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
-import { players } from "#/db/schema";
+import { auditLogs, players } from "#/db/schema";
 import { recordAuditLog } from "#/features/audit/service.server";
 import type { SetPlayerBannedInput } from "./schemas";
+
+export async function findPlayerBanDetails(playerId: string) {
+  // Include players who have never been banned or have no linked account.
+  const rows = await db
+    .select({
+      bannedAt: players.bannedAt,
+      entry: {
+        id: auditLogs.id,
+        action: auditLogs.action,
+        createdAt: auditLogs.createdAt,
+        reason: auditLogs.reason,
+      },
+      actorName: user.name,
+    })
+    .from(players)
+    .leftJoin(
+      auditLogs,
+      and(
+        eq(auditLogs.targetPlayerId, players.id),
+        inArray(auditLogs.action, ["playerBanned", "playerReinstated"]),
+      ),
+    )
+    .leftJoin(user, eq(user.id, auditLogs.actorId))
+    .where(eq(players.id, playerId))
+    .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id));
+
+  if (!rows[0]) return null;
+
+  return {
+    bannedAt: rows[0].bannedAt,
+    history: rows.flatMap(({ entry, actorName }) =>
+      entry ? [{ ...entry, actorName }] : [],
+    ),
+  };
+}
 
 export async function setPlayerBanned(
   input: SetPlayerBannedInput,

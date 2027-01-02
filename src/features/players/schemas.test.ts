@@ -3,8 +3,41 @@ import {
   changePlayerAccountRoleSchema,
   createPlayerSchema,
   setPlayerAccountSuspendedSchema,
+  setPlayerBannedSchema,
   updatePlayerSchema,
 } from "./schemas";
+
+describe("setPlayerBannedSchema", () => {
+  const input = {
+    playerId: "01900000-0000-7000-8000-000000000001",
+    banned: true,
+    reason: "  League decision  ",
+  };
+
+  it.each([
+    true,
+    false,
+  ])("requires a trimmed reason for banned=%s", (banned) => {
+    const data = { ...input, banned };
+    expect(setPlayerBannedSchema.parse(data).reason).toBe("League decision");
+    expect(
+      setPlayerBannedSchema.safeParse({ ...data, reason: " " }).success,
+    ).toBe(false);
+    expect(
+      setPlayerBannedSchema.safeParse({ ...data, reason: undefined }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    { playerId: "invalid" },
+    { banned: "false" },
+    { actorId: "other" },
+  ])("rejects invalid fields %o", (fields) => {
+    expect(
+      setPlayerBannedSchema.safeParse({ ...input, ...fields }).success,
+    ).toBe(false);
+  });
+});
 
 describe("createPlayerSchema", () => {
   it("accepts valid player names", () => {

@@ -3,10 +3,12 @@ import { getRequestHeaders } from "@tanstack/react-start/server";
 import { requireAuth, requirePermission } from "#/auth/middleware";
 import { idSchema } from "#/lib/validation";
 import * as playerAccountService from "./account.server";
+import * as playerBanService from "./bans.server";
 import {
   changePlayerAccountRoleSchema,
   createPlayerSchema,
   setPlayerAccountSuspendedSchema,
+  setPlayerBannedSchema,
   updatePlayerSchema,
 } from "./schemas";
 import * as playerService from "./service.server";
@@ -29,6 +31,18 @@ export const updatePlayer = createServerFn({ method: "POST" })
   .middleware([requirePermission({ player: ["update"] })])
   .validator(updatePlayerSchema)
   .handler(({ data }) => playerService.updatePlayer(data));
+
+export const findPlayerBanDetails = createServerFn()
+  .middleware([requirePermission({ player: ["ban"] })])
+  .validator(idSchema)
+  .handler(({ data }) => playerBanService.findPlayerBanDetails(data));
+
+export const setPlayerBanned = createServerFn({ method: "POST" })
+  .middleware([requirePermission({ player: ["ban"] })])
+  .validator(setPlayerBannedSchema)
+  .handler(({ data, context }) =>
+    playerBanService.setPlayerBanned(data, context.user),
+  );
 
 export const findPlayerAccount = createServerFn()
   .middleware([requirePermission({ account: ["view"] })])

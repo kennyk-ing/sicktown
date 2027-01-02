@@ -7,7 +7,7 @@ import type { Role } from "#/auth/roles";
 import { session, user } from "#/db/auth-schema";
 import { db, type Transaction } from "#/db/index.server";
 import { auditLogs, players } from "#/db/schema";
-import { setPlayerBanned } from "./bans.server";
+import { findPlayerBanDetails, setPlayerBanned } from "./bans.server";
 
 async function createAccount(role: Role = "user"): Promise<Account> {
   const id = randomUUID();
@@ -77,6 +77,49 @@ function reinstate(playerId: string, actor: Account) {
     actor,
   );
 }
+
+describe("player ban details", () => {
+  it("distinguishes a missing player from one with no history", async () => {
+    const player = await createPlayer();
+    expect(await findPlayerBanDetails(randomUUID())).toBeNull();
+    expect(await findPlayerBanDetails(player.id)).toEqual({
+      bannedAt: null,
+      history: [],
+    });
+  });
+
+  it("returns only the requested player's history, newest first", async () => {
+    const actor = await createAccount("admin");
+    const player = await createPlayer();
+    const other = await createPlayer();
+    await ban(player.id, actor);
+    await ban(other.id, actor);
+    expect((await findPlayerBanDetails(player.id))?.bannedAt).toBeInstanceOf(
+      Date,
+    );
+    await reinstate(player.id, actor);
+
+    expect(await findPlayerBanDetails(player.id)).toEqual({
+      bannedAt: null,
+      history: [
+        {
+          id: expect.any(String),
+          createdAt: expect.any(Date),
+          actorName: "Test User",
+          action: "playerReinstated",
+          reason: "Appeal accepted",
+        },
+        {
+          id: expect.any(String),
+          createdAt: expect.any(Date),
+          actorName: "Test User",
+          action: "playerBanned",
+          reason: "League decision",
+        },
+      ],
+    });
+  });
+});
 
 describe("player bans", () => {
   it("bans a player without an account and records the reason", async () => {
