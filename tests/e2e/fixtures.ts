@@ -96,7 +96,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires destructured fixture dependencies.
     async ({}, use, workerInfo) => {
       const index = workerInfo.parallelIndex;
-      const workerCount = getE2eWorkerCount(process.env.SICKTOWN_E2E_WORKERS);
+      const workerCount = getE2eWorkerCount();
 
       // A Playwright CLI override must not start workers for which
       // we have not prepared databases and application servers.

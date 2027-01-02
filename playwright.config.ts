@@ -2,11 +2,12 @@ import { defineConfig, devices } from "@playwright/test";
 import { e2eWorkers, getE2eWorkerCount } from "./src/e2e-workers";
 import { loadE2eEnv } from "./tests/load-env";
 
-const workerCount = getE2eWorkerCount(process.env.SICKTOWN_E2E_WORKERS);
+const workerCount = getE2eWorkerCount();
 
 export default defineConfig({
   testDir: "./tests/e2e",
   workers: workerCount,
+  fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: "list",
 

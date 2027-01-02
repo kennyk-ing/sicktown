@@ -31,7 +31,7 @@ async function migrateWorker(index: number) {
   }
 }
 
-const workerCount = getE2eWorkerCount(process.env.SICKTOWN_E2E_WORKERS);
+const workerCount = getE2eWorkerCount();
 
 // Each migration operates on a separate database, so workers can
 // apply pending migrations concurrently.

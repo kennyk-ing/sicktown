@@ -28,9 +28,13 @@ export function getE2eWorker(index: number) {
 
 // Migrations and Playwright must agree on how many databases and
 // application servers to prepare for the current test run.
-export function getE2eWorkerCount(value?: string) {
+export function getE2eWorkerCount(env: NodeJS.ProcessEnv = process.env) {
+  const value = env.SICKTOWN_E2E_WORKERS;
+
+  // Local benchmarks favored six workers. Keep CI conservative until
+  // we have measurements from the actual runner.
   if (value === undefined) {
-    return 1;
+    return env.CI ? 1 : 6;
   }
 
   const count = Number(value);

@@ -112,12 +112,24 @@ describe("test environment safeguards", () => {
 });
 
 describe("E2E worker configuration", () => {
-  it("defaults to one worker when no count is configured", () => {
-    expect(getE2eWorkerCount()).toBe(1);
+  it("defaults to six workers locally", () => {
+    expect(getE2eWorkerCount({})).toBe(6);
+  });
+
+  it("defaults to one worker in CI", () => {
+    expect(getE2eWorkerCount({ CI: "true" })).toBe(1);
+  });
+
+  it("allows an explicit worker count in CI", () => {
+    expect(getE2eWorkerCount({ CI: "true", SICKTOWN_E2E_WORKERS: "2" })).toBe(
+      2,
+    );
   });
 
   it.each(["1", "4", "8"])("accepts a worker count of %s", (value) => {
-    expect(getE2eWorkerCount(value)).toBe(Number(value));
+    expect(getE2eWorkerCount({ SICKTOWN_E2E_WORKERS: value })).toBe(
+      Number(value),
+    );
   });
 
   it.each([
@@ -129,7 +141,7 @@ describe("E2E worker configuration", () => {
     "invalid",
     "Infinity",
   ])("rejects an invalid worker count of %s", (value) => {
-    expect(() => getE2eWorkerCount(value)).toThrow(
+    expect(() => getE2eWorkerCount({ SICKTOWN_E2E_WORKERS: value })).toThrow(
       "SICKTOWN_E2E_WORKERS must be an integer",
     );
   });
