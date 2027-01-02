@@ -175,14 +175,14 @@ describe("last active administrator protection", () => {
     await expect(
       db.update(players).set({ userId }).where(eq(players.id, id)),
     ).rejects.toMatchObject({
-      cause: { code: "23001", constraint: "last_active_admin" },
+      cause: { code: "23001", constraint: "banned_player_account_link" },
     });
   });
 
   it("protects the last administrator when inserting a banned profile", async () => {
     const userId = await createUser("admin");
     await expect(createPlayer(userId, new Date())).rejects.toMatchObject({
-      cause: { code: "23001", constraint: "last_active_admin" },
+      cause: { code: "23001", constraint: "banned_player_account_link" },
     });
   });
 

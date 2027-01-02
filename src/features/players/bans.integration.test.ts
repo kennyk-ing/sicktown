@@ -334,3 +334,59 @@ describe("session creation during player bans", () => {
     expect(await db.select().from(session)).toHaveLength(0);
   });
 });
+
+describe("account links during player bans", () => {
+  const violation = {
+    cause: { code: "23001", constraint: "banned_player_account_link" },
+  };
+
+  it("requires reinstatement before linking an existing account", async () => {
+    const actor = await createAccount("admin");
+    const account = await createAccount();
+    const player = await createPlayer(null, new Date());
+    await createSession(account.id);
+
+    const link = () =>
+      db
+        .update(players)
+        .set({ userId: account.id })
+        .where(eq(players.id, player.id))
+        .returning({ userId: players.userId });
+
+    await expect(link()).rejects.toMatchObject(violation);
+    await reinstate(player.id, actor);
+    expect(await link()).toEqual([{ userId: account.id }]);
+  });
+
+  it("rejects a new banned profile linked to an ordinary account", async () => {
+    const account = await createAccount();
+    await expect(createPlayer(account.id, new Date())).rejects.toMatchObject(
+      violation,
+    );
+  });
+
+  it("prevents unlinking or replacing the account during a ban", async () => {
+    const actor = await createAccount("admin");
+    const account = await createAccount();
+    const replacement = await createAccount();
+    const player = await createPlayer(account.id);
+    await ban(player.id, actor);
+
+    for (const userId of [null, replacement.id]) {
+      await expect(
+        db.update(players).set({ userId }).where(eq(players.id, player.id)),
+      ).rejects.toMatchObject(violation);
+    }
+  });
+
+  it("rejects linking and banning in the same update", async () => {
+    const account = await createAccount();
+    const player = await createPlayer();
+    await expect(
+      db
+        .update(players)
+        .set({ userId: account.id, bannedAt: new Date() })
+        .where(eq(players.id, player.id)),
+    ).rejects.toMatchObject(violation);
+  });
+});
