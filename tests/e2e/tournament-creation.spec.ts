@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { rulesets, tournamentHistory, tournaments } from "#/db/schema";
-import { authenticate, expect, test } from "./fixtures";
+import { authenticate, authenticateAdmin, expect, test } from "./fixtures";
 import {
   replayServerFunction,
   waitForServerFunction,
@@ -8,11 +8,7 @@ import {
 import { createTournamentRuleset } from "./tournament-helpers";
 
 test.describe("tournament creation", () => {
-  test.beforeEach(async ({ page, createAccount }) => {
-    const administrator = await createAccount({ role: "admin" });
-
-    await authenticate(page, administrator);
-  });
+  test.beforeEach(authenticateAdmin);
 
   test("creates a completely empty private draft", async ({
     page,

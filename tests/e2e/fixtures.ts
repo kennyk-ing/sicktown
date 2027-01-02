@@ -211,6 +211,18 @@ export async function authenticate(page: Page, account: AccountFixture) {
   await authenticateContext(page.context(), account);
 }
 
+// Use with test.beforeEach when every test starts as a fresh site admin.
+export async function authenticateAdmin({
+  page,
+  createAccount,
+}: {
+  page: Page;
+  createAccount: Fixtures["createAccount"];
+}) {
+  const account = await createAccount({ role: "admin" });
+  await authenticate(page, account);
+}
+
 export async function signInRequest(
   request: APIRequestContext,
   account: AccountWithPassword,
