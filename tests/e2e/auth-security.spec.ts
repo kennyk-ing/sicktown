@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { session, user } from "#/db/auth-schema";
-import { expect, getWorkerBaseURL, test } from "./fixtures";
+import { players } from "#/db/schema";
+import { expect, getWorkerBaseURL, signInRequest, test } from "./fixtures";
 
 function authHeaders() {
   return { origin: getWorkerBaseURL() };
@@ -217,4 +218,37 @@ test("blocks authentication endpoints outside the allowlist", async ({
     .where(eq(user.id, account.id));
 
   expect(storedUser?.name).toBe("Test User");
+});
+
+test("denies sign-in during a player ban and allows it after reinstatement", async ({
+  request,
+  database,
+  createAccountWithPassword,
+}) => {
+  const account = await createAccountWithPassword({
+    role: "user",
+    linkedPlayer: { firstName: "John", lastName: "Smith" },
+  });
+  const linkedPlayer = eq(players.userId, account.id);
+
+  await database
+    .update(players)
+    .set({ bannedAt: new Date() })
+    .where(linkedPlayer);
+
+  const response = await request.post("/api/auth/sign-in/email", {
+    headers: authHeaders(),
+    data: { email: account.email, password: account.password },
+  });
+
+  expect(response.status()).toBe(403);
+  expect(await response.json()).toMatchObject({
+    message: "Unable to sign in.",
+  });
+  expect(
+    await database.select().from(session).where(eq(session.userId, account.id)),
+  ).toHaveLength(0);
+
+  await database.update(players).set({ bannedAt: null }).where(linkedPlayer);
+  await signInRequest(request, account);
 });

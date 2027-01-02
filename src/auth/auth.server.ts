@@ -1,9 +1,12 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
+import { eq } from "drizzle-orm";
 import * as authSchema from "#/db/auth-schema";
 import { db } from "#/db/index.server";
+import { players } from "#/db/schema";
 import { env } from "#/env.server";
 import { ac, roles } from "./permissions";
 
@@ -28,6 +31,27 @@ export const auth = betterAuth({
         },
       }
     : undefined,
+
+  databaseHooks: {
+    session: {
+      create: {
+        async before(session) {
+          // Give the caller a predictable error. PostgreSQL also checks the
+          // ban if it changes between this query and the session insert.
+          const [player] = await db
+            .select({ bannedAt: players.bannedAt })
+            .from(players)
+            .where(eq(players.userId, session.userId));
+
+          if (player?.bannedAt) {
+            throw new APIError("FORBIDDEN", {
+              message: "Unable to sign in.",
+            });
+          }
+        },
+      },
+    },
+  },
 
   emailAndPassword: {
     enabled: true,
