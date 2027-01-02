@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { session, user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
+import { players } from "#/db/schema";
 
 async function createUser(role: string, banned = false) {
   const id = randomUUID();
@@ -16,6 +17,22 @@ async function createUser(role: string, banned = false) {
   });
 
   return id;
+}
+
+async function createPlayer(
+  userId: string | null,
+  bannedAt: Date | null = null,
+) {
+  const [player] = await db
+    .insert(players)
+    .values({
+      firstName: "Test",
+      lastName: "Player",
+      userId,
+      bannedAt,
+    })
+    .returning();
+  return player.id;
 }
 
 async function createSession(userId: string) {
@@ -125,9 +142,57 @@ describe("last active administrator protection", () => {
     });
   });
 
-  it("prevents concurrent suspension of both remaining administrators", async () => {
+  it("prevents banning the last administrator through their player profile", async () => {
+    const id = await createPlayer(await createUser("admin"));
+    await expect(
+      db
+        .update(players)
+        .set({ bannedAt: new Date() })
+        .where(eq(players.id, id)),
+    ).rejects.toMatchObject({
+      cause: { code: "23001", constraint: "last_active_admin" },
+    });
+  });
+
+  it("counts an administrator without a player profile and excludes a banned player", async () => {
+    const bootstrap = await createUser("admin");
+    const id = await createPlayer(await createUser("admin"));
+    await db
+      .update(players)
+      .set({ bannedAt: new Date() })
+      .where(eq(players.id, id));
+
+    await expect(
+      db.update(user).set({ role: "user" }).where(eq(user.id, bootstrap)),
+    ).rejects.toMatchObject({
+      cause: { code: "23001", constraint: "last_active_admin" },
+    });
+  });
+
+  it("protects the last administrator when linking an already banned player", async () => {
+    const userId = await createUser("admin");
+    const id = await createPlayer(null, new Date());
+    await expect(
+      db.update(players).set({ userId }).where(eq(players.id, id)),
+    ).rejects.toMatchObject({
+      cause: { code: "23001", constraint: "last_active_admin" },
+    });
+  });
+
+  it("protects the last administrator when inserting a banned profile", async () => {
+    const userId = await createUser("admin");
+    await expect(createPlayer(userId, new Date())).rejects.toMatchObject({
+      cause: { code: "23001", constraint: "last_active_admin" },
+    });
+  });
+
+  it.each([
+    "account suspension",
+    "player ban",
+  ])("prevents concurrent removal of both administrators by suspension and %s", async (operation) => {
     const firstId = await createUser("admin");
     const secondId = await createUser("admin");
+    const playerId = await createPlayer(secondId);
 
     const second = await db.$client.connect();
 
@@ -139,11 +204,16 @@ describe("last active administrator protection", () => {
       const { pending } = await db.transaction(async (tx) => {
         await tx.update(user).set({ banned: true }).where(eq(user.id, firstId));
 
-        // Start the competing suspension before the first transaction commits.
+        // Both tables must use the same lock until the first change commits.
         const pending = Promise.allSettled([
-          second.query('UPDATE "user" SET banned = true WHERE id = $1', [
-            secondId,
-          ]),
+          operation === "player ban"
+            ? second.query(
+                "UPDATE players SET banned_at = now() WHERE id = $1",
+                [playerId],
+              )
+            : second.query('UPDATE "user" SET banned = true WHERE id = $1', [
+                secondId,
+              ]),
         ]);
 
         // Confirm the second connection is waiting on this transaction.
