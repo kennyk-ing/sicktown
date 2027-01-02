@@ -1,5 +1,4 @@
-import { DrizzleQueryError, eq } from "drizzle-orm";
-import { DatabaseError } from "pg";
+import { eq } from "drizzle-orm";
 import { auth } from "#/auth/auth.server";
 import {
   type Account,
@@ -7,6 +6,7 @@ import {
   canSuspendAccount,
 } from "#/auth/policies";
 import { roleSchema } from "#/auth/roles";
+import { isLastActiveAdminError } from "#/db/admin-errors.server";
 import { user } from "#/db/auth-schema";
 import { db } from "#/db/index.server";
 import { players } from "#/db/schema";
@@ -15,18 +15,6 @@ import type {
   ChangePlayerAccountRoleInput,
   SetPlayerAccountSuspendedInput,
 } from "./schemas";
-
-function isLastActiveAdminError(error: unknown): boolean {
-  // Drizzle wraps PostgreSQL errors. Inspect the original error
-  // to identify which database safeguard rejected the operation.
-  const cause = error instanceof DrizzleQueryError ? error.cause : error;
-
-  return (
-    cause instanceof DatabaseError &&
-    cause.code === "23001" &&
-    cause.constraint === "last_active_admin"
-  );
-}
 
 export async function findPlayerAccount(playerId: string) {
   const [account] = await db

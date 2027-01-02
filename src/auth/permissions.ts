@@ -7,7 +7,7 @@ import type { Role } from "./roles";
 
 const statements = {
   ...defaultStatements,
-  player: ["create", "update"],
+  player: ["create", "update", "ban"],
   account: ["view"],
   ruleset: ["manage"],
   tournament: ["manage", "postpone"],
@@ -29,7 +29,7 @@ const tournamentDirector = ac.newRole({
 
 const admin = ac.newRole({
   ...tournamentDirector.statements,
-  player: [...tournamentDirector.statements.player, "update"],
+  player: [...tournamentDirector.statements.player, "update", "ban"],
   account: ["view"],
   user: ["ban", "set-role"],
   session: ["revoke"],

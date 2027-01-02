@@ -30,6 +30,13 @@ export const updatePlayerSchema = playerSchema.pick({
 });
 export type UpdatePlayerInput = z.infer<typeof updatePlayerSchema>;
 
+export const setPlayerBannedSchema = z.strictObject({
+  playerId: idSchema,
+  banned: z.boolean(),
+  reason: auditReasonSchema,
+});
+export type SetPlayerBannedInput = z.infer<typeof setPlayerBannedSchema>;
+
 export const setPlayerAccountSuspendedSchema = z.discriminatedUnion(
   "suspended",
   [

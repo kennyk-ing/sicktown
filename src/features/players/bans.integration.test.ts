@@ -1,0 +1,260 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { ZodError } from "zod";
+import type { Account } from "#/auth/policies";
+import type { Role } from "#/auth/roles";
+import { session, user } from "#/db/auth-schema";
+import { db } from "#/db/index.server";
+import { auditLogs, players } from "#/db/schema";
+import { setPlayerBanned } from "./bans.server";
+
+async function createAccount(role: Role = "user"): Promise<Account> {
+  const id = randomUUID();
+
+  await db.insert(user).values({
+    id,
+    name: "Test User",
+    email: `${id}@example.test`,
+    role,
+  });
+
+  return { id, role };
+}
+
+async function createPlayer(
+  userId: string | null = null,
+  bannedAt: Date | null = null,
+) {
+  const [player] = await db
+    .insert(players)
+    .values({
+      firstName: "Test",
+      lastName: "Player",
+      userId,
+      bannedAt,
+    })
+    .returning();
+
+  return player;
+}
+
+async function createSession(userId: string) {
+  const id = randomUUID();
+
+  await db.insert(session).values({
+    id,
+    userId,
+    token: randomUUID(),
+    expiresAt: new Date(Date.now() + 86_400_000),
+  });
+
+  return id;
+}
+
+async function readBan(playerId: string) {
+  const [player] = await db
+    .select({ bannedAt: players.bannedAt })
+    .from(players)
+    .where(eq(players.id, playerId));
+
+  return player.bannedAt;
+}
+
+function ban(playerId: string, actor: Account) {
+  return setPlayerBanned(
+    { playerId, banned: true, reason: "League decision" },
+    actor,
+  );
+}
+
+function reinstate(playerId: string, actor: Account) {
+  return setPlayerBanned(
+    { playerId, banned: false, reason: "Appeal accepted" },
+    actor,
+  );
+}
+
+describe("player bans", () => {
+  it("bans a player without an account and records the reason", async () => {
+    const actor = await createAccount("admin");
+    const player = await createPlayer();
+
+    expect(await ban(player.id, actor)).toEqual({ status: "updated" });
+    expect(await readBan(player.id)).toBeInstanceOf(Date);
+
+    const entries = await db.select().from(auditLogs);
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      action: "playerBanned",
+      actorId: actor.id,
+      targetId: null,
+      targetPlayerId: player.id,
+      reason: "League decision",
+    });
+  });
+
+  it("revokes all of the player's sessions and preserves other sessions", async () => {
+    const actor = await createAccount("admin");
+    const account = await createAccount();
+    const player = await createPlayer(account.id);
+
+    await createSession(account.id);
+    await createSession(account.id);
+    const actorSession = await createSession(actor.id);
+
+    expect(await ban(player.id, actor)).toEqual({ status: "updated" });
+
+    const remaining = await db.select({ id: session.id }).from(session);
+
+    expect(remaining).toEqual([{ id: actorSession }]);
+
+    // The player record is the only source of league ban status.
+    const [target] = await db
+      .select({ banned: user.banned })
+      .from(user)
+      .where(eq(user.id, account.id));
+
+    expect(target.banned).toBe(false);
+  });
+
+  it("reinstates a player without restoring revoked sessions", async () => {
+    const actor = await createAccount("admin");
+    const account = await createAccount();
+    const player = await createPlayer(account.id);
+
+    await createSession(account.id);
+    await ban(player.id, actor);
+
+    expect(await reinstate(player.id, actor)).toEqual({ status: "updated" });
+    expect(await readBan(player.id)).toBeNull();
+    expect(await db.select().from(session)).toHaveLength(0);
+
+    const entries = await db.select().from(auditLogs);
+
+    expect(entries).toHaveLength(2);
+    expect(entries).toContainEqual(
+      expect.objectContaining({
+        action: "playerReinstated",
+        actorId: actor.id,
+        targetPlayerId: player.id,
+        reason: "Appeal accepted",
+      }),
+    );
+  });
+
+  it.each([
+    "user",
+    "scorekeeper",
+    "tournamentDirector",
+  ] as const)("prevents a %s from banning or reinstating players", async (role) => {
+    const actor = await createAccount(role);
+    const eligible = await createPlayer();
+    const banned = await createPlayer(null, new Date());
+
+    expect(await ban(eligible.id, actor)).toEqual({ status: "forbidden" });
+    expect(await reinstate(banned.id, actor)).toEqual({ status: "forbidden" });
+
+    expect(await readBan(eligible.id)).toBeNull();
+    expect(await readBan(banned.id)).toEqual(banned.bannedAt);
+    expect(await db.select().from(auditLogs)).toHaveLength(0);
+  });
+
+  it("prevents administrators from banning themselves", async () => {
+    const actor = await createAccount("admin");
+    await createAccount("admin");
+    const player = await createPlayer(actor.id);
+
+    expect(await ban(player.id, actor)).toEqual({
+      status: "protected-player",
+    });
+
+    expect(await readBan(player.id)).toBeNull();
+    expect(await db.select().from(auditLogs)).toHaveLength(0);
+  });
+
+  it("reports a nonexistent player", async () => {
+    const actor = await createAccount("admin");
+
+    expect(await ban(randomUUID(), actor)).toEqual({
+      status: "player-not-found",
+    });
+  });
+
+  it("preserves the original ban when a duplicate request arrives", async () => {
+    const actor = await createAccount("admin");
+    const player = await createPlayer(null, new Date());
+
+    expect(await ban(player.id, actor)).toEqual({ status: "status-changed" });
+
+    expect(await readBan(player.id)).toEqual(player.bannedAt);
+    expect(await db.select().from(auditLogs)).toHaveLength(0);
+  });
+
+  it("ignores redundant reinstatement requests", async () => {
+    const actor = await createAccount("admin");
+    const player = await createPlayer();
+
+    expect(await reinstate(player.id, actor)).toEqual({
+      status: "status-changed",
+    });
+
+    expect(await db.select().from(auditLogs)).toHaveLength(0);
+  });
+
+  it("records only one ban for competing requests", async () => {
+    const first = await createAccount("admin");
+    const second = await createAccount("admin");
+    const player = await createPlayer();
+
+    const results = await Promise.all([
+      ban(player.id, first),
+      ban(player.id, second),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([
+      "status-changed",
+      "updated",
+    ]);
+
+    expect(await db.select().from(auditLogs)).toHaveLength(1);
+  });
+
+  it("rolls back the ban and session revocation when audit validation fails", async () => {
+    const actor = await createAccount("admin");
+    const account = await createAccount();
+    const player = await createPlayer(account.id);
+    const sessionId = await createSession(account.id);
+
+    await expect(
+      setPlayerBanned(
+        { playerId: player.id, banned: true, reason: "   " },
+        actor,
+      ),
+    ).rejects.toBeInstanceOf(ZodError);
+
+    expect(await readBan(player.id)).toBeNull();
+    expect(await db.select({ id: session.id }).from(session)).toEqual([
+      { id: sessionId },
+    ]);
+    expect(await db.select().from(auditLogs)).toHaveLength(0);
+  });
+
+  it("rolls back reinstatement when the audit entry cannot be inserted", async () => {
+    const player = await createPlayer(null, new Date());
+
+    // Simulate an audit write failure using a nonexistent actor.
+    const actor: Account = { id: randomUUID(), role: "admin" };
+
+    await expect(reinstate(player.id, actor)).rejects.toMatchObject({
+      cause: {
+        code: "23503",
+        constraint: "audit_logs_actor_id_user_id_fkey",
+      },
+    });
+
+    expect(await readBan(player.id)).toEqual(player.bannedAt);
+    expect(await db.select().from(auditLogs)).toHaveLength(0);
+  });
+});
