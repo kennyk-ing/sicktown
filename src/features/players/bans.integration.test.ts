@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import type { Account } from "#/auth/policies";
 import type { Role } from "#/auth/roles";
 import { session, user } from "#/db/auth-schema";
-import { db } from "#/db/index.server";
+import { db, type Transaction } from "#/db/index.server";
 import { auditLogs, players } from "#/db/schema";
 import { setPlayerBanned } from "./bans.server";
 
@@ -39,10 +39,13 @@ async function createPlayer(
   return player;
 }
 
-async function createSession(userId: string) {
+async function createSession(
+  userId: string,
+  database: Pick<typeof db, "insert"> = db,
+) {
   const id = randomUUID();
 
-  await db.insert(session).values({
+  await database.insert(session).values({
     id,
     userId,
     token: randomUUID(),
@@ -256,5 +259,78 @@ describe("player bans", () => {
 
     expect(await readBan(player.id)).toEqual(player.bannedAt);
     expect(await db.select().from(auditLogs)).toHaveLength(0);
+  });
+});
+
+async function waitForBlockedQuery(tx: Transaction) {
+  // Confirm the competing operation is waiting on this transaction before committing.
+  await expect
+    .poll(async () => {
+      const result = await tx.execute<{ blocked: boolean }>(sql`
+      SELECT EXISTS (
+        SELECT 1 FROM pg_locks
+        WHERE NOT granted
+          AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+      ) AS blocked
+    `);
+      return result.rows[0].blocked;
+    })
+    .toBe(true);
+}
+
+describe("session creation during player bans", () => {
+  it("rejects new sessions until the player is reinstated", async () => {
+    const actor = await createAccount("admin");
+    const account = await createAccount();
+    const player = await createPlayer(account.id);
+    await ban(player.id, actor);
+
+    await expect(createSession(account.id)).rejects.toMatchObject({
+      cause: { code: "23001", constraint: "player_banned" },
+    });
+
+    await reinstate(player.id, actor);
+    await expect(createSession(account.id)).resolves.toBeDefined();
+  });
+
+  it("rejects a session when the ban commits first", async () => {
+    const account = await createAccount();
+    const player = await createPlayer(account.id);
+
+    const { pending } = await db.transaction(async (tx) => {
+      await tx
+        .update(players)
+        .set({ bannedAt: new Date() })
+        .where(eq(players.id, player.id));
+      const pending = Promise.allSettled([createSession(account.id)]);
+      await waitForBlockedQuery(tx);
+      return { pending };
+    });
+
+    expect(await pending).toMatchObject([
+      {
+        status: "rejected",
+        reason: { cause: { code: "23001", constraint: "player_banned" } },
+      },
+    ]);
+    expect(await db.select().from(session)).toHaveLength(0);
+  });
+
+  it("revokes the new session when sign-in commits first", async () => {
+    const actor = await createAccount("admin");
+    const account = await createAccount();
+    const player = await createPlayer(account.id);
+
+    const { pending } = await db.transaction(async (tx) => {
+      await createSession(account.id, tx);
+      const pending = Promise.allSettled([ban(player.id, actor)]);
+      await waitForBlockedQuery(tx);
+      return { pending };
+    });
+
+    expect(await pending).toEqual([
+      { status: "fulfilled", value: { status: "updated" } },
+    ]);
+    expect(await db.select().from(session)).toHaveLength(0);
   });
 });
