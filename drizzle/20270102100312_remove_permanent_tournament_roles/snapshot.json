@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "55e6a0b5-3ac1-4fc9-87d2-c7a2f8c44d9c",
+  "prevIds": [
+    "b9827c12-1fd4-4ad9-80cc-b55523f6a989"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "user"
+      ],
+      "writes": [
+        "s|ck|public.user.user_role"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.user.role",
+        "e|col|public.user.role"
+      ],
+      "sqlHash": "df8932c295e66b4b"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"user\",\"user_role\"]",
+      "set": {
+        "value": "\"role\" in ('user', 'admin')"
+      }
+    }
+  ]
+}

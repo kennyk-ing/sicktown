@@ -41,7 +41,7 @@ describe("auditEntrySchema", () => {
     ...base,
     action: "roleChanged",
     previousValue: { role: "user" },
-    newValue: { role: "scorekeeper" },
+    newValue: { role: "admin" },
   };
 
   it("matches the database audit actions", () => {
@@ -121,7 +121,7 @@ describe("auditEntrySchema", () => {
     const entry = {
       ...roleChange,
       newValue: {
-        role: "scorekeeper",
+        role: "admin",
         email: "private@example.test",
       },
     };

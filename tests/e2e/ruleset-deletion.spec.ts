@@ -259,12 +259,7 @@ test("protects ruleset deletion on the server", async ({
   // would succeed if its permission check were removed.
   await database.insert(rulesets).values(ruleset);
 
-  for (const role of [
-    "anonymous",
-    "user",
-    "scorekeeper",
-    "tournamentDirector",
-  ] as const) {
+  for (const role of ["anonymous", "user"] as const) {
     await test.step(role, async () => {
       let client = request;
 

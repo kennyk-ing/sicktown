@@ -132,8 +132,8 @@ describe("updatePlayerSchema", () => {
 describe("changePlayerAccountRoleSchema", () => {
   const input = {
     playerId: "01900000-0000-7000-8000-000000000001",
-    expectedRole: "scorekeeper",
-    newRole: "tournamentDirector",
+    expectedRole: "user",
+    newRole: "admin",
   };
 
   it("accepts a role change", () => {
@@ -161,7 +161,7 @@ describe("changePlayerAccountRoleSchema", () => {
   it("rejects multiple role assignments", () => {
     const result = changePlayerAccountRoleSchema.safeParse({
       ...input,
-      newRole: ["admin", "scorekeeper"],
+      newRole: ["admin", "user"],
     });
 
     expect(result.success).toBe(false);

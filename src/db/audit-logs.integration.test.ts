@@ -19,7 +19,7 @@ async function createUser(role: string) {
 
 async function createAuditLog() {
   const actorId = await createUser("admin");
-  const targetId = await createUser("scorekeeper");
+  const targetId = await createUser("user");
 
   const [entry] = await db
     .insert(auditLogs)
@@ -36,7 +36,7 @@ async function createAuditLog() {
 }
 
 describe("audit logs", () => {
-  it("records administrative actions", async () => {
+  it("preserves historical role names in audit snapshots", async () => {
     const entry = await createAuditLog();
 
     expect(entry.id).toBeDefined();

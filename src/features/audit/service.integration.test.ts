@@ -48,10 +48,7 @@ describe("recordAuditLog", () => {
     const targetId = await createUser("user");
 
     await db.transaction(async (tx) => {
-      await tx
-        .update(user)
-        .set({ role: "scorekeeper" })
-        .where(eq(user.id, targetId));
+      await tx.update(user).set({ role: "admin" }).where(eq(user.id, targetId));
 
       await recordAuditLog(
         {
@@ -59,7 +56,7 @@ describe("recordAuditLog", () => {
           targetId,
           action: "roleChanged",
           previousValue: { role: "user" },
-          newValue: { role: "scorekeeper" },
+          newValue: { role: "admin" },
         },
         tx,
       );
@@ -70,14 +67,14 @@ describe("recordAuditLog", () => {
 
     const entries = await db.select().from(auditLogs);
 
-    expect(target.role).toBe("scorekeeper");
+    expect(target.role).toBe("admin");
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
       actorId,
       targetId,
       action: "roleChanged",
       previousValue: { role: "user" },
-      newValue: { role: "scorekeeper" },
+      newValue: { role: "admin" },
     });
   });
 
@@ -143,7 +140,7 @@ describe("recordAuditLog", () => {
       db.transaction(async (tx) => {
         await tx
           .update(user)
-          .set({ role: "scorekeeper" })
+          .set({ role: "admin" })
           .where(eq(user.id, targetId));
 
         // A valid ID format passes Zod validation, but PostgreSQL
@@ -154,7 +151,7 @@ describe("recordAuditLog", () => {
             targetId,
             action: "roleChanged",
             previousValue: { role: "user" },
-            newValue: { role: "scorekeeper" },
+            newValue: { role: "admin" },
           },
           tx,
         );

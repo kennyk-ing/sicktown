@@ -238,14 +238,10 @@ describe("listTournaments", () => {
     );
   });
 
-  it.each([
-    "user",
-    "scorekeeper",
-    "tournamentDirector",
-  ] as const)("excludes drafts for %s and orders visible tournaments by schedule", async (role) => {
+  it("excludes drafts for regular users and orders visible tournaments by schedule", async () => {
     await createTournamentList();
 
-    const result = await listTournaments(role);
+    const result = await listTournaments("user");
 
     expect(result.map((tournament) => tournament.name)).toEqual([
       "Upcoming",
@@ -260,14 +256,10 @@ describe("findTournamentById", () => {
     expect(await findTournamentById(randomUUID(), "admin")).toBeNull();
   });
 
-  it.each([
-    "user",
-    "scorekeeper",
-    "tournamentDirector",
-  ] as const)("prevents %s from retrieving a draft directly", async (role) => {
+  it("prevents a regular user from retrieving a draft directly", async () => {
     const draft = await createDraft();
 
-    expect(await findTournamentById(draft.id, role)).toBeNull();
+    expect(await findTournamentById(draft.id, "user")).toBeNull();
   });
 
   it("allows players to retrieve scheduled tournaments", async () => {

@@ -343,12 +343,7 @@ test("protects ruleset list, detail and creation on the server", async ({
     .set({ name: "RenamedCup" })
     .where(eq(rulesets.name, "PrivateCup"));
   const originals = [listed.request(), found.request(), created.request()];
-  for (const role of [
-    "anonymous",
-    "user",
-    "scorekeeper",
-    "tournamentDirector",
-  ] as const) {
+  for (const role of ["anonymous", "user"] as const) {
     await test.step(role, async () => {
       let client = request;
       if (role !== "anonymous") {

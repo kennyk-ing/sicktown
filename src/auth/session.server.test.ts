@@ -41,7 +41,9 @@ describe("getCurrentSession", () => {
     "",
     "unknown",
     "leagueAdmin",
-    "admin,tournamentDirector",
+    "scorekeeper",
+    "tournamentDirector",
+    "admin,user",
   ])("rejects invalid roles: %s", async (role) => {
     getSession.mockResolvedValueOnce({
       user: { role, banned: false },
@@ -56,7 +58,7 @@ describe("getCurrentSession", () => {
   it("returns an authenticated session with a valid role", async () => {
     const user = {
       id: "user-id",
-      role: "tournamentDirector",
+      role: "user",
       banned: false,
     };
 

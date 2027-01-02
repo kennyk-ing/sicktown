@@ -141,8 +141,7 @@ test("enforces player update permissions on the server", async ({
 
   // Replay the authorized mutation last because it changes the player.
   for (const [role, allowed] of [
-    ["tournamentDirector", false],
-    ["scorekeeper", false],
+    ["user", false],
     ["admin", true],
   ] as const) {
     await test.step(`checks update permissions for ${role}`, async () => {

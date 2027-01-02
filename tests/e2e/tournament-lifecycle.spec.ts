@@ -12,7 +12,7 @@ import {
 
 type Fixtures = {
   admin: { id: string; email: string };
-  director: { id: string; email: string };
+  viewer: { id: string; email: string };
   published: Awaited<ReturnType<typeof createPublishedTournament>>;
 };
 
@@ -21,13 +21,13 @@ const test = base.extend<Fixtures>({
     await use(await createAccount({ role: "admin" }));
   },
 
-  director: async ({ createAccount }, use) => {
+  viewer: async ({ createAccount }, use) => {
     await use(
       await createAccount({
-        role: "tournamentDirector",
+        role: "user",
         linkedPlayer: {
-          firstName: "Tournament",
-          lastName: "Director",
+          firstName: "Regular",
+          lastName: "Player",
         },
       }),
     );
@@ -131,7 +131,7 @@ test("reviews a same-day warning before publishing and preserves the reason", as
   page,
   database,
   admin,
-  director,
+  viewer,
   published,
   request,
   requestFor,
@@ -164,7 +164,7 @@ test("reviews a same-day warning before publishing and preserves the reason", as
     "Publish anyway",
     draft.id,
     request,
-    await requestFor(director),
+    await requestFor(viewer),
   );
 
   await expect(page.getByText("Scheduled", { exact: true })).toBeVisible();
@@ -176,23 +176,15 @@ test("reviews a same-day warning before publishing and preserves the reason", as
   ).toBeVisible();
 });
 
-test("allows a director to postpone and moves focus when Actions disappears", async ({
+test("returns focus to Actions after an administrator postpones play", async ({
   page,
   published,
-  director,
-  createAccount,
+  admin,
+  viewer,
   request,
   requestFor,
 }) => {
-  const player = await createAccount({
-    role: "user",
-    linkedPlayer: {
-      firstName: "Regular",
-      lastName: "Player",
-    },
-  });
-
-  await authenticate(page, director);
+  await authenticate(page, admin);
   await page.goto(`/tournaments/${published.id}`);
 
   const dialog = await openAction(page, "Postpone tournament");
@@ -204,17 +196,13 @@ test("allows a director to postpone and moves focus when Actions disappears", as
     "Postpone tournament",
     published.id,
     request,
-    await requestFor(player),
+    await requestFor(viewer),
   );
 
   await expect(page.getByText("Postponed", { exact: true })).toBeVisible();
 
   await expect(
     page.getByRole("button", { name: "Actions", exact: true }),
-  ).toHaveCount(0);
-
-  await expect(
-    page.getByRole("heading", { name: "Winter Classic" }),
   ).toBeFocused();
 
   await page.getByText("Change history (2)", { exact: true }).click();
@@ -227,7 +215,7 @@ test("allows a director to postpone and moves focus when Actions disappears", as
 test("rechecks a changed schedule without clearing the rescheduling reason", async ({
   page,
   admin,
-  director,
+  viewer,
   published,
   request,
   requestFor,
@@ -296,7 +284,7 @@ test("rechecks a changed schedule without clearing the rescheduling reason", asy
     "Reschedule anyway",
     published.id,
     request,
-    await requestFor(director),
+    await requestFor(viewer),
   );
 
   await expect(page.getByText("Scheduled", { exact: true })).toBeVisible();
@@ -317,12 +305,12 @@ test("keeps cancellation history until the administrator confirms deletion", asy
   page,
   database,
   admin,
-  director,
+  viewer,
   published,
   request,
   requestFor,
 }) => {
-  const forbidden = await requestFor(director);
+  const forbidden = await requestFor(viewer);
 
   await authenticate(page, admin);
   await page.goto(`/tournaments/${published.id}`);

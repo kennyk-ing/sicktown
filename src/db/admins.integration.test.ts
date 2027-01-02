@@ -272,7 +272,9 @@ describe("account role constraints", () => {
     "",
     "unknown",
     "leagueAdmin",
-    "admin,scorekeeper",
+    "scorekeeper",
+    "tournamentDirector",
+    "admin,user",
   ])("rejects an invalid role: %s", async (role) => {
     const id = await createUser("user");
 
@@ -300,8 +302,6 @@ describe("session revocation on role changes", () => {
   it.each([
     ["user", "admin"],
     ["admin", "user"],
-    ["scorekeeper", "tournamentDirector"],
-    ["tournamentDirector", "scorekeeper"],
   ])("revokes all sessions when changing from %s to %s", async (from, to) => {
     // Ensure demotion is permitted by the last administrator safeguard.
     await createUser("admin");
@@ -340,13 +340,10 @@ describe("session revocation on role changes", () => {
   });
 
   it("preserves sessions when the role is unchanged", async () => {
-    const userId = await createUser("scorekeeper");
+    const userId = await createUser("user");
     const sessionId = await createSession(userId);
 
-    await db
-      .update(user)
-      .set({ role: "scorekeeper" })
-      .where(eq(user.id, userId));
+    await db.update(user).set({ role: "user" }).where(eq(user.id, userId));
 
     const sessions = await db
       .select()

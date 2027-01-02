@@ -327,12 +327,7 @@ test("protects ruleset updates on the server", async ({
     .from(rulesets)
     .where(eq(rulesets.id, ruleset.id));
 
-  for (const role of [
-    "anonymous",
-    "user",
-    "scorekeeper",
-    "tournamentDirector",
-  ] as const) {
+  for (const role of ["anonymous", "user"] as const) {
     await test.step(role, async () => {
       let client = request;
 

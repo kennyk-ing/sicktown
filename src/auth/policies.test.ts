@@ -15,12 +15,8 @@ describe("canRevokeSessions", () => {
     expect(canRevokeSessions(admin, "another-account")).toBe(true);
   });
 
-  it.each([
-    "user",
-    "scorekeeper",
-    "tournamentDirector",
-  ] as const)("prevents a %s from revoking sessions", (role) => {
-    const actor = { id: "actor", role };
+  it("prevents a regular user from revoking sessions", () => {
+    const actor = { id: "actor", role: "user" } as const;
 
     expect(canRevokeSessions(actor, "another-account")).toBe(false);
   });

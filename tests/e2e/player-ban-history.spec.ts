@@ -13,7 +13,7 @@ test("restricts player ban history to administrators", async ({
   createAccount,
 }) => {
   const administrator = await createAccount({ role: "admin" });
-  const director = await createAccount({ role: "tournamentDirector" });
+  const viewer = await createAccount({ role: "user" });
 
   // Disciplinary history belongs to the player, even without an account.
   const [player] = await database
@@ -85,8 +85,8 @@ test("restricts player ban history to administrators", async ({
   const anonymous = await replayServerFunction(request, original);
   expect(anonymous.status()).toBe(401);
 
-  const directorRequest = await requestFor(director);
-  const forbidden = await replayServerFunction(directorRequest, original);
+  const viewerRequest = await requestFor(viewer);
+  const forbidden = await replayServerFunction(viewerRequest, original);
 
   expect(forbidden.status()).toBe(403);
   expect(await forbidden.text()).not.toContain(reason);

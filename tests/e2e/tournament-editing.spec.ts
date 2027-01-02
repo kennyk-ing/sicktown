@@ -553,16 +553,16 @@ test("refreshes newly applicable scheduling warnings without losing the reason",
   expect(entry.reason).toBe("Venue scheduling change");
 });
 
-test("prevents tournament directors from editing tournaments", async ({
+test("prevents regular users from editing tournaments", async ({
   page,
   database,
   createAccount,
 }) => {
-  const director = await createAccount({
-    role: "tournamentDirector",
+  const viewer = await createAccount({
+    role: "user",
     linkedPlayer: {
-      firstName: "Tournament",
-      lastName: "Director",
+      firstName: "Regular",
+      lastName: "Player",
     },
   });
 
@@ -574,12 +574,16 @@ test("prevents tournament directors from editing tournaments", async ({
     rulesetId: ruleset.id,
   });
 
-  await authenticate(page, director);
+  await authenticate(page, viewer);
   await page.goto(`/tournaments/${tournament.id}`);
 
-  await page.getByRole("button", { name: "Actions", exact: true }).click();
-  const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitem")).toHaveText(["Postpone tournament"]);
+  await expect(
+    page.getByRole("heading", { name: "Winter Classic", exact: true }),
+  ).toBeVisible();
+
+  await expect(
+    page.getByRole("button", { name: "Actions", exact: true }),
+  ).toHaveCount(0);
 
   await page.goto(`/tournaments/${tournament.id}/edit`);
 
@@ -594,15 +598,15 @@ test("protects editor reads and updates on the server", async ({
   createAccount,
   published,
 }) => {
-  const director = await createAccount({
-    role: "tournamentDirector",
+  const viewer = await createAccount({
+    role: "user",
     linkedPlayer: {
-      firstName: "Tournament",
-      lastName: "Director",
+      firstName: "Regular",
+      lastName: "Player",
     },
   });
 
-  const directorRequest = await requestFor(director);
+  const viewerRequest = await requestFor(viewer);
 
   await page.goto(`/tournaments/${published.id}`);
 
@@ -656,7 +660,7 @@ test("protects editor reads and updates on the server", async ({
 
     expect(anonymous.status()).toBe(401);
 
-    const forbidden = await replayServerFunction(directorRequest, original);
+    const forbidden = await replayServerFunction(viewerRequest, original);
 
     expect(forbidden.status()).toBe(403);
   }

@@ -192,12 +192,8 @@ describe("player bans", () => {
     );
   });
 
-  it.each([
-    "user",
-    "scorekeeper",
-    "tournamentDirector",
-  ] as const)("prevents a %s from banning or reinstating players", async (role) => {
-    const actor = await createAccount(role);
+  it("prevents a regular user from banning or reinstating players", async () => {
+    const actor = await createAccount("user");
     const eligible = await createPlayer();
     const banned = await createPlayer(null, new Date());
 

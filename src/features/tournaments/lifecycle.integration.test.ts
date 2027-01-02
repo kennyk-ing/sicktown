@@ -695,14 +695,10 @@ describe("tournament details", () => {
     expect(await findTournamentDetails(randomUUID(), "admin")).toBeNull();
   });
 
-  it.each([
-    "user",
-    "scorekeeper",
-    "tournamentDirector",
-  ] as const)("prevents %s from retrieving private tournament details", async (role) => {
+  it("prevents a regular user from retrieving private tournament details", async () => {
     const draft = await createDraft();
 
-    expect(await findTournamentDetails(draft.id, role)).toBeNull();
+    expect(await findTournamentDetails(draft.id, "user")).toBeNull();
   });
 
   it("allows administrators to view an incomplete draft", async () => {

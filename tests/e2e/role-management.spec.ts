@@ -22,7 +22,7 @@ test("changes an account role, revokes sessions and records the change", async (
   const administrator = await createAccount({ role: "admin" });
 
   const target = await createAccount({
-    role: "scorekeeper",
+    role: "user",
     linkedPlayer: {
       firstName: "John",
       lastName: "Smith",
@@ -36,7 +36,7 @@ test("changes an account role, revokes sessions and records the change", async (
 
   await expect(activeSession).toBeOK();
   expect(await activeSession.json()).toMatchObject({
-    user: { id: target.id, role: "scorekeeper" },
+    user: { id: target.id, role: "user" },
   });
 
   expect(
@@ -52,20 +52,20 @@ test("changes an account role, revokes sessions and records the change", async (
     exact: true,
   });
 
-  await expect(main.getByText("Scorekeeper", { exact: true })).toBeVisible();
+  await expect(main.getByText("User", { exact: true })).toBeVisible();
 
   await main.getByRole("button", { name: "Change role" }).click();
 
   const confirm = dialog.getByRole("button", { name: "Change role" });
 
   await expect(
-    dialog.getByRole("radio", { name: "Scorekeeper", exact: true }),
+    dialog.getByRole("radio", { name: "User", exact: true }),
   ).toBeChecked();
 
   await expect(confirm).toBeDisabled();
 
   await dialog
-    .getByRole("radio", { name: "Tournament director", exact: true })
+    .getByRole("radio", { name: "Administrator", exact: true })
     .check();
 
   await expect(confirm).toBeEnabled();
@@ -73,16 +73,14 @@ test("changes an account role, revokes sessions and records the change", async (
 
   await expect(dialog).toBeHidden();
 
-  await expect(
-    main.getByText("Tournament director", { exact: true }),
-  ).toBeVisible();
+  await expect(main.getByText("Administrator", { exact: true })).toBeVisible();
 
   const [updatedAccount] = await database
     .select()
     .from(user)
     .where(eq(user.id, target.id));
 
-  expect(updatedAccount.role).toBe("tournamentDirector");
+  expect(updatedAccount.role).toBe("admin");
 
   // The old session must no longer authenticate the promoted user.
   const response = await targetRequest.get("/api/auth/get-session");
@@ -101,8 +99,8 @@ test("changes an account role, revokes sessions and records the change", async (
     actorId: administrator.id,
     targetId: target.id,
     action: "roleChanged",
-    previousValue: { role: "scorekeeper" },
-    newValue: { role: "tournamentDirector" },
+    previousValue: { role: "user" },
+    newValue: { role: "admin" },
     reason: null,
   });
 });
@@ -326,7 +324,7 @@ test("rejects a role change when the account role has changed", async ({
   const administrator = await createAccount({ role: "admin" });
 
   const target = await createAccount({
-    role: "scorekeeper",
+    role: "user",
     linkedPlayer: {
       firstName: "John",
       lastName: "Smith",
@@ -345,11 +343,11 @@ test("rejects a role change when the account role has changed", async ({
   await main.getByRole("button", { name: "Change role" }).click();
 
   await expect(
-    dialog.getByRole("radio", { name: "Scorekeeper", exact: true }),
+    dialog.getByRole("radio", { name: "User", exact: true }),
   ).toBeChecked();
 
   await dialog
-    .getByRole("radio", { name: "Tournament director", exact: true })
+    .getByRole("radio", { name: "Administrator", exact: true })
     .check();
 
   // Simulate another administrator promoting the account
@@ -471,15 +469,13 @@ test("enforces role management permissions on the server", async ({
     await expectUnchanged();
   });
 
-  for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
-    await test.step(`rejects access for ${role}`, async () => {
-      const viewer = await createAccount({ role });
-      const viewerRequest = await requestFor(viewer);
+  await test.step("rejects access for regular users", async () => {
+    const viewer = await createAccount({ role: "user" });
+    const viewerRequest = await requestFor(viewer);
 
-      const forbidden = await replayServerFunction(viewerRequest, original);
+    const forbidden = await replayServerFunction(viewerRequest, original);
 
-      expect(forbidden.status()).toBe(403);
-      await expectUnchanged();
-    });
-  }
+    expect(forbidden.status()).toBe(403);
+    await expectUnchanged();
+  });
 });

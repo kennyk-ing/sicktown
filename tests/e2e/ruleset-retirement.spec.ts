@@ -230,29 +230,15 @@ test("protects retirement and restoration on the server", async ({
     page.getByRole("menuitem", { name: "Retire ruleset" }),
   ).toBeVisible();
 
+  const viewer = await createAccount({
+    role: "user",
+    linkedPlayer: { firstName: "Test", lastName: "Player" },
+  });
+
   const clients = [
-    {
-      role: "anonymous",
-      client: request,
-      expectedStatus: 401,
-    },
+    { role: "anonymous", client: request, expectedStatus: 401 },
+    { role: "user", client: await requestFor(viewer), expectedStatus: 403 },
   ];
-
-  for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
-    const account = await createAccount({
-      role,
-      linkedPlayer: {
-        firstName: "Test",
-        lastName: role,
-      },
-    });
-
-    clients.push({
-      role,
-      client: await requestFor(account),
-      expectedStatus: 403,
-    });
-  }
 
   // Each request must be valid for the current database state.
   for (const operation of [

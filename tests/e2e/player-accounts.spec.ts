@@ -4,45 +4,43 @@ import {
   waitForServerFunction,
 } from "./server-functions";
 
-for (const role of ["user", "scorekeeper", "tournamentDirector"] as const) {
-  test(`does not expose account information to ${role}`, async ({
-    page,
-    createAccount,
-  }) => {
-    const account = await createAccount({
-      role,
-      linkedPlayer: {
-        firstName: "John",
-        lastName: "Smith",
-      },
-    });
-
-    const otherAccount = await createAccount({
-      role: "user",
-      linkedPlayer: {
-        firstName: "Jane",
-        lastName: "Smith",
-      },
-    });
-
-    await authenticate(page, account);
-    await page.goto("/players");
-
-    await page.getByRole("link", { name: /Jane Smith/ }).click();
-
-    await expect(
-      page.getByRole("heading", { name: "Jane Smith", exact: true }),
-    ).toBeVisible();
-
-    await expect(
-      page.getByRole("heading", { name: "User account", exact: true }),
-    ).toHaveCount(0);
-
-    await expect(
-      page.getByText(otherAccount.email, { exact: true }),
-    ).toHaveCount(0);
+test("hides account information from regular users", async ({
+  page,
+  createAccount,
+}) => {
+  const account = await createAccount({
+    role: "user",
+    linkedPlayer: {
+      firstName: "John",
+      lastName: "Smith",
+    },
   });
-}
+
+  const otherAccount = await createAccount({
+    role: "user",
+    linkedPlayer: {
+      firstName: "Jane",
+      lastName: "Smith",
+    },
+  });
+
+  await authenticate(page, account);
+  await page.goto("/players");
+
+  await page.getByRole("link", { name: /Jane Smith/ }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "Jane Smith", exact: true }),
+  ).toBeVisible();
+
+  await expect(
+    page.getByRole("heading", { name: "User account", exact: true }),
+  ).toHaveCount(0);
+
+  await expect(page.getByText(otherAccount.email, { exact: true })).toHaveCount(
+    0,
+  );
+});
 
 test("restricts account information to administrators", async ({
   page,
@@ -61,7 +59,7 @@ test("restricts account information to administrators", async ({
   });
 
   const target = await createAccount({
-    role: "tournamentDirector",
+    role: "user",
     linkedPlayer: {
       firstName: "Jane",
       lastName: "Smith",
@@ -90,9 +88,7 @@ test("restricts account information to administrators", async ({
   await expect(page.getByText(target.email, { exact: true })).toBeVisible();
 
   await expect(page.getByText("Role", { exact: true })).toBeVisible();
-  await expect(
-    page.getByText("Tournament director", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("User", { exact: true })).toBeVisible();
 
   // Anonymous access.
   const anonymous = await replayServerFunction(request, original);

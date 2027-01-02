@@ -276,19 +276,19 @@ test.describe("tournament creation", () => {
   });
 });
 
-test("prevents tournament directors from creating tournaments", async ({
+test("prevents regular users from creating tournaments", async ({
   page,
   createAccount,
 }) => {
-  const director = await createAccount({
-    role: "tournamentDirector",
+  const viewer = await createAccount({
+    role: "user",
     linkedPlayer: {
-      firstName: "Tournament",
-      lastName: "Director",
+      firstName: "Regular",
+      lastName: "Player",
     },
   });
 
-  await authenticate(page, director);
+  await authenticate(page, viewer);
   await page.goto("/tournaments");
 
   await expect(
@@ -309,15 +309,15 @@ test("protects eligible ruleset reads and tournament creation on the server", as
 }) => {
   const administrator = await createAccount({ role: "admin" });
 
-  const director = await createAccount({
-    role: "tournamentDirector",
+  const viewer = await createAccount({
+    role: "user",
     linkedPlayer: {
-      firstName: "Tournament",
-      lastName: "Director",
+      firstName: "Regular",
+      lastName: "Player",
     },
   });
 
-  const directorRequest = await requestFor(director);
+  const viewerRequest = await requestFor(viewer);
 
   await createTournamentRuleset(database);
 
@@ -371,7 +371,7 @@ test("protects eligible ruleset reads and tournament creation on the server", as
 
     expect(anonymous.status()).toBe(401);
 
-    const forbidden = await replayServerFunction(directorRequest, original);
+    const forbidden = await replayServerFunction(viewerRequest, original);
 
     expect(forbidden.status()).toBe(403);
   }
